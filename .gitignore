@@ -1,0 +1,61 @@
+# =========================================================
+# Ethiopian Hotel Management System - .gitignore
+# =========================================================
+# Rule: NEVER commit secrets, logs, uploads, or dependencies
+# =========================================================
+
+# ---------- Environment / secrets ----------
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.crt
+
+# ---------- IDE / editor ----------
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# ---------- OS junk ----------
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ---------- Dependencies ----------
+/vendor/
+/node_modules/
+composer.lock
+package-lock.json
+
+# ---------- Runtime / storage ----------
+/storage/logs/*
+!/storage/logs/.gitkeep
+/storage/cache/*
+!/storage/cache/.gitkeep
+/storage/backups/*
+!/storage/backups/.gitkeep
+
+# ---------- Uploads ----------
+/public/uploads/*
+!/public/uploads/.gitkeep
+
+# ---------- Logs & temp ----------
+*.log
+*.tmp
+/tmp/
+
+# ---------- Database dumps (never commit real data) ----------
+*.sql.gz
+*.sql.zip
+/backups/
+
+# ---------- PHPUnit / test artifacts ----------
+.phpunit.result.cache
+/coverage/
+
+# ---------- Local config overrides ----------
+/config/config.local.php
+/config/database.local.php

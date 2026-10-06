@@ -1,0 +1,48 @@
+# =========================================================
+# Ethiopian Hotel Management System - .gitattributes
+# =========================================================
+# Purpose: Normalize line endings so the repo behaves the
+# same on Windows, Mac, and Linux.
+#
+# Rule: Store LF in the repository. Let the OS use its
+# native line endings in the working tree.
+# =========================================================
+
+# Default: normalize to LF in repo, checkout as LF everywhere
+* text=auto eol=lf
+
+# ---- Explicitly text files (LF everywhere) ----
+*.php       text eol=lf
+*.html      text eol=lf
+*.css       text eol=lf
+*.js        text eol=lf
+*.json      text eol=lf
+*.md        text eol=lf
+*.sql       text eol=lf
+*.env       text eol=lf
+*.example   text eol=lf
+.gitignore  text eol=lf
+.gitattributes text eol=lf
+.htaccess   text eol=lf
+
+# ---- Shell scripts must be LF (Linux shebang) ----
+*.sh        text eol=lf
+
+# ---- Windows-only scripts (CRLF is fine) ----
+*.bat       text eol=crlf
+*.cmd       text eol=crlf
+
+# ---- Binary files (never touch) ----
+*.png       binary
+*.jpg       binary
+*.jpeg      binary
+*.gif       binary
+*.webp      binary
+*.ico       binary
+*.pdf       binary
+*.zip       binary
+*.gz        binary
+*.woff      binary
+*.woff2     binary
+*.ttf       binary
+*.eot       binary

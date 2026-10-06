@@ -1,0 +1,137 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+/**
+ * Env
+ *
+ * Minimal .env file loader.
+ *
+ * Why we wrote our own instead of using vlucas/phpdotenv:
+ *  - One less Composer dependency
+ *  - Educational: you see exactly how .env parsing works
+ *  - Small enough to audit in 2 minutes
+ *
+ * Format supported:
+ *   KEY=value
+ *   KEY="value with spaces"
+ *   KEY='single quoted'
+ *   # comment lines and blank lines are ignored
+ *
+ * Values are cast to sensible types:
+ *   true / false  -> bool
+ *   null          -> null
+ *   (numeric)     -> int or float
+ *   "quoted"      -> string
+ */
+final class Env
+{
+    /** @var array<string, mixed> */
+    private static array $values = [];
+
+    private static bool $loaded = false;
+
+    /**
+     * Load and parse a .env file.
+     * Calling twice does nothing (idempotent).
+     */
+    public static function load(string $path): void
+    {
+        if (self::$loaded) {
+            return;
+        }
+
+        if (!is_file($path) || !is_readable($path)) {
+            throw new \RuntimeException("Env file not found or unreadable: {$path}");
+        }
+
+        $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
+        if ($lines === false) {
+            throw new \RuntimeException("Failed to read env file: {$path}");
+        }
+
+        foreach ($lines as $line) {
+            $line = trim($line);
+
+            // Skip comments and empty lines
+            if ($line === '' || str_starts_with($line, '#')) {
+                continue;
+            }
+
+            // Must contain '='
+            $pos = strpos($line, '=');
+            if ($pos === false) {
+                continue;
+            }
+
+            $key   = trim(substr($line, 0, $pos));
+            $value = trim(substr($line, $pos + 1));
+
+            if ($key === '') {
+                continue;
+            }
+
+            self::$values[$key] = self::cast($value);
+        }
+
+        self::$loaded = true;
+    }
+
+    /**
+     * Get an env value.
+     * Returns $default if the key does not exist.
+     */
+    public static function get(string $key, mixed $default = null): mixed
+    {
+        return self::$values[$key] ?? $default;
+    }
+
+    /**
+     * Get a value and require it to exist.
+     * Throws if missing or empty string.
+     */
+    public static function required(string $key): mixed
+    {
+        if (!array_key_exists($key, self::$values) || self::$values[$key] === '') {
+            throw new \RuntimeException("Required env var missing: {$key}");
+        }
+        return self::$values[$key];
+    }
+
+    /**
+     * Type-cast a raw string from .env into a PHP value.
+     */
+    private static function cast(string $value): mixed
+    {
+        // Strip surrounding quotes (" or ')
+        $len = strlen($value);
+        if ($len >= 2) {
+            $first = $value[0];
+            $last  = $value[$len - 1];
+            if (($first === '"' && $last === '"') || ($first === "'" && $last === "'")) {
+                return substr($value, 1, $len - 2);
+            }
+        }
+
+        return match (strtolower($value)) {
+            'true',  '(true)'  => true,
+            'false', '(false)' => false,
+            'null',  '(null)'  => null,
+            'empty', '(empty)' => '',
+            default            => self::castScalar($value),
+        };
+    }
+
+    /**
+     * Cast numeric strings to int/float, leave others as strings.
+     */
+    private static function castScalar(string $value): mixed
+    {
+        if (is_numeric($value)) {
+            return str_contains($value, '.') ? (float)$value : (int)$value;
+        }
+        return $value;
+    }
+}

@@ -1,0 +1,12 @@
+# =========================================================
+# Ethiopian Hotel Management System - Public .htaccess
+# =========================================================
+# Purpose: Front controller routing.
+# Will be expanded in Step 11 when index.php is created.
+# =========================================================
+
+Options -Indexes
+
+<IfModule mod_rewrite.c>
+    RewriteEngine On
+</IfModule>

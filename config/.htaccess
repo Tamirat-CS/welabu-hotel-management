@@ -1,0 +1,31 @@
+# =========================================================
+# Ethiopian Hotel Management System - Folder Protection
+# =========================================================
+# Rule: NEVER allow direct browser access to this folder.
+# All access must go through /public/index.php
+# =========================================================
+
+# Apache 2.4+ (XAMPP uses this)
+<IfModule mod_authz_core.c>
+    Require all denied
+</IfModule>
+
+# Apache 2.2 fallback (older hosts)
+<IfModule !mod_authz_core.c>
+    Order allow,deny
+    Deny from all
+</IfModule>
+
+# Turn off directory listing regardless
+Options -Indexes
+
+# Deny access to hidden files (.env, .git, etc.) inside this folder
+<FilesMatch "^\.">
+    <IfModule mod_authz_core.c>
+        Require all denied
+    </IfModule>
+    <IfModule !mod_authz_core.c>
+        Order allow,deny
+        Deny from all
+    </IfModule>
+</FilesMatch>
