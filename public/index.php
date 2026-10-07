@@ -6,19 +6,6 @@ declare(strict_types=1);
  * public/index.php
  * =========================================================
  * Front controller — the single entry point for the app.
- *
- * Request lifecycle:
- *   1. Define paths
- *   2. Autoload classes
- *   3. Load config (loads .env)
- *   4. Load helpers
- *   5. Start session
- *   6. Set timezone, error reporting, security headers
- *   7. Boot Translator
- *   8. Resolve the request path
- *   9. Handle ?lang=xx override
- *  10. Route the request
- *  11. Fall through to 404
  * =========================================================
  */
 
@@ -37,17 +24,10 @@ require BASE_PATH . '/includes/autoload.php';
 $config = require BASE_PATH . '/config/config.php';
 
 // ---------------------------------------------------------
-// 4. Helpers
+// 4. Helpers + middleware
 // ---------------------------------------------------------
 require BASE_PATH . '/includes/helpers.php';
-
-// ---------------------------------------------------------
-// 4b. Database
-// ---------------------------------------------------------
-// The Database singleton is created lazily — on the first
-// call to db(). No eager connection here so that pages that
-// don't touch the database (e.g. the language selector) stay
-// fast. The autoloader resolves App\Core\Database when needed.
+require BASE_PATH . '/includes/middleware.php';
 
 // ---------------------------------------------------------
 // 5. Session
@@ -150,189 +130,352 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
 }
 
 // ---------------------------------------------------------
-// 10. Routes
+// 10. Routes — wrapped in try/catch for uncaught exceptions
 // ---------------------------------------------------------
+try {
 
-// --- GET /health/db — dev-only DB connectivity check ------
-if ($method === 'GET' && $path === '/health/db') {
-    if (!$isDebug) {
-        http_response_code(404);
+    // =========================================================
+    // TEMPORARY TEST ROUTES (remove after Phase 6 verification)
+    // =========================================================
+
+
+
+    // =========================================================
+
+    // --- GET /health/db — dev-only DB connectivity check ------
+    if ($method === 'GET' && $path === '/health/db') {
+        if (!$isDebug) {
+            http_response_code(404);
+            header('Content-Type: text/plain; charset=utf-8');
+            echo "Not Found\n";
+            exit;
+        }
+
         header('Content-Type: text/plain; charset=utf-8');
-        echo "Not Found\n";
+
+        try {
+            $row = db()->fetchOne('SELECT 1 AS ok');
+            $mysqlVersion = db()->fetchValue('SELECT VERSION()');
+            $charset      = db()->fetchValue('SELECT @@character_set_connection');
+            $tz           = db()->fetchValue('SELECT @@session.time_zone');
+            $roleCount    = db()->fetchValue('SELECT COUNT(*) FROM roles', [], 0);
+            $roomCount    = db()->fetchValue('SELECT COUNT(*) FROM rooms', [], 0);
+
+            echo "OK\n";
+            echo "PHP:             " . PHP_VERSION . "\n";
+            echo "MySQL:           " . $mysqlVersion . "\n";
+            echo "Charset:         " . $charset . "\n";
+            echo "Timezone:        " . $tz . "\n";
+            echo "Roles table:     " . $roleCount . " rows\n";
+            echo "Rooms table:     " . $roomCount . " rows\n";
+            echo "\nA query result row: "
+                . json_encode($row ?? [], JSON_UNESCAPED_UNICODE) . "\n";
+        } catch (\Throwable $e) {
+            http_response_code(500);
+            echo "ERROR\n";
+            echo $e->getMessage() . "\n";
+        }
         exit;
     }
 
-    header('Content-Type: text/plain; charset=utf-8');
+    // ---------------------------------------------------------
+    // 10a. Auth routes
+    // ---------------------------------------------------------
 
-    try {
-        $row = db()->fetchOne('SELECT 1 AS ok');
-        $mysqlVersion = db()->fetchValue('SELECT VERSION()');
-        $charset      = db()->fetchValue('SELECT @@character_set_connection');
-        $tz           = db()->fetchValue('SELECT @@session.time_zone');
-        $roleCount    = db()->fetchValue('SELECT COUNT(*) FROM roles', [], 0);
-        $roomCount    = db()->fetchValue('SELECT COUNT(*) FROM rooms', [], 0);
-
-        echo "OK\n";
-        echo "PHP:             " . PHP_VERSION . "\n";
-        echo "MySQL:           " . $mysqlVersion . "\n";
-        echo "Charset:         " . $charset . "\n";
-        echo "Timezone:        " . $tz . "\n";
-        echo "Roles table:     " . $roleCount . " rows\n";
-        echo "Rooms table:     " . $roomCount . " rows\n";
-        echo "\nA query result row: "
-            . json_encode($row ?? [], JSON_UNESCAPED_UNICODE) . "\n";
-    } catch (\Throwable $e) {
-        http_response_code(500);
-        echo "ERROR\n";
-        echo $e->getMessage() . "\n";
+    // --- GET /login — show login form -------------------------
+    if ($method === 'GET' && $path === '/login') {
+        redirect_if_authenticated('/dashboard');
+        require BASE_PATH . '/views/auth/login.php';
+        exit;
     }
-    exit;
-}
 
-// --- POST /language/set — save chosen language ------------
-if ($method === 'POST' && $path === '/language/set') {
-    $token = $_POST['_token'] ?? null;
+    // --- POST /login — process login --------------------------
+    if ($method === 'POST' && $path === '/login') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
 
-    if (!verify_csrf(is_string($token) ? $token : null)) {
-        http_response_code(419);
-        $pageTitle = t('error.419.title');
+        $username = (string) ($_POST['username'] ?? '');
+        $password = (string) ($_POST['password'] ?? '');
+
+        $result = auth_service()->login($username, $password);
+
+        if ($result['ok']) {
+            clear_old();
+            $user = $result['user'] ?? [];
+            flash('success', t('auth.login_success', [
+                'name' => (string) ($user['full_name'] ?? $username),
+            ]));
+
+            $intended = $_SESSION['_intended_url'] ?? null;
+            unset($_SESSION['_intended_url']);
+
+            $basePath = parse_url((string) config('app.url', ''), PHP_URL_PATH);
+            $basePath = is_string($basePath) ? rtrim($basePath, '/') : '';
+            if (is_string($intended) && $basePath !== '' && str_starts_with($intended, $basePath)) {
+                $intended = substr($intended, strlen($basePath));
+                if ($intended === '' || $intended[0] !== '/') {
+                    $intended = '/' . $intended;
+                }
+            }
+
+            $destination = (is_string($intended) && $intended !== '' && $intended !== '/')
+                ? $intended
+                : '/dashboard';
+            redirect($destination);
+        }
+
+        store_old($_POST);
+        $reason = (string) $result['reason'];
+        $message = match ($reason) {
+            'disabled' => t('auth.account_disabled'),
+            'locked'   => t('auth.account_locked'),
+            default    => t('auth.invalid_credentials'),
+        };
+        flash('error', $message);
+        redirect('/login');
+    }
+
+    // --- POST /logout — sign out ------------------------------
+    if ($method === 'POST' && $path === '/logout') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        auth_service()->logout();
+        flash('success', t('auth.logout_success'));
+        redirect('/login');
+    }
+
+    // --- GET /logout — convenience (redirects to dashboard) ---
+    if ($method === 'GET' && $path === '/logout') {
+        redirect('/dashboard');
+    }
+
+    // ---------------------------------------------------------
+    // 10b. Protected routes
+    // ---------------------------------------------------------
+
+    // --- POST /profile/preferences — save user's own settings --
+    if ($method === 'POST' && $path === '/profile/preferences') {
+        require_auth();
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $userId = (int) (\App\Core\Auth::id() ?? 0);
+
+        $newLang  = (string) ($_POST['preferred_lang'] ?? '');
+        $newPhone = trim((string) ($_POST['phone'] ?? ''));
+
+        $errors = [];
+        if (!\App\Core\Translator::isSupported($newLang)) {
+            $errors[] = t('language.invalid');
+        }
+        if (mb_strlen($newPhone) > 20) {
+            $errors[] = t('validation.max_length', ['max' => '20']);
+        }
+
+        if ($errors !== []) {
+            foreach ($errors as $err) {
+                flash('error', $err);
+            }
+            store_old($_POST);
+            redirect('/profile');
+        }
+
+        $repo = new \App\Repositories\UserRepository(db());
+        $repo->update($userId, [
+            'preferred_lang' => $newLang,
+            'phone'          => $newPhone === '' ? null : $newPhone,
+        ]);
+
+        \App\Core\Translator::setLanguage($newLang);
+        \App\Core\Translator::remember();
+
+        \App\Core\Auth::refresh();
+
+        flash('success', t('settings.saved'));
+        clear_old();
+        redirect('/profile');
+    }
+
+    // --- GET /profile — user profile page ---------------------
+    if ($method === 'GET' && $path === '/profile') {
+        require_auth();
+        require BASE_PATH . '/views/auth/profile.php';
+        exit;
+    }
+
+    // --- GET /dashboard — authenticated home ------------------
+    if ($method === 'GET' && $path === '/dashboard') {
+        require_auth();
+
+        $user = \App\Core\Auth::user() ?? [];
+
+        $pageTitle  = t('dashboard.title');
+        $activeNav  = 'dashboard';
+        $bodyClass  = 'page-dashboard';
+
         ob_start();
         ?>
-        <div class="card-elevated text-center">
-            <h1><?= e(t('error.419.title')) ?></h1>
-            <p class="lead"><?= e(t('error.419.message')) ?></p>
-            <a class="btn btn-success" href="<?= e(url('/language')) ?>">
-                <?= e(t('common.back')) ?>
-            </a>
-        </div>
-        <?php
-        $content = ob_get_clean();
-        require BASE_PATH . '/views/layouts/minimal.php';
-        exit;
-    }
-
-    $lang = $_POST['lang'] ?? '';
-    if (!is_string($lang) || !Translator::isSupported($lang)) {
-        flash('error', t('language.invalid'));
-        redirect('/language');
-    }
-
-    Translator::setLanguage($lang);
-    Translator::remember();
-    $_SESSION['lang_seen'] = true;
-    flash('success', t('language.saved'));
-    redirect('/');
-}
-
-// --- GET /language — show language selector ---------------
-if ($method === 'GET' && $path === '/language') {
-    require BASE_PATH . '/views/language/select.php';
-    exit;
-}
-
-// --- GET /index.php — treat as / --------------------------
-if ($method === 'GET' && $path === '/index.php') {
-    redirect('/');
-}
-
-// --- GET / — main entry -----------------------------------
-if ($method === 'GET' && $path === '/') {
-    if (empty($_SESSION['lang_seen']) && empty($_COOKIE[Translator::cookieName()])) {
-        redirect('/language');
-    }
-
-    $pageTitle = t('dashboard.title');
-    $bodyClass = 'page-dashboard-preview';
-
-    ob_start();
-    ?>
-    <div class="card-elevated" style="max-width: 720px;">
-        <div class="d-flex align-items-center gap-3 mb-3">
-            <div class="brand-mark" style="margin:0;">AH</div>
-            <div>
-                <h1 class="mb-0"><?= e(config('app.name')) ?></h1>
-                <p class="text-muted mb-0"><?= e(t('app.tagline')) ?></p>
+        <div class="row g-3 mb-4">
+            <div class="col-12">
+                <div class="card border-0 shadow-sm">
+                    <div class="card-body">
+                        <h2 class="h4 mb-1">
+                            <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
+                        </h2>
+                        <p class="text-muted mb-0">
+                            <i class="bi bi-person-badge me-1"></i>
+                            <strong><?= e(t('users.role')) ?>:</strong>
+                            <?= e((string) ($user['role_name'] ?? '')) ?>
+                            <span class="text-muted">(<?= e((string) ($user['role_code'] ?? '')) ?>)</span>
+                        </p>
+                    </div>
+                </div>
             </div>
         </div>
 
-        <hr class="my-4">
-
-        <p class="lead mb-3">
-            <?= e(t('dashboard.welcome', ['name' => 'Tamirat'])) ?>
-        </p>
-
-        <div class="alert alert-success d-flex align-items-center mb-4">
-            <i class="bi bi-check-circle-fill me-2"></i>
-            <div>
-                <strong><?= e(t('language.current')) ?>:</strong>
-                <?= e(Translator::currentMeta()['native_name'] ?? '') ?>
-                (<?= e(lang()) ?>)
-            </div>
-        </div>
-
-        <h2 class="h5 mt-4 mb-3"><?= e(t('nav.dashboard')) ?></h2>
-        <div class="row g-3">
+        <div class="row g-3 mb-4">
             <?php
             $cards = [
-                ['nav.rooms',        'bi-door-closed',    '12'],
-                ['nav.guests',       'bi-people',         '34'],
-                ['nav.reservations', 'bi-calendar-check', '18'],
-                ['nav.payments',     'bi-cash-coin',      'ETB 42,500'],
+                ['nav.rooms',        'bi-door-closed',    '20',        'text-bg-success'],
+                ['nav.guests',       'bi-people',         '34',        'text-bg-info'],
+                ['nav.reservations', 'bi-calendar-check', '18',        'text-bg-warning'],
+                ['nav.payments',     'bi-cash-coin',      'ETB 42,500','text-bg-primary'],
             ];
-            foreach ($cards as [$key, $icon, $value]):
-                ?>
+            foreach ($cards as [$labelKey, $icon, $value, $badge]):
+            ?>
                 <div class="col-6 col-md-3">
-                    <div class="border rounded p-3 h-100 bg-white">
-                        <div class="text-muted small mb-1">
-                            <i class="bi <?= e($icon) ?> me-1"></i><?= e(t($key)) ?>
+                    <div class="card border-0 shadow-sm h-100">
+                        <div class="card-body">
+                            <div class="d-flex justify-content-between align-items-start">
+                                <div>
+                                    <div class="text-muted small"><?= e(t($labelKey)) ?></div>
+                                    <div class="fs-3 fw-semibold mt-1"><?= e($value) ?></div>
+                                </div>
+                                <span class="badge <?= e($badge) ?> rounded-pill p-2">
+                                    <i class="bi <?= e($icon) ?>"></i>
+                                </span>
+                            </div>
                         </div>
-                        <div class="fs-4 fw-semibold"><?= e($value) ?></div>
                     </div>
                 </div>
             <?php endforeach; ?>
         </div>
 
-        <div class="d-flex gap-2 mt-4 flex-wrap">
-            <a class="btn btn-outline-success" href="<?= e(url('/language')) ?>">
-                <i class="bi bi-translate me-1"></i><?= e(t('language.change')) ?>
-            </a>
-            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=en')) ?>">English</a>
-            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=am')) ?>">አማርኛ</a>
-            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=om')) ?>">Afaan Oromoo</a>
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h3 class="h6 text-muted text-uppercase mb-3"><?= e(t('dashboard.quick_actions')) ?></h3>
+                <p class="text-muted mb-3">
+                    Your role is <strong><?= e((string) ($user['role_code'] ?? '')) ?></strong>.
+                    Menu items appear based on your permissions.
+                </p>
+                <div class="d-flex gap-2 flex-wrap">
+                    <?php if (\App\Core\Auth::can('reservations.create')): ?>
+                        <a class="btn btn-success btn-sm" href="<?= e(url('/reservations/new')) ?>">
+                            <i class="bi bi-plus-circle me-1"></i><?= e(t('reservations.add')) ?>
+                        </a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Auth::can('guests.create')): ?>
+                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/guests/new')) ?>">
+                            <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+                        </a>
+                    <?php endif; ?>
+                    <?php if (\App\Core\Auth::can('housekeeping.view')): ?>
+                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/housekeeping')) ?>">
+                            <i class="bi bi-brush me-1"></i><?= e(t('housekeeping.board')) ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
+            </div>
         </div>
+        <?php
+        $content = ob_get_clean();
+        require BASE_PATH . '/views/layouts/app.php';
+        exit;
+    }
 
-        <div class="d-flex gap-2 mt-4 flex-wrap">
-            <a class="btn btn-sm btn-outline-info" href="<?= e(url('/health/db')) ?>">
-                <i class="bi bi-database-check me-1"></i>Health check
-            </a>
-        </div>
+    // --- GET /language/switch — quick switch (query param) ----
+    if ($method === 'GET' && $path === '/language/switch') {
+        $to = (string) ($_GET['to'] ?? '');
+        if (\App\Core\Translator::isSupported($to)) {
+            \App\Core\Translator::setLanguage($to);
+            \App\Core\Translator::remember();
+            $_SESSION['lang_seen'] = true;
+        }
+        $back = $_SERVER['HTTP_REFERER'] ?? url('/');
+        redirect($back);
+    }
 
-        <p class="text-muted small mt-4 mb-0">
-            <?= e(t('app.footer')) ?> · Phase 5 preview
-        </p>
-    </div>
-    <?php
-    $content = ob_get_clean();
-    require BASE_PATH . '/views/layouts/minimal.php';
-    exit;
+    // --- GET /language — show language selector ---------------
+    if ($method === 'GET' && $path === '/language') {
+        require BASE_PATH . '/views/language/select.php';
+        exit;
+    }
+
+    // --- POST /language/set — save chosen language ------------
+    if ($method === 'POST' && $path === '/language/set') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $lang = $_POST['lang'] ?? '';
+        if (!is_string($lang) || !Translator::isSupported($lang)) {
+            flash('error', t('language.invalid'));
+            redirect('/language');
+        }
+
+        Translator::setLanguage($lang);
+        Translator::remember();
+        $_SESSION['lang_seen'] = true;
+        flash('success', t('language.saved'));
+        redirect('/');
+    }
+
+    // --- GET /index.php — treat as / --------------------------
+    if ($method === 'GET' && $path === '/index.php') {
+        redirect('/');
+    }
+
+    // --- GET / — root redirect --------------------------------
+    if ($method === 'GET' && $path === '/') {
+        if (empty($_SESSION['lang_seen']) && empty($_COOKIE[Translator::cookieName()])) {
+            redirect('/language');
+        }
+        redirect('/dashboard');
+    }
+
+    // ---------------------------------------------------------
+    // 11. 404 — no route matched
+    // ---------------------------------------------------------
+    error_page(404);
+
+} catch (\Throwable $e) {
+    // ---------------------------------------------------------
+    // 12. Uncaught exception handler
+    // ---------------------------------------------------------
+    $logDir = LOG_PATH;
+    if (!is_dir($logDir)) {
+        @mkdir($logDir, 0775, true);
+    }
+    @file_put_contents(
+        $logDir . '/php-errors.log',
+        '[' . date('Y-m-d H:i:s') . '] ' . get_class($e) . ': ' . $e->getMessage()
+            . ' in ' . $e->getFile() . ':' . $e->getLine() . PHP_EOL
+            . $e->getTraceAsString() . PHP_EOL . PHP_EOL,
+        FILE_APPEND | LOCK_EX
+    );
+
+    if ($isDebug) {
+        error_page_debug($e);
+    }
+
+    error_page(500, ['exception' => $e]);
 }
-
-// ---------------------------------------------------------
-// 11. 404 — no route matched
-// ---------------------------------------------------------
-http_response_code(404);
-$pageTitle = t('error.404.title');
-
-ob_start();
-?>
-<div class="card-elevated text-center">
-    <i class="bi bi-compass text-muted" style="font-size:3rem;"></i>
-    <h1 class="mt-3"><?= e(t('error.404.title')) ?></h1>
-    <p class="lead"><?= e(t('error.404.message')) ?></p>
-    <a class="btn btn-success" href="<?= e(url('/')) ?>">
-        <?= e(t('error.back_home')) ?>
-    </a>
-</div>
-<?php
-$content = ob_get_clean();
-require BASE_PATH . '/views/layouts/minimal.php';

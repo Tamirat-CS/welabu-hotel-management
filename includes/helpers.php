@@ -298,6 +298,10 @@ if (!function_exists('db')) {
     /**
      * Shortcut to the Database singleton.
      *
+     * The Database class loads config itself on first call,
+     * so this helper just forwards to the singleton. No
+     * initialization-order dependencies.
+     *
      * Usage:
      *   db()->fetchAll('SELECT * FROM rooms');
      *   db()->fetchOne('SELECT * FROM guests WHERE id = ?', [$id]);
@@ -306,12 +310,121 @@ if (!function_exists('db')) {
      */
     function db(): \App\Core\Database
     {
-        static $dbConfig = null;
+        return \App\Core\Database::instance();
+    }
+}
 
-        if ($dbConfig === null) {
-            $dbConfig = (array) config('db', []);
+// ----------------------------------------------------------------
+// Auth service accessor
+// ----------------------------------------------------------------
+if (!function_exists('auth_service')) {
+    /**
+     * Return an AuthService instance.
+     */
+    function auth_service(): \App\Services\AuthService
+    {
+        static $service = null;
+        if ($service === null) {
+            $service = new \App\Services\AuthService();
+        }
+        return $service;
+    }
+}
+
+
+// ----------------------------------------------------------------
+// Error page rendering
+// ----------------------------------------------------------------
+if (!function_exists('error_page')) {
+    /**
+     * Render an error page and terminate the request.
+     *
+     * Usage:
+     *   error_page(403);
+     *   error_page(404);
+     *   error_page(500);
+     *   error_page(500, ['exception' => $e]);   // renders debug page in dev
+     *
+     * @param array<string,mixed> $context
+     */
+    function error_page(int $code, array $context = []): never
+    {
+        http_response_code($code);
+
+        // In debug mode, prefer the debug view when an exception is provided.
+        if (config('app.debug') && isset($context['exception'])) {
+            /** @var \Throwable $exception */
+            $exception = $context['exception'];
+            require BASE_PATH . '/views/errors/debug.php';
+            exit;
         }
 
-        return \App\Core\Database::instance($dbConfig);
+        // Pick the view file for this code; fall back to 500.
+        $file = BASE_PATH . '/views/errors/' . $code . '.php';
+        if (!is_file($file)) {
+            $file = BASE_PATH . '/views/errors/500.php';
+        }
+
+        require $file;
+        exit;
+    }
+}
+
+if (!function_exists('error_page_debug')) {
+    /**
+     * Force-render the debug error view (used by index.php's catch block).
+     */
+    function error_page_debug(\Throwable $exception): never
+    {
+        http_response_code(500);
+        require BASE_PATH . '/views/errors/debug.php';
+        exit;
+    }
+}
+
+// ----------------------------------------------------------------
+// Current request path (with base prefix stripped)
+// ----------------------------------------------------------------
+if (!function_exists('current_path')) {
+    /**
+     * Return the current request URI with the app's base path removed
+     * and any query string preserved.
+     *
+     * Example (dev): request to /hotel_management/dashboard?x=1
+     *   -> '/dashboard?x=1'
+     *
+     * In production (app at domain root): request to /dashboard?x=1
+     *   -> '/dashboard?x=1'
+     *
+     * Use this anywhere you need to remember or redirect to
+     * "the current page" — never use $_SERVER['REQUEST_URI'] directly.
+     */
+    function current_path(): string
+    {
+        $uri = $_SERVER['REQUEST_URI'] ?? '/';
+
+        // Same base-prefix logic as public/index.php
+        $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+        $publicBase = rtrim(dirname($scriptName), '/');
+
+        $appBase = $publicBase;
+        $pos = strrpos($appBase, '/');
+        if ($pos !== false && $pos > 0) {
+            $appBase = substr($appBase, 0, $pos);
+        }
+
+        $pathOnly = parse_url($uri, PHP_URL_PATH) ?: '/';
+        $query    = parse_url($uri, PHP_URL_QUERY);
+
+        foreach ([$publicBase, $appBase] as $prefix) {
+            if ($prefix !== '' && $prefix !== '/' && str_starts_with($pathOnly, $prefix)) {
+                $pathOnly = substr($pathOnly, strlen($prefix));
+                break;
+            }
+        }
+
+        $pathOnly = '/' . ltrim($pathOnly, '/');
+
+        return $pathOnly . ($query !== null ? '?' . $query : '');
     }
 }

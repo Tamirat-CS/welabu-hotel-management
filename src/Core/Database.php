@@ -16,7 +16,7 @@ use Throwable;
  * PDO wrapper — the ONLY place in the app that talks to MySQL.
  *
  * Usage:
- *   $db = Database::instance();     // get the singleton
+ *   $db = Database::instance();     // get the singleton (auto-loads config)
  *   $rows = $db->fetchAll('SELECT * FROM rooms WHERE status = ?', ['available']);
  *   $row  = $db->fetchOne('SELECT * FROM guests WHERE id = ?', [42]);
  *   $id   = $db->insert('INSERT INTO payments ...', [...]);
@@ -30,6 +30,7 @@ use Throwable;
  *
  * Design:
  *   - Singleton: one connection per request
+ *   - Self-sufficient: loads config on first call if needed
  *   - Prepared statements only; never string concatenation
  *   - utf8mb4 charset at connection level
  *   - Session timezone set to Africa/Addis_Ababa (+03:00)
@@ -65,12 +66,11 @@ final class Database
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
 
             // Real server-side prepared statements (not emulated client-side).
-            // This is a security upgrade: even if PDO had a bug, the DB itself
-            // parses the SQL and parameter list separately.
+            // Security upgrade: even if PDO had a bug, the DB itself parses
+            // the SQL and parameter list separately.
             PDO::ATTR_EMULATE_PREPARES   => false,
 
-            // Persistent connections would help under heavy load, but can
-            // cause stale state on shared hosting. Keep them off.
+            // Persistent connections can cause stale state on shared hosting.
             PDO::ATTR_PERSISTENT         => false,
 
             // Set session timezone and charset at connect time.
@@ -93,16 +93,27 @@ final class Database
     /**
      * Return (and lazily create) the singleton instance.
      *
+     * If no config is passed and the singleton doesn't exist yet,
+     * we load it ourselves from config/config.php. This means any
+     * caller — helper or class — can safely call Database::instance()
+     * without worrying about initialization order.
+     *
      * @param array<string,mixed>|null $config
-     *        Optional config. Required on first call.
      */
     public static function instance(?array $config = null): self
     {
         if (self::$instance === null) {
             if ($config === null) {
-                throw new RuntimeException(
-                    'Database::instance() requires config on first call.'
-                );
+                // Load the config file once to get DB credentials.
+                $fullConfig = require dirname(__DIR__, 2) . '/config/config.php';
+
+                if (!is_array($fullConfig) || !is_array($fullConfig['db'] ?? null)) {
+                    throw new RuntimeException(
+                        'Database config not found in config/config.php.'
+                    );
+                }
+
+                $config = $fullConfig['db'];
             }
             self::$instance = new self($config);
         }
