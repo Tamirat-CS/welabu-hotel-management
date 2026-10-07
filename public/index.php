@@ -5,23 +5,25 @@ declare(strict_types=1);
 /**
  * public/index.php
  * =========================================================
- * Front Controller — the single entry point for the entire app.
+ * Front controller — the single entry point for the app.
  *
- * Every HTTP request to the application enters here.
- * Responsibilities at this stage (Phase 3):
- *   1. Define project paths
- *   2. Load configuration (which loads .env)
- *   3. Set timezone
- *   4. Configure error reporting based on environment
- *   5. Emit security-relevant HTTP headers
- *   6. Render a multilingual welcome (proof of stack)
- *
- * Later phases will add: routing, session, DB, controllers.
+ * Request lifecycle:
+ *   1. Define paths
+ *   2. Autoload classes
+ *   3. Load config (loads .env)
+ *   4. Load helpers
+ *   5. Start session
+ *   6. Set timezone, error reporting, security headers
+ *   7. Boot Translator
+ *   8. Resolve the request path
+ *   9. Handle ?lang=xx override
+ *  10. Route the request
+ *  11. Fall through to 404
  * =========================================================
  */
 
 // ---------------------------------------------------------
-// 1. Define project paths (root = parent of public/)
+// 1. Paths
 // ---------------------------------------------------------
 define('BASE_PATH', dirname(__DIR__));
 define('PUBLIC_PATH', __DIR__);
@@ -29,20 +31,39 @@ define('STORAGE_PATH', BASE_PATH . '/storage');
 define('LOG_PATH', STORAGE_PATH . '/logs');
 
 // ---------------------------------------------------------
-// 2. Load configuration (which loads .env)
+// 2. Autoload + 3. Config
 // ---------------------------------------------------------
+require BASE_PATH . '/includes/autoload.php';
 $config = require BASE_PATH . '/config/config.php';
 
 // ---------------------------------------------------------
-// 3. Set the application timezone (from .env)
+// 4. Helpers
 // ---------------------------------------------------------
-date_default_timezone_set($config['app']['timezone']);
+require BASE_PATH . '/includes/helpers.php';
 
 // ---------------------------------------------------------
-// 4. Configure error reporting based on environment
-//    - Development (APP_DEBUG=true): show all errors
-//    - Production  (APP_DEBUG=false): hide errors, log them
+// 5. Session
 // ---------------------------------------------------------
+if (session_status() !== PHP_SESSION_ACTIVE) {
+    $secure = (bool) ($config['session']['secure'] ?? false);
+    $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (($_SERVER['SERVER_PORT'] ?? '') === '443');
+
+    session_name((string) $config['session']['name']);
+    session_set_cookie_params([
+        'lifetime' => 0,
+        'path'     => '/',
+        'secure'   => $secure || $isHttps,
+        'httponly' => true,
+        'samesite' => 'Lax',
+    ]);
+    session_start();
+}
+
+// ---------------------------------------------------------
+// 6. Timezone, errors, security headers
+// ---------------------------------------------------------
+date_default_timezone_set((string) $config['app']['timezone']);
 $isDebug = (bool) $config['app']['debug'];
 
 if ($isDebug) {
@@ -55,265 +76,226 @@ if ($isDebug) {
     ini_set('error_log', LOG_PATH . '/php-errors.log');
 }
 
-// ---------------------------------------------------------
-// 5. Emit security headers (baseline hardening)
-//    Real CSP / HSTS headers get added in Phase 20.
-// ---------------------------------------------------------
 header('X-Content-Type-Options: nosniff');
 header('X-Frame-Options: SAMEORIGIN');
 header('Referrer-Policy: strict-origin-when-cross-origin');
 header('Content-Type: text/html; charset=utf-8');
 
 // ---------------------------------------------------------
-// 6. Render a multilingual welcome page.
-//    This is a TEMPORARY preview — Phase 4 replaces it with
-//    the real translation system and language selector.
+// 7. Boot Translator
+// ---------------------------------------------------------
+use App\Core\Translator;
+
+Translator::boot($config);
+
+// ---------------------------------------------------------
+// 8. Resolve request path
+// ---------------------------------------------------------
+// Handles:
+//   /hotel_management/                     -> /
+//   /hotel_management/language             -> /language
+//   /hotel_management/public/language      -> /language
+//   /hotel_management/index.php            -> /index.php
+//   /hotel_management/public/index.php     -> /index.php
+
+$requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
+$scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
+
+// Public base: strip the file part -> /hotel_management/public
+$publicBase = rtrim(dirname($scriptName), '/');
+
+// App base: strip one more segment -> /hotel_management
+$appBase = $publicBase;
+$pos = strrpos($appBase, '/');
+if ($pos !== false && $pos > 0) {
+    $appBase = substr($appBase, 0, $pos);
+}
+
+// Longest prefix first
+$prefixes = [];
+if ($publicBase !== '' && $publicBase !== '/') {
+    $prefixes[] = $publicBase;
+}
+if ($appBase !== '' && $appBase !== '/' && $appBase !== $publicBase) {
+    $prefixes[] = $appBase;
+}
+
+foreach ($prefixes as $prefix) {
+    if (str_starts_with($requestUri, $prefix)) {
+        $requestUri = substr($requestUri, strlen($prefix));
+        break;
+    }
+}
+
+// Normalize
+$path = '/' . trim($requestUri, '/');
+if ($path !== '/' && str_ends_with($path, '/')) {
+    $path = rtrim($path, '/');
+}
+
+$method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
+
+// ---------------------------------------------------------
+// 9. ?lang=xx override (any GET page)
+// ---------------------------------------------------------
+if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
+    $requested = strtolower(trim($_GET['lang']));
+    if (Translator::isSupported($requested)) {
+        Translator::setLanguage($requested);
+        Translator::remember();
+        $_SESSION['lang_seen'] = true;
+
+        // Redirect to same path without ?lang
+        $cleanQuery = $_GET;
+        unset($cleanQuery['lang']);
+        $qs = http_build_query($cleanQuery);
+        redirect($path . ($qs !== '' ? '?' . $qs : ''));
+    }
+}
+
+// ---------------------------------------------------------
+// 10. Routes
 // ---------------------------------------------------------
 
-$hotelName = htmlspecialchars($config['app']['name'], ENT_QUOTES, 'UTF-8');
+// --- POST /language/set — save chosen language ------------
+if ($method === 'POST' && $path === '/language/set') {
+    $token = $_POST['_token'] ?? null;
 
-$greetings = [
-    'en' => [
-        'lang'    => 'English',
-        'title'   => 'Hotel Management System',
-        'welcome' => 'Welcome to',
-        'status'  => 'Application bootstrap is working.',
-        'next'    => 'Next: Phase 4 - Localization system with language selection.',
-    ],
-    'am' => [
-        'lang'    => 'አማርኛ',
-        'title'   => 'የሆቴል አስተዳደር ስርዓት',
-        'welcome' => 'እንኳን ደህና መጡ ወደ',
-        'status'  => 'የመተግበሪያው መሰረት እየሰራ ነው።',
-        'next'    => 'ቀጣይ፡ ደረጃ 4 - የቋንቋ ምርጫ ስርዓት።',
-    ],
-    'om' => [
-        'lang'    => 'Afaan Oromoo',
-        'title'   => 'Sirna Bulchiinsa Hoteelaa',
-        'welcome' => 'Baga nagaan dhuftan gara',
-        'status'  => 'Bu\'uura appilikeeshinii hojjechaa jira.',
-        'next'    => 'Itti aanu: Sadarkaa 4 - Sirna filannoo afaanii.',
-    ],
-];
-
-// Very basic diagnostics — proves the stack end-to-end
-$diag = [
-    'PHP version'        => PHP_VERSION,
-    'App environment'    => (string) $config['app']['env'],
-    'Debug mode'         => $isDebug ? 'ON' : 'OFF',
-    'Timezone'           => date_default_timezone_get(),
-    'Current time'       => date('Y-m-d H:i:s'),
-    'Database (name)'    => (string) $config['db']['name'],
-    'Log path writable'  => is_writable(LOG_PATH) ? 'yes' : 'NO',
-    'Storage path'       => STORAGE_PATH,
-];
-?>
-<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title><?= $hotelName ?> — <?= $greetings['en']['title'] ?></title>
-<style>
-    :root {
-        --green:  #0b6e3a;  /* Ethiopian flag green */
-        --yellow: #f5c800;  /* Ethiopian flag yellow */
-        --red:    #c8102e;  /* Ethiopian flag red */
-        --ink:    #1a1a1a;
-        --muted:  #555;
-        --bg:     #f4f6f8;
-        --card:   #ffffff;
-        --border: #d8dde3;
-    }
-    * { box-sizing: border-box; }
-    body {
-        font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Noto Sans Ethiopic", sans-serif;
-        margin: 0;
-        padding: 0;
-        background: var(--bg);
-        color: var(--ink);
-        line-height: 1.55;
-    }
-    .flag-stripe {
-        height: 6px;
-        background: linear-gradient(to right,
-            var(--green) 0 33.33%,
-            var(--yellow) 33.33% 66.66%,
-            var(--red) 66.66% 100%);
-    }
-    .wrap {
-        max-width: 960px;
-        margin: 0 auto;
-        padding: 2.5rem 1.25rem 4rem;
-    }
-    .brand {
-        display: flex;
-        align-items: center;
-        gap: 0.75rem;
-        margin-bottom: 0.25rem;
-    }
-    .brand-mark {
-        width: 40px; height: 40px;
-        background: var(--green);
-        border-radius: 8px;
-        display: grid; place-items: center;
-        color: #fff;
-        font-weight: 700;
-        font-size: 1.25rem;
-    }
-    .brand-name {
-        font-size: 1.4rem;
-        font-weight: 700;
-        letter-spacing: 0.01em;
-    }
-    .sub {
-        color: var(--muted);
-        font-size: 0.95rem;
-        margin-bottom: 2rem;
-    }
-    .card {
-        background: var(--card);
-        border: 1px solid var(--border);
-        border-radius: 10px;
-        padding: 1.5rem 1.5rem 1.25rem;
-        margin-bottom: 1.25rem;
-        box-shadow: 0 1px 2px rgba(0,0,0,0.03);
-    }
-    h1 { font-size: 1.6rem; margin: 0 0 0.25rem; }
-    h2 { font-size: 1.05rem; margin: 0 0 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; }
-    .greet-row {
-        display: grid;
-        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-        gap: 1rem;
-    }
-    .greet {
-        border: 1px solid var(--border);
-        border-radius: 8px;
-        padding: 1rem 1.1rem;
-        background: #fbfcfd;
-    }
-    .greet .lang {
-        font-size: 0.75rem;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--muted);
-        margin-bottom: 0.5rem;
-    }
-    .greet .title {
-        font-weight: 600;
-        font-size: 1rem;
-        margin-bottom: 0.35rem;
-    }
-    .greet .body {
-        font-size: 0.95rem;
-        color: #333;
-    }
-    .greet .next {
-        margin-top: 0.6rem;
-        font-size: 0.85rem;
-        color: var(--muted);
-    }
-    table.diag {
-        width: 100%;
-        border-collapse: collapse;
-        font-size: 0.92rem;
-    }
-    table.diag th, table.diag td {
-        text-align: left;
-        padding: 0.5rem 0.6rem;
-        border-bottom: 1px solid #eef1f4;
-    }
-    table.diag th {
-        width: 40%;
-        color: var(--muted);
-        font-weight: 500;
-    }
-    .badge-ok {
-        display: inline-block;
-        background: #e6f4ea;
-        color: #0b6e3a;
-        padding: 0.15rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-    }
-    .badge-bad {
-        display: inline-block;
-        background: #fdecea;
-        color: #c8102e;
-        padding: 0.15rem 0.55rem;
-        border-radius: 999px;
-        font-size: 0.8rem;
-        font-weight: 600;
-    }
-    footer {
-        text-align: center;
-        color: var(--muted);
-        font-size: 0.85rem;
-        margin-top: 2rem;
-    }
-</style>
-</head>
-<body>
-<div class="flag-stripe"></div>
-<div class="wrap">
-
-    <div class="brand">
-        <div class="brand-mark">AH</div>
-        <div>
-            <div class="brand-name"><?= $hotelName ?></div>
-            <div class="sub"><?= htmlspecialchars($greetings['en']['title'], ENT_QUOTES, 'UTF-8') ?></div>
+    if (!verify_csrf(is_string($token) ? $token : null)) {
+        http_response_code(419);
+        $pageTitle = t('error.419.title');
+        ob_start();
+        ?>
+        <div class="card-elevated text-center">
+            <h1><?= e(t('error.419.title')) ?></h1>
+            <p class="lead"><?= e(t('error.419.message')) ?></p>
+            <a class="btn btn-success" href="<?= e(url('/language')) ?>">
+                <?= e(t('common.back')) ?>
+            </a>
         </div>
-    </div>
+        <?php
+        $content = ob_get_clean();
+        require BASE_PATH . '/views/layouts/minimal.php';
+        exit;
+    }
 
-    <div class="card">
-        <h1><?= htmlspecialchars($greetings['en']['welcome'], ENT_QUOTES, 'UTF-8') ?> <?= $hotelName ?></h1>
-        <p style="color:#555; margin:0.25rem 0 1.25rem;">
-            <span class="badge-ok">Phase 3 · Step 11 complete</span>
+    $lang = $_POST['lang'] ?? '';
+    if (!is_string($lang) || !Translator::isSupported($lang)) {
+        flash('error', t('language.invalid'));
+        redirect('/language');
+    }
+
+    Translator::setLanguage($lang);
+    Translator::remember();
+    $_SESSION['lang_seen'] = true;
+    flash('success', t('language.saved'));
+    redirect('/');
+}
+
+// --- GET /language — show language selector ---------------
+if ($method === 'GET' && $path === '/language') {
+    require BASE_PATH . '/views/language/select.php';
+    exit;
+}
+
+// --- GET /index.php — treat as / (safe redirect) ----------
+if ($method === 'GET' && $path === '/index.php') {
+    redirect('/');
+}
+
+// --- GET / — main entry -----------------------------------
+if ($method === 'GET' && $path === '/') {
+    // First-time visitor: no language chosen → show selector
+    if (empty($_SESSION['lang_seen']) && empty($_COOKIE[Translator::cookieName()])) {
+        redirect('/language');
+    }
+
+    $pageTitle = t('dashboard.title');
+    $bodyClass = 'page-dashboard-preview';
+
+    ob_start();
+    ?>
+    <div class="card-elevated" style="max-width: 720px;">
+        <div class="d-flex align-items-center gap-3 mb-3">
+            <div class="brand-mark" style="margin:0;">AH</div>
+            <div>
+                <h1 class="mb-0"><?= e(config('app.name')) ?></h1>
+                <p class="text-muted mb-0"><?= e(t('app.tagline')) ?></p>
+            </div>
+        </div>
+
+        <hr class="my-4">
+
+        <p class="lead mb-3">
+            <?= e(t('dashboard.welcome', ['name' => 'Tamirat'])) ?>
         </p>
 
-        <h2>Multilingual preview</h2>
-        <div class="greet-row">
-            <?php foreach ($greetings as $code => $g): ?>
-                <div class="greet">
-                    <div class="lang"><?= htmlspecialchars($g['lang'], ENT_QUOTES, 'UTF-8') ?></div>
-                    <div class="title"><?= htmlspecialchars($g['title'], ENT_QUOTES, 'UTF-8') ?></div>
-                    <div class="body">
-                        <?= htmlspecialchars($g['welcome'], ENT_QUOTES, 'UTF-8') ?>
-                        <?= $hotelName ?>
+        <div class="alert alert-success d-flex align-items-center mb-4">
+            <i class="bi bi-check-circle-fill me-2"></i>
+            <div>
+                <strong><?= e(t('language.current')) ?>:</strong>
+                <?= e(Translator::currentMeta()['native_name'] ?? '') ?>
+                (<?= e(lang()) ?>)
+            </div>
+        </div>
+
+        <h2 class="h5 mt-4 mb-3"><?= e(t('nav.dashboard')) ?></h2>
+        <div class="row g-3">
+            <?php
+            $cards = [
+                ['nav.rooms',        'bi-door-closed',    '12'],
+                ['nav.guests',       'bi-people',         '34'],
+                ['nav.reservations', 'bi-calendar-check', '18'],
+                ['nav.payments',     'bi-cash-coin',      'ETB 42,500'],
+            ];
+            foreach ($cards as [$key, $icon, $value]):
+                ?>
+                <div class="col-6 col-md-3">
+                    <div class="border rounded p-3 h-100 bg-white">
+                        <div class="text-muted small mb-1">
+                            <i class="bi <?= e($icon) ?> me-1"></i><?= e(t($key)) ?>
+                        </div>
+                        <div class="fs-4 fw-semibold"><?= e($value) ?></div>
                     </div>
-                    <div class="next"><?= htmlspecialchars($g['status'], ENT_QUOTES, 'UTF-8') ?></div>
                 </div>
             <?php endforeach; ?>
         </div>
+
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <a class="btn btn-outline-success" href="<?= e(url('/language')) ?>">
+                <i class="bi bi-translate me-1"></i><?= e(t('language.change')) ?>
+            </a>
+            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=en')) ?>">English</a>
+            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=am')) ?>">አማርኛ</a>
+            <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=om')) ?>">Afaan Oromoo</a>
+        </div>
+
+        <p class="text-muted small mt-4 mb-0">
+            <?= e(t('app.footer')) ?> · Phase 4 preview
+        </p>
     </div>
+    <?php
+    $content = ob_get_clean();
+    require BASE_PATH . '/views/layouts/minimal.php';
+    exit;
+}
 
-    <div class="card">
-        <h2>System diagnostics</h2>
-        <table class="diag">
-            <?php foreach ($diag as $k => $v): ?>
-                <tr>
-                    <th><?= htmlspecialchars((string)$k, ENT_QUOTES, 'UTF-8') ?></th>
-                    <td>
-                        <?php if ($k === 'Log path writable'): ?>
-                            <?php if ($v === 'yes'): ?>
-                                <span class="badge-ok">writable</span>
-                            <?php else: ?>
-                                <span class="badge-bad">NOT writable — check permissions</span>
-                            <?php endif; ?>
-                        <?php else: ?>
-                            <?= htmlspecialchars((string)$v, ENT_QUOTES, 'UTF-8') ?>
-                        <?php endif; ?>
-                    </td>
-                </tr>
-            <?php endforeach; ?>
-        </table>
-    </div>
+// ---------------------------------------------------------
+// 11. 404 — no route matched
+// ---------------------------------------------------------
+http_response_code(404);
+$pageTitle = t('error.404.title');
 
-    <footer>
-        &copy; <?= date('Y') ?> <?= $hotelName ?> — Ethiopian Hotel Management System
-    </footer>
-
+ob_start();
+?>
+<div class="card-elevated text-center">
+    <i class="bi bi-compass text-muted" style="font-size:3rem;"></i>
+    <h1 class="mt-3"><?= e(t('error.404.title')) ?></h1>
+    <p class="lead"><?= e(t('error.404.message')) ?></p>
+    <a class="btn btn-success" href="<?= e(url('/')) ?>">
+        <?= e(t('error.back_home')) ?>
+    </a>
 </div>
-</body>
-</html>
+<?php
+$content = ob_get_clean();
+require BASE_PATH . '/views/layouts/minimal.php';

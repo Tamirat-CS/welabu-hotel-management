@@ -1,29 +1,17 @@
 # =========================================================
 # Ethiopian Hotel Management System - Root .htaccess
 # =========================================================
-# Purpose: Force every request through /public/
-# Everything outside /public/ is unreachable from a browser.
-# =========================================================
 
-# Disable directory listing globally
 Options -Indexes
 
-# Redirect all top-level requests into public/
-# Only rewrite if the request is NOT already for the public/ folder
-# and NOT for an existing file at root level.
+DirectoryIndex index.php
+
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Prevent loops: don't rewrite requests that already target /public/
+    # Skip rewriting if the URL already targets /public/
     RewriteCond %{REQUEST_URI} !^/hotel_management/public/
 
-    # Send everything else to public/
+    # Send everything else into /public/
     RewriteRule ^(.*)$ public/$1 [L]
 </IfModule>
-
-# ---------------------------------------------------------
-# In production (Phase 22) the path prefix
-# /hotel_management/ will be removed because the app will
-# live at the root of the domain. This rule will be adjusted
-# there. In dev, this prefix is required.
-# ---------------------------------------------------------

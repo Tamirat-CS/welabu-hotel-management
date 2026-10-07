@@ -61,4 +61,43 @@ return [
         'allowed'  => array_filter(array_map('trim', explode(',', (string) Env::get('UPLOAD_ALLOWED', 'jpg,jpeg,png,webp,pdf')))),
         'path'     => $root . '/public/uploads',
     ],
+
+    // ---------------------------------------------------------
+    // Supported languages (localization)
+    // ---------------------------------------------------------
+    'languages' => [
+        'en' => [
+            'code'        => 'en',
+            'name'        => 'English',
+            'native_name' => 'English',
+            'flag'        => '🇬🇧',
+            'dir'         => 'ltr',
+            'file'        => 'en.php',
+            'is_default'  => true,
+        ],
+        'am' => [
+            'code'        => 'am',
+            'name'        => 'Amharic',
+            'native_name' => 'አማርኛ',
+            'flag'        => '🇪🇹',
+            'dir'         => 'ltr',
+            'file'        => 'am.php',
+            'is_default'  => false,
+        ],
+        'om' => [
+            'code'        => 'om',
+            'name'        => 'Afaan Oromo',
+            'native_name' => 'Afaan Oromoo',
+            'flag'        => '🇪🇹',
+            'dir'         => 'ltr',
+            'file'        => 'om.php',
+            'is_default'  => false,
+        ],
+    ],
+
+    // Default language code (must exist in languages above)
+    'default_language' => 'en',
+
+    // Supported locales as a flat list for quick validation
+    'supported_locales' => ['en', 'am', 'om'],
 ];

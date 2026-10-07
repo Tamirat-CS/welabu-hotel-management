@@ -1,12 +1,23 @@
 # =========================================================
 # Ethiopian Hotel Management System - Public .htaccess
 # =========================================================
-# Purpose: Front controller routing.
-# Will be expanded in Step 11 when index.php is created.
+# Front controller pattern: every request that doesn't match
+# a real file or folder is routed to index.php.
 # =========================================================
 
 Options -Indexes
 
 <IfModule mod_rewrite.c>
     RewriteEngine On
+
+    # If it's a real file (assets, uploads, index.php itself), serve it.
+    RewriteCond %{REQUEST_FILENAME} -f
+    RewriteRule ^ - [L]
+
+    # If it's a real directory, serve it.
+    RewriteCond %{REQUEST_FILENAME} -d
+    RewriteRule ^ - [L]
+
+    # Everything else goes through the front controller.
+    RewriteRule ^ index.php [L]
 </IfModule>

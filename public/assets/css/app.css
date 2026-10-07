@@ -1,0 +1,186 @@
+/* =========================================================
+ * Ethiopian Hotel Management System — Base Stylesheet
+ * ========================================================= */
+
+:root {
+    --flag-green:  #0b6e3a;
+    --flag-yellow: #f5c800;
+    --flag-red:    #c8102e;
+
+    --ink:        #1a1a1a;
+    --muted:      #6b7280;
+    --border:     #e5e7eb;
+    --bg:         #f4f6f8;
+    --card:       #ffffff;
+
+    --radius:     10px;
+    --shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.04);
+    --shadow-md:  0 4px 12px rgba(0, 0, 0, 0.06);
+
+    --brand:      var(--flag-green);
+    --brand-dark: #084d29;
+}
+
+/* ----- Base ----- */
+* { box-sizing: border-box; }
+
+html, body {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+body {
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto,
+                 "Noto Sans Ethiopic", "Abyssinica SIL", sans-serif;
+    background: var(--bg);
+    color: var(--ink);
+    line-height: 1.55;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+}
+
+a { color: var(--brand); text-decoration: none; }
+a:hover { color: var(--brand-dark); text-decoration: underline; }
+
+/* ----- Flag stripe (top of every page) ----- */
+.flag-stripe {
+    height: 6px;
+    background: linear-gradient(
+        to right,
+        var(--flag-green)  0   33.33%,
+        var(--flag-yellow) 33.33% 66.66%,
+        var(--flag-red)    66.66% 100%
+    );
+}
+
+/* ----- Minimal layout ----- */
+.layout-minimal {
+    display: flex;
+    flex-direction: column;
+    min-height: 100vh;
+}
+
+.minimal-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    padding: 2.5rem 1rem;
+}
+
+.minimal-footer {
+    padding: 1rem 0;
+    color: var(--muted);
+    font-size: 0.875rem;
+    border-top: 1px solid var(--border);
+    background: var(--card);
+    text-align: center;
+}
+
+.minimal-footer .sep {
+    margin: 0 0.5rem;
+    opacity: 0.5;
+}
+
+/* ----- Cards ----- */
+.card-elevated {
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: var(--shadow-md);
+    padding: 2rem;
+    max-width: 480px;
+    width: 100%;
+}
+
+.card-elevated h1 {
+    font-size: 1.5rem;
+    margin: 0 0 0.5rem;
+    font-weight: 600;
+}
+
+.card-elevated .lead {
+    color: var(--muted);
+    font-size: 0.95rem;
+    margin-bottom: 1.5rem;
+}
+
+/* ----- Brand mark (used in cards) ----- */
+.brand-mark {
+    width: 48px;
+    height: 48px;
+    background: var(--brand);
+    border-radius: 10px;
+    display: grid;
+    place-items: center;
+    color: #fff;
+    font-weight: 700;
+    font-size: 1.4rem;
+    margin: 0 auto 1rem;
+    letter-spacing: 0.02em;
+}
+
+/* ----- Language selector tiles ----- */
+.lang-grid {
+    display: grid;
+    gap: 0.75rem;
+}
+
+.lang-option {
+    display: flex;
+    align-items: center;
+    gap: 0.9rem;
+    padding: 1rem 1.1rem;
+    border: 2px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--card);
+    cursor: pointer;
+    transition: border-color 0.15s ease, background 0.15s ease,
+                transform 0.05s ease;
+    text-decoration: none;
+    color: inherit;
+}
+
+.lang-option:hover {
+    border-color: var(--brand);
+    background: #f7fbf8;
+    transform: translateY(-1px);
+    text-decoration: none;
+    color: inherit;
+}
+
+.lang-option .flag {
+    font-size: 1.6rem;
+    line-height: 1;
+    flex: 0 0 auto;
+}
+
+.lang-option .name {
+    font-weight: 600;
+    font-size: 1rem;
+    flex: 1;
+}
+
+.lang-option .native {
+    color: var(--muted);
+    font-size: 0.9rem;
+    margin-left: 0.4rem;
+    font-weight: 400;
+}
+
+.lang-option .arrow {
+    color: var(--muted);
+    font-size: 1.1rem;
+    flex: 0 0 auto;
+}
+
+.lang-option.is-current {
+    border-color: var(--brand);
+    background: #f0f9f4;
+}
+
+.lang-option.is-current .arrow {
+    color: var(--brand);
+}
