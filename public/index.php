@@ -42,6 +42,14 @@ $config = require BASE_PATH . '/config/config.php';
 require BASE_PATH . '/includes/helpers.php';
 
 // ---------------------------------------------------------
+// 4b. Database
+// ---------------------------------------------------------
+// The Database singleton is created lazily — on the first
+// call to db(). No eager connection here so that pages that
+// don't touch the database (e.g. the language selector) stay
+// fast. The autoloader resolves App\Core\Database when needed.
+
+// ---------------------------------------------------------
 // 5. Session
 // ---------------------------------------------------------
 if (session_status() !== PHP_SESSION_ACTIVE) {
@@ -91,27 +99,17 @@ Translator::boot($config);
 // ---------------------------------------------------------
 // 8. Resolve request path
 // ---------------------------------------------------------
-// Handles:
-//   /hotel_management/                     -> /
-//   /hotel_management/language             -> /language
-//   /hotel_management/public/language      -> /language
-//   /hotel_management/index.php            -> /index.php
-//   /hotel_management/public/index.php     -> /index.php
-
 $requestUri = parse_url($_SERVER['REQUEST_URI'] ?? '/', PHP_URL_PATH) ?: '/';
 $scriptName = str_replace('\\', '/', $_SERVER['SCRIPT_NAME'] ?? '');
 
-// Public base: strip the file part -> /hotel_management/public
 $publicBase = rtrim(dirname($scriptName), '/');
 
-// App base: strip one more segment -> /hotel_management
 $appBase = $publicBase;
 $pos = strrpos($appBase, '/');
 if ($pos !== false && $pos > 0) {
     $appBase = substr($appBase, 0, $pos);
 }
 
-// Longest prefix first
 $prefixes = [];
 if ($publicBase !== '' && $publicBase !== '/') {
     $prefixes[] = $publicBase;
@@ -127,7 +125,6 @@ foreach ($prefixes as $prefix) {
     }
 }
 
-// Normalize
 $path = '/' . trim($requestUri, '/');
 if ($path !== '/' && str_ends_with($path, '/')) {
     $path = rtrim($path, '/');
@@ -145,7 +142,6 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
         Translator::remember();
         $_SESSION['lang_seen'] = true;
 
-        // Redirect to same path without ?lang
         $cleanQuery = $_GET;
         unset($cleanQuery['lang']);
         $qs = http_build_query($cleanQuery);
@@ -156,6 +152,42 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
 // ---------------------------------------------------------
 // 10. Routes
 // ---------------------------------------------------------
+
+// --- GET /health/db — dev-only DB connectivity check ------
+if ($method === 'GET' && $path === '/health/db') {
+    if (!$isDebug) {
+        http_response_code(404);
+        header('Content-Type: text/plain; charset=utf-8');
+        echo "Not Found\n";
+        exit;
+    }
+
+    header('Content-Type: text/plain; charset=utf-8');
+
+    try {
+        $row = db()->fetchOne('SELECT 1 AS ok');
+        $mysqlVersion = db()->fetchValue('SELECT VERSION()');
+        $charset      = db()->fetchValue('SELECT @@character_set_connection');
+        $tz           = db()->fetchValue('SELECT @@session.time_zone');
+        $roleCount    = db()->fetchValue('SELECT COUNT(*) FROM roles', [], 0);
+        $roomCount    = db()->fetchValue('SELECT COUNT(*) FROM rooms', [], 0);
+
+        echo "OK\n";
+        echo "PHP:             " . PHP_VERSION . "\n";
+        echo "MySQL:           " . $mysqlVersion . "\n";
+        echo "Charset:         " . $charset . "\n";
+        echo "Timezone:        " . $tz . "\n";
+        echo "Roles table:     " . $roleCount . " rows\n";
+        echo "Rooms table:     " . $roomCount . " rows\n";
+        echo "\nA query result row: "
+            . json_encode($row ?? [], JSON_UNESCAPED_UNICODE) . "\n";
+    } catch (\Throwable $e) {
+        http_response_code(500);
+        echo "ERROR\n";
+        echo $e->getMessage() . "\n";
+    }
+    exit;
+}
 
 // --- POST /language/set — save chosen language ------------
 if ($method === 'POST' && $path === '/language/set') {
@@ -198,14 +230,13 @@ if ($method === 'GET' && $path === '/language') {
     exit;
 }
 
-// --- GET /index.php — treat as / (safe redirect) ----------
+// --- GET /index.php — treat as / --------------------------
 if ($method === 'GET' && $path === '/index.php') {
     redirect('/');
 }
 
 // --- GET / — main entry -----------------------------------
 if ($method === 'GET' && $path === '/') {
-    // First-time visitor: no language chosen → show selector
     if (empty($_SESSION['lang_seen']) && empty($_COOKIE[Translator::cookieName()])) {
         redirect('/language');
     }
@@ -270,8 +301,14 @@ if ($method === 'GET' && $path === '/') {
             <a class="btn btn-outline-secondary" href="<?= e(url('/?lang=om')) ?>">Afaan Oromoo</a>
         </div>
 
+        <div class="d-flex gap-2 mt-4 flex-wrap">
+            <a class="btn btn-sm btn-outline-info" href="<?= e(url('/health/db')) ?>">
+                <i class="bi bi-database-check me-1"></i>Health check
+            </a>
+        </div>
+
         <p class="text-muted small mt-4 mb-0">
-            <?= e(t('app.footer')) ?> · Phase 4 preview
+            <?= e(t('app.footer')) ?> · Phase 5 preview
         </p>
     </div>
     <?php

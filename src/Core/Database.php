@@ -1,0 +1,329 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Core;
+
+use PDO;
+use PDOException;
+use PDOStatement;
+use RuntimeException;
+use Throwable;
+
+/**
+ * Database
+ * =========================================================
+ * PDO wrapper — the ONLY place in the app that talks to MySQL.
+ *
+ * Usage:
+ *   $db = Database::instance();     // get the singleton
+ *   $rows = $db->fetchAll('SELECT * FROM rooms WHERE status = ?', ['available']);
+ *   $row  = $db->fetchOne('SELECT * FROM guests WHERE id = ?', [42]);
+ *   $id   = $db->insert('INSERT INTO payments ...', [...]);
+ *   $db->execute('UPDATE rooms SET status = ? WHERE id = ?', ['occupied', 5]);
+ *
+ * Transactions:
+ *   $db->transaction(function (Database $db) {
+ *       $db->execute('UPDATE reservations ...');
+ *       $db->execute('INSERT INTO payments ...');
+ *   });
+ *
+ * Design:
+ *   - Singleton: one connection per request
+ *   - Prepared statements only; never string concatenation
+ *   - utf8mb4 charset at connection level
+ *   - Session timezone set to Africa/Addis_Ababa (+03:00)
+ *   - Exceptions on all failures (never silent)
+ * =========================================================
+ */
+final class Database
+{
+    private static ?self $instance = null;
+
+    private PDO $pdo;
+
+    /**
+     * Private constructor — use Database::instance() instead.
+     *
+     * @param array{host:string,port:int,name:string,user:string,pass:string,charset:string} $config
+     */
+    private function __construct(array $config)
+    {
+        $dsn = sprintf(
+            'mysql:host=%s;port=%d;dbname=%s;charset=%s',
+            $config['host'],
+            $config['port'],
+            $config['name'],
+            $config['charset']
+        );
+
+        $options = [
+            // Throw exceptions on errors (never silently return false)
+            PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
+
+            // Return associative arrays by default
+            PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
+
+            // Real server-side prepared statements (not emulated client-side).
+            // This is a security upgrade: even if PDO had a bug, the DB itself
+            // parses the SQL and parameter list separately.
+            PDO::ATTR_EMULATE_PREPARES   => false,
+
+            // Persistent connections would help under heavy load, but can
+            // cause stale state on shared hosting. Keep them off.
+            PDO::ATTR_PERSISTENT         => false,
+
+            // Set session timezone and charset at connect time.
+            PDO::MYSQL_ATTR_INIT_COMMAND =>
+                "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '+03:00'",
+        ];
+
+        try {
+            $this->pdo = new PDO($dsn, $config['user'], $config['pass'], $options);
+        } catch (PDOException $e) {
+            // Never leak credentials in the error. Log context internally,
+            // throw a generic message to the caller.
+            $this->logConnectionError($e);
+            throw new RuntimeException(
+                'Database connection failed. Check logs for details.'
+            );
+        }
+    }
+
+    /**
+     * Return (and lazily create) the singleton instance.
+     *
+     * @param array<string,mixed>|null $config
+     *        Optional config. Required on first call.
+     */
+    public static function instance(?array $config = null): self
+    {
+        if (self::$instance === null) {
+            if ($config === null) {
+                throw new RuntimeException(
+                    'Database::instance() requires config on first call.'
+                );
+            }
+            self::$instance = new self($config);
+        }
+        return self::$instance;
+    }
+
+    /**
+     * Allow tests to reset the singleton (useful in PHPUnit setup/teardown).
+     */
+    public static function reset(): void
+    {
+        self::$instance = null;
+    }
+
+    /**
+     * Get the underlying PDO handle (rare — prefer wrapper methods).
+     */
+    public function pdo(): PDO
+    {
+        return $this->pdo;
+    }
+
+    // -----------------------------------------------------------------
+    // Query methods
+    // -----------------------------------------------------------------
+
+    /**
+     * Run a prepared statement and return the PDOStatement.
+     *
+     * @param array<string|int,mixed> $params
+     */
+    public function query(string $sql, array $params = []): PDOStatement
+    {
+        try {
+            $stmt = $this->pdo->prepare($sql);
+            $stmt->execute($params);
+            return $stmt;
+        } catch (PDOException $e) {
+            $this->logQueryError($sql, $params, $e);
+            throw $e;
+        }
+    }
+
+    /**
+     * Fetch all rows as an array of associative arrays.
+     *
+     * @param array<string|int,mixed> $params
+     * @return array<int,array<string,mixed>>
+     */
+    public function fetchAll(string $sql, array $params = []): array
+    {
+        /** @var array<int,array<string,mixed>> $rows */
+        $rows = $this->query($sql, $params)->fetchAll();
+        return $rows;
+    }
+
+    /**
+     * Fetch a single row, or null if not found.
+     *
+     * @param array<string|int,mixed> $params
+     * @return array<string,mixed>|null
+     */
+    public function fetchOne(string $sql, array $params = []): ?array
+    {
+        /** @var array<string,mixed>|false $row */
+        $row = $this->query($sql, $params)->fetch();
+        return $row === false ? null : $row;
+    }
+
+    /**
+     * Fetch a single scalar value (first column of first row).
+     * Returns $default if there is no row.
+     *
+     * @param array<string|int,mixed> $params
+     */
+    public function fetchValue(string $sql, array $params = [], mixed $default = null): mixed
+    {
+        $value = $this->query($sql, $params)->fetchColumn();
+        return $value === false ? $default : $value;
+    }
+
+    /**
+     * Execute an INSERT/UPDATE/DELETE. Returns affected row count.
+     *
+     * @param array<string|int,mixed> $params
+     */
+    public function execute(string $sql, array $params = []): int
+    {
+        return $this->query($sql, $params)->rowCount();
+    }
+
+    /**
+     * Execute an INSERT and return the new auto-increment id.
+     *
+     * @param array<string|int,mixed> $params
+     */
+    public function insert(string $sql, array $params = []): int
+    {
+        $this->query($sql, $params);
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    // -----------------------------------------------------------------
+    // Transactions
+    // -----------------------------------------------------------------
+
+    /**
+     * Run a callable inside a transaction.
+     *
+     * Commits on normal return; rolls back on any Throwable.
+     * Nested calls reuse the same transaction (no implicit savepoints).
+     *
+     * @template T
+     * @param  callable(Database):T $callback
+     * @return T
+     */
+    public function transaction(callable $callback): mixed
+    {
+        $alreadyInTransaction = $this->pdo->inTransaction();
+
+        if (!$alreadyInTransaction) {
+            $this->pdo->beginTransaction();
+        }
+
+        try {
+            $result = $callback($this);
+
+            if (!$alreadyInTransaction) {
+                $this->pdo->commit();
+            }
+
+            return $result;
+        } catch (Throwable $e) {
+            if (!$alreadyInTransaction && $this->pdo->inTransaction()) {
+                $this->pdo->rollBack();
+            }
+            throw $e;
+        }
+    }
+
+    // -----------------------------------------------------------------
+    // Convenience accessors
+    // -----------------------------------------------------------------
+
+    /**
+     * Get the primary key of the last inserted row.
+     */
+    public function lastInsertId(): int
+    {
+        return (int) $this->pdo->lastInsertId();
+    }
+
+    // -----------------------------------------------------------------
+    // Internal logging (never leaks credentials to the caller)
+    // -----------------------------------------------------------------
+
+    private function logConnectionError(PDOException $e): void
+    {
+        $this->logToFile(
+            'Database CONNECTION error: ' . $e->getMessage()
+        );
+    }
+
+    /**
+     * @param array<string|int,mixed> $params
+     */
+    private function logQueryError(string $sql, array $params, PDOException $e): void
+    {
+        $safeParams = $this->redactSensitiveParams($params);
+        $this->logToFile(sprintf(
+            "Database QUERY error: %s\nSQL: %s\nParams: %s",
+            $e->getMessage(),
+            $sql,
+            json_encode($safeParams, JSON_UNESCAPED_UNICODE) ?: '[]'
+        ));
+    }
+
+    /**
+     * Redact obvious sensitive fields from logged parameters.
+     *
+     * @param array<string|int,mixed> $params
+     * @return array<string|int,mixed>
+     */
+    private function redactSensitiveParams(array $params): array
+    {
+        $sensitive = ['password', 'password_hash', 'token', '_token', 'csrf'];
+        foreach ($params as $key => $value) {
+            if (!is_string($key)) {
+                continue;
+            }
+            $lower = strtolower($key);
+            foreach ($sensitive as $needle) {
+                if (str_contains($lower, $needle)) {
+                    $params[$key] = '***redacted***';
+                    break;
+                }
+            }
+        }
+        return $params;
+    }
+
+    /**
+     * Write a line to storage/logs/db.log.
+     * Never throws — logging must not break the request.
+     */
+    private function logToFile(string $message): void
+    {
+        try {
+            $logDir = defined('LOG_PATH')
+                ? LOG_PATH
+                : dirname(__DIR__, 2) . '/storage/logs';
+
+            if (!is_dir($logDir)) {
+                @mkdir($logDir, 0775, true);
+            }
+
+            $file = $logDir . '/db.log';
+            $line = '[' . date('Y-m-d H:i:s') . '] ' . $message . PHP_EOL;
+            @file_put_contents($file, $line, FILE_APPEND | LOCK_EX);
+        } catch (Throwable) {
+            // Swallow — logging failures must never break the app.
+        }
+    }
+}

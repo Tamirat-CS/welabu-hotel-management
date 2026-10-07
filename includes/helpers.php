@@ -9,16 +9,18 @@ use App\Core\Translator;
  * =========================================================
  * Global helper functions used throughout views and controllers.
  *
- * These are thin, safe wrappers so views stay short and secure:
- *   t()   - translate a key
- *   e()   - escape output for HTML (XSS protection)
- *   lang() - current language code
- *   url() - build an absolute URL to a path
- *   asset() - URL to a file in /public/assets/
+ * Thin, safe wrappers so views stay short and secure:
+ *   t()        - translate a key
+ *   e()        - escape output for HTML (XSS protection)
+ *   lang()     - current language code
+ *   lang_dir() - current language text direction
+ *   url()      - build an absolute URL to a path
+ *   asset()    - URL to a file in /public/assets/
  *   redirect() - HTTP redirect + exit
- *   config() - read a config value by dotted key
- *   flash() - set / get one-time session messages
- *   old() - re-populate form values after a failed submit
+ *   config()   - read a config value by dotted key
+ *   flash()    - set / get one-time session messages
+ *   old()      - repopulate form values after a failed submit
+ *   db()       - database singleton shortcut
  *   csrf_token() / csrf_field() / verify_csrf() - CSRF protection
  * =========================================================
  */
@@ -60,8 +62,8 @@ if (!function_exists('t')) {
     /**
      * Translate a key. Supports :placeholder replacement.
      *
-     * t('auth.login')                          -> "Login" / "ግባ" / "Seeni"
-     * t('auth.login_success', ['name'=>'Sara']) -> "Welcome back, Sara!"
+     * t('auth.login')                            -> "Login" / "ግባ" / "Seeni"
+     * t('auth.login_success', ['name'=>'Sara'])  -> "Welcome back, Sara!"
      *
      * @param array<string,scalar> $replace
      */
@@ -111,7 +113,7 @@ if (!function_exists('e')) {
 if (!function_exists('url')) {
     /**
      * Build a full URL to a path inside the app.
-     * url('/login') -> http://localhost/hotel_management/public/login
+     * url('/login') -> http://localhost/hotel_management/login
      */
     function url(string $path = ''): string
     {
@@ -129,7 +131,7 @@ if (!function_exists('url')) {
 if (!function_exists('asset')) {
     /**
      * URL to a file under public/assets/.
-     * asset('css/app.css') -> http://.../public/assets/css/app.css
+     * asset('css/app.css') -> http://.../assets/css/app.css
      */
     function asset(string $path): string
     {
@@ -200,7 +202,6 @@ if (!function_exists('has_flash')) {
 if (!function_exists('old')) {
     /**
      * Retrieve a previously-submitted value from the session.
-     * Optionally falls back to a default (e.g., DB value on edit forms).
      */
     function old(string $key, mixed $default = ''): mixed
     {
@@ -263,7 +264,6 @@ if (!function_exists('csrf_token')) {
 if (!function_exists('csrf_field')) {
     /**
      * Output a hidden CSRF input for a form.
-     * Usage: <?= csrf_field() ?>
      */
     function csrf_field(): string
     {
@@ -288,5 +288,30 @@ if (!function_exists('verify_csrf')) {
         }
 
         return hash_equals($expected, $token);
+    }
+}
+
+// ----------------------------------------------------------------
+// Database access
+// ----------------------------------------------------------------
+if (!function_exists('db')) {
+    /**
+     * Shortcut to the Database singleton.
+     *
+     * Usage:
+     *   db()->fetchAll('SELECT * FROM rooms');
+     *   db()->fetchOne('SELECT * FROM guests WHERE id = ?', [$id]);
+     *   db()->insert('INSERT INTO ...', [...]);
+     *   db()->transaction(function ($db) { ... });
+     */
+    function db(): \App\Core\Database
+    {
+        static $dbConfig = null;
+
+        if ($dbConfig === null) {
+            $dbConfig = (array) config('db', []);
+        }
+
+        return \App\Core\Database::instance($dbConfig);
     }
 }
