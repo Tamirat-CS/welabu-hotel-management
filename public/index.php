@@ -726,7 +726,265 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10f. Language routes
+    // 10f. Housekeeping routes
+    // ---------------------------------------------------------
+
+    // --- GET /housekeeping — interactive board ---------------
+    if ($method === 'GET' && $path === '/housekeeping') {
+        require_permission('housekeeping.view');
+
+        $svc   = new \App\Services\HousekeepingService();
+        $board = $svc->getBoard();
+        $stats = $svc->stats();
+
+        $staff    = $svc->staffOptions();
+        $activity = $svc->recentActivity(15);
+
+        $canUpdate = \App\Core\Auth::can('housekeeping.update');
+        $canAssign = \App\Core\Auth::can('housekeeping.update');
+        $canReport = \App\Core\Auth::can('maintenance.create');
+
+        require BASE_PATH . '/views/housekeeping/board.php';
+        exit;
+    }
+
+    // --- POST /housekeeping/{id}/status — change HK status ---
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/{id}/status', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $roomId  = (int) $params['id'];
+            $status  = (string) ($_POST['status'] ?? '');
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\HousekeepingService();
+            $result = $svc->changeStatus($roomId, $status, $actorId, $_POST['notes'] ?? null);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('housekeeping.status_updated', [
+                    'room' => (string) ($result['room']['room_number'] ?? ''),
+                ]));
+            }
+            redirect('/housekeeping');
+        }
+    }
+
+    // --- POST /housekeeping/{id}/assign — assign task ---------
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/{id}/assign', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $roomId     = (int) $params['id'];
+            $assignedTo = (int) ($_POST['assigned_to'] ?? 0);
+            $actorId    = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc = new \App\Services\HousekeepingService();
+
+            if ($assignedTo === 0) {
+                $result = $svc->unassign($roomId);
+                if ($result['ok']) {
+                    flash('success', t('housekeeping.unassigned'));
+                } else {
+                    foreach ($result['errors'] as $msg) { flash('error', $msg); }
+                }
+            } else {
+                $result = $svc->assignBatch([$roomId], $assignedTo, $actorId);
+                if ($result['ok']) {
+                    flash('success', t('housekeeping.assigned_ok'));
+                } else {
+                    foreach ($result['errors'] as $msg) { flash('error', $msg); }
+                }
+            }
+            redirect('/housekeeping');
+        }
+    }
+
+    // --- POST /housekeeping/{id}/unassign — clear assign ------
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/{id}/unassign', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $roomId = (int) $params['id'];
+
+            $svc    = new \App\Services\HousekeepingService();
+            $result = $svc->unassign($roomId);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('housekeeping.unassigned'));
+            }
+            redirect('/housekeeping');
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10g. Maintenance routes
+    // ---------------------------------------------------------
+
+    // --- GET /maintenance — list with filters -----------------
+    if ($method === 'GET' && $path === '/maintenance') {
+        require_permission('maintenance.view');
+
+        $svc = new \App\Services\MaintenanceService();
+
+        $filters = [
+            'status'   => (string) ($_GET['status']   ?? ''),
+            'priority' => (string) ($_GET['priority'] ?? ''),
+            'room_id'  => (int)    ($_GET['room']     ?? 0),
+            'q'        => trim((string) ($_GET['q']   ?? '')),
+        ];
+
+        $reports = $svc->listReports($filters);
+        $stats   = $svc->stats();
+        $rooms   = $svc->roomOptions();
+
+        $canCreate = \App\Core\Auth::can('maintenance.create');
+        $canManage = \App\Core\Auth::can('maintenance.resolve');
+
+        require BASE_PATH . '/views/maintenance/index.php';
+        exit;
+    }
+
+    // --- GET /maintenance/new — file report form --------------
+    if ($method === 'GET' && $path === '/maintenance/new') {
+        require_permission('maintenance.create');
+
+        $svc       = new \App\Services\MaintenanceService();
+        $rooms     = $svc->roomOptions();
+        $errors    = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        $preRoomId = (int) ($_GET['room'] ?? 0);
+        $action    = url('/maintenance');
+
+        require BASE_PATH . '/views/maintenance/form.php';
+        exit;
+    }
+
+    // --- POST /maintenance — submit report --------------------
+    if ($method === 'POST' && $path === '/maintenance') {
+        require_permission('maintenance.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $svc     = new \App\Services\MaintenanceService();
+        $result  = $svc->fileReport($_POST, $actorId);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/maintenance/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+        flash('success', t('maintenance.created'));
+        redirect('/maintenance');
+    }
+
+    // --- POST /maintenance/{id}/start — open -> in_progress ---
+    if ($method === 'POST') {
+        $params = match_route('/maintenance/{id}/start', $path);
+        if ($params !== null) {
+            require_permission('maintenance.resolve');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id  = (int) $params['id'];
+            $svc = new \App\Services\MaintenanceService();
+            $result = $svc->startProgress($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('maintenance.started'));
+            }
+            redirect('/maintenance');
+        }
+    }
+
+    // --- POST /maintenance/{id}/resolve — resolve -------------
+    if ($method === 'POST') {
+        $params = match_route('/maintenance/{id}/resolve', $path);
+        if ($params !== null) {
+            require_permission('maintenance.resolve');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\MaintenanceService();
+            $result = $svc->resolve($id, $actorId);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('maintenance.resolved_ok'));
+            }
+            redirect('/maintenance');
+        }
+    }
+
+    // --- POST /maintenance/{id}/cancel — cancel ---------------
+    if ($method === 'POST') {
+        $params = match_route('/maintenance/{id}/cancel', $path);
+        if ($params !== null) {
+            require_permission('maintenance.resolve');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $reason  = (string) ($_POST['reason'] ?? '');
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\MaintenanceService();
+            $result = $svc->cancel($id, $actorId, $reason);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('maintenance.cancelled_ok'));
+            }
+            redirect('/maintenance');
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10h. Language routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/language/switch') {

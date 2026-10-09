@@ -29,7 +29,6 @@ $userLang    = Translator::currentMeta()['native_name'] ?? '';
 
 /**
  * Sidebar menu definition.
- * Every item with a 'permission' key is shown only if the user has it.
  */
 $menu = [
     'main' => [
@@ -75,7 +74,6 @@ foreach ($menu as $groupKey => $items) {
     }
 }
 
-/** Section titles for sidebar groupings. */
 $groupTitles = [
     'operations' => 'Operations',
     'hotel'      => 'Hotel',
@@ -109,7 +107,6 @@ $groupTitles = [
 
 <div class="app-shell">
 
-    <!-- ============ SIDEBAR ============ -->
     <aside class="app-sidebar" id="appSidebar">
 
         <div class="app-sidebar-brand">
@@ -151,10 +148,8 @@ $groupTitles = [
         </div>
     </aside>
 
-    <!-- ============ MAIN ============ -->
     <div class="app-main">
 
-        <!-- Top nav -->
         <header class="app-topbar">
             <button class="topbar-menu-btn d-lg-none" type="button" aria-label="Open menu"
                     onclick="document.getElementById('appSidebar').classList.add('open')">
@@ -167,7 +162,6 @@ $groupTitles = [
 
             <div class="topbar-actions">
 
-                <!-- Language dropdown -->
                 <div class="dropdown">
                     <button class="btn btn-sm btn-light dropdown-toggle" type="button"
                             data-bs-toggle="dropdown" aria-expanded="false">
@@ -187,7 +181,6 @@ $groupTitles = [
                     </ul>
                 </div>
 
-                <!-- User dropdown -->
                 <div class="dropdown">
                     <button class="btn btn-sm btn-light dropdown-toggle d-flex align-items-center gap-2"
                             type="button" data-bs-toggle="dropdown" aria-expanded="false">
@@ -224,7 +217,6 @@ $groupTitles = [
             </div>
         </header>
 
-        <!-- Content -->
         <main class="app-content">
 
             <?php if (has_flash('success')): ?>
@@ -264,7 +256,6 @@ $groupTitles = [
 
 </div>
 
-<!-- Mobile backdrop for sidebar -->
 <div class="sidebar-backdrop" aria-hidden="true"
      onclick="document.getElementById('appSidebar').classList.remove('open')"></div>
 

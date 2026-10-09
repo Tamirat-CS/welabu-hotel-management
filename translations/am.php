@@ -78,6 +78,15 @@ return [
     'auth.unauthorized'      => 'ይህን ገጽ ለማግኘት ፈቃድ የለዎትም።',
     'auth.required'          => 'ይህን ገጽ ለማየት መግባት ያስፈልጋል።',
 
+        // ---------- Time Ago ----------
+    'time.seconds_ago' => ':n ሰከንድ በፊት',
+    'time.minutes_ago' => ':n ደቂቃ በፊት',
+    'time.hours_ago'   => ':n ሰዓት በፊት',
+    'time.days_ago'    => ':n ቀን በፊት',
+    'time.weeks_ago'   => ':n ሳምንት በፊት',
+    'time.months_ago'  => ':n ወር በፊት',
+    'time.years_ago'   => ':n ዓመት በፊት',
+
     // ---------- Common UI ----------
     'common.save'            => 'አስቀምጥ',
     'common.save_changes'    => 'ለውጦችን አስቀምጥ',
@@ -426,6 +435,17 @@ return [
     'maintenance.status.cancelled'   => 'ተሰርዟል',
     'maintenance.reported'   => 'ችግር ተመዝግቧል።',
     'maintenance.resolved'   => 'ችግር ተፈትቷል።',
+
+        'maintenance.not_found'              => 'የጥገና ሪፖርት አልተገኘም።',
+    'maintenance.invalid_transition'     => 'ይህ እርምጃ ለዚህ ሪፖርት ሁኔታ አይፈቀድም።',
+    'maintenance.cancel_reason_required' => 'እባክዎ የመሰረዝ ምክንያት ይስጡ።',
+    'maintenance.created'                => 'የጥገና ሪፖርት በተሳካ ሁኔታ ተመዝግቧል።',
+    'maintenance.started'                => 'ሪፖርቱ በሂደት ላይ ተብሎ ምልክት ተደርጓል።',
+    'maintenance.resolved_ok'            => 'ሪፖርቱ ተፈትቷል።',
+    'maintenance.cancelled_ok'           => 'ሪፖርቱ ተሰርዟል።',
+    'maintenance.cancel_confirm'         => 'ይህን ሪፖርት ማሰረዝ ይፈልጋሉ?',
+    'maintenance.reason'                 => 'ምክንያት',
+    'maintenance.avg_resolution'         => 'አማካይ የመፍታት ጊዜ (ሰዓት)',
 
     // ---------- Reports ----------
     'reports.title'          => 'ሪፖርቶች',

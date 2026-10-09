@@ -81,6 +81,15 @@ return [
     'auth.unauthorized'      => 'Fuula kana argachuuf hayyama hin qabdu.',
     'auth.required'          => 'Fuula kana ilaaluuf seenuu qabda.',
 
+        // ---------- Time Ago ----------
+    'time.seconds_ago' => 'Sekondii :n dura',
+    'time.minutes_ago' => 'Daqiiqaa :n dura',
+    'time.hours_ago'   => 'Sa\'aatii :n dura',
+    'time.days_ago'    => 'Guyyaa :n dura',
+    'time.weeks_ago'   => 'Torban :n dura',
+    'time.months_ago'  => 'Ji\'a :n dura',
+    'time.years_ago'   => 'Waggaa :n dura',
+
     // ---------- Common UI ----------
     'common.save'            => 'Olkaa\'i',
     'common.save_changes'    => 'Jijjiirama olkaa\'i',
@@ -429,6 +438,17 @@ return [
     'maintenance.status.cancelled'   => 'Haqame',
     'maintenance.reported'   => 'Rakkoon galmeeffame.',
     'maintenance.resolved'   => 'Rakkoon furame.',
+
+        'maintenance.not_found'              => 'Gabaasni suphaa hin argamne.',
+    'maintenance.invalid_transition'     => 'Gochaan kun haala gabaasaa ammaatiif hin hayyamamu.',
+    'maintenance.cancel_reason_required' => 'Maaloo sababa haqaa dhiyeessi.',
+    'maintenance.created'                => 'Gabaasni suphaa milkaa\'inaan galmeeffame.',
+    'maintenance.started'                => 'Gabaasni hojjetamaa jira jedhii mallattoo godhame.',
+    'maintenance.resolved_ok'            => 'Gabaasni furameera.',
+    'maintenance.cancelled_ok'           => 'Gabaasni haqame.',
+    'maintenance.cancel_confirm'         => 'Gabaasa kana haquu barbaadda?',
+    'maintenance.reason'                 => 'Sababa',
+    'maintenance.avg_resolution'         => 'Yeroo furtuu giddugaleessaa (sa\'aatii)',
 
     // ---------- Reports ----------
     'reports.title'          => 'Gabaasa',

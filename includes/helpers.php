@@ -428,3 +428,62 @@ if (!function_exists('current_path')) {
         return $pathOnly . ($query !== null ? '?' . $query : '');
     }
 }
+
+// ----------------------------------------------------------------
+// Human-readable time ("3 hours ago")
+// ----------------------------------------------------------------
+if (!function_exists('ago')) {
+    /**
+     * Convert a datetime string into a short, human-readable
+     * "time ago" phrase in the user's language.
+     *
+     * Examples:
+     *   ago('2026-10-09 14:00:00') -> "3 hours ago"
+     *   ago('2026-10-09 14:00:00') -> "3 ሰዓት በፊት"  (Amharic)
+     *   ago('2026-10-09 14:00:00') -> "Sa'aatii 3 dura"  (Oromo)
+     *
+     * Falls back to the raw date if the string is empty or invalid.
+     */
+    function ago(?string $datetime): string
+    {
+        if ($datetime === null || $datetime === '') {
+            return '—';
+        }
+
+        $ts = strtotime($datetime);
+        if ($ts === false) {
+            return $datetime;
+        }
+
+        $diff = time() - $ts;
+        $future = $diff < 0;
+        $diff = abs($diff);
+
+        $units = [
+            ['s' => 60,           'key' => 'time.seconds_ago'],
+            ['s' => 60,           'key' => 'time.minutes_ago'],
+            ['s' => 24,           'key' => 'time.hours_ago'],
+            ['s' => 7,            'key' => 'time.days_ago'],
+            ['s' => 4.34524,      'key' => 'time.weeks_ago'],
+            ['s' => 12,           'key' => 'time.months_ago'],
+            ['s' => PHP_INT_MAX,  'key' => 'time.years_ago'],
+        ];
+
+        $value = $diff;
+        $selected = $units[0];
+        foreach ($units as $unit) {
+            if ($value < $unit['s'] * 60 || $unit['s'] === PHP_INT_MAX) {
+                $selected = $unit;
+                break;
+            }
+            $value /= $unit['s'];
+        }
+
+        // Round down to integer (except for very short durations)
+        $n = (int) floor($value);
+        if ($n < 1) { $n = 1; }
+
+        $phrase = t($selected['key'], ['n' => (string) $n]);
+        return $future ? 'in ' . $phrase : $phrase;
+    }
+}

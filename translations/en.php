@@ -81,6 +81,15 @@ return [
     'auth.unauthorized'      => 'You are not authorized to access this page.',
     'auth.required'          => 'You must be signed in to view this page.',
 
+        // ---------- Time Ago ----------
+    'time.seconds_ago' => ':n seconds ago',
+    'time.minutes_ago' => ':n minutes ago',
+    'time.hours_ago'   => ':n hours ago',
+    'time.days_ago'    => ':n days ago',
+    'time.weeks_ago'   => ':n weeks ago',
+    'time.months_ago'  => ':n months ago',
+    'time.years_ago'   => ':n years ago',
+
     // ---------- Common UI ----------
     'common.save'            => 'Save',
     'common.save_changes'    => 'Save Changes',
@@ -430,6 +439,17 @@ return [
     'maintenance.status.cancelled'   => 'Cancelled',
     'maintenance.reported'   => 'Issue reported.',
     'maintenance.resolved'   => 'Issue resolved.',
+
+        'maintenance.not_found'              => 'Maintenance report not found.',
+    'maintenance.invalid_transition'     => 'That action is not allowed for this report\'s current status.',
+    'maintenance.cancel_reason_required' => 'Please provide a reason for cancelling.',
+    'maintenance.created'                => 'Maintenance report filed successfully.',
+    'maintenance.started'                => 'Report marked as in progress.',
+    'maintenance.resolved_ok'            => 'Report resolved. Room returned to service if no other issues remain.',
+    'maintenance.cancelled_ok'           => 'Report cancelled.',
+    'maintenance.cancel_confirm'         => 'Are you sure you want to cancel this report?',
+    'maintenance.reason'                 => 'Reason',
+    'maintenance.avg_resolution'         => 'Avg. resolution time (hrs)',
 
     // ---------- Reports ----------
     'reports.title'          => 'Reports',

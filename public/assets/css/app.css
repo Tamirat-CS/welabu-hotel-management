@@ -720,3 +720,137 @@ a.kpi-card:hover {
     text-transform: uppercase;
     letter-spacing: 0.04em;
 }
+
+/* =========================================================
+ * Housekeeping board
+ * ========================================================= */
+.hk-board {
+    display: grid;
+    grid-template-columns: repeat(4, 1fr);
+    gap: 1rem;
+}
+
+@media (max-width: 1199.98px) {
+    .hk-board { grid-template-columns: repeat(2, 1fr); }
+}
+
+@media (max-width: 575.98px) {
+    .hk-board { grid-template-columns: 1fr; }
+}
+
+.hk-column {
+    background: #f7f9f7;
+    border-radius: 10px;
+    border: 1px solid var(--border);
+    padding: 0.75rem;
+    display: flex;
+    flex-direction: column;
+    min-height: 200px;
+}
+
+.hk-column-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    padding-bottom: 0.6rem;
+    margin-bottom: 0.6rem;
+    border-bottom: 2px solid transparent;
+}
+
+.hk-column-danger  .hk-column-header { border-bottom-color: var(--flag-red); }
+.hk-column-warning .hk-column-header { border-bottom-color: var(--flag-yellow); }
+.hk-column-success .hk-column-header { border-bottom-color: var(--flag-green); }
+.hk-column-info    .hk-column-header { border-bottom-color: #0dcaf0; }
+
+.hk-column-title {
+    font-weight: 600;
+    font-size: 0.9rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+
+.hk-column-body {
+    display: flex;
+    flex-direction: column;
+    gap: 0.6rem;
+}
+
+.hk-empty {
+    text-align: center;
+    padding: 2rem 0.5rem;
+    color: var(--muted);
+}
+
+.hk-empty i { font-size: 2rem; opacity: 0.5; }
+
+/* Room card */
+.hk-card {
+    background: #fff;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 0.7rem 0.85rem;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+    transition: box-shadow 0.15s ease;
+}
+
+.hk-card:hover {
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
+}
+
+.hk-card.has-maintenance {
+    border-left: 3px solid var(--flag-red);
+}
+
+.hk-card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    margin-bottom: 0.4rem;
+}
+
+.hk-room-number {
+    font-size: 1.1rem;
+    font-weight: 700;
+    color: var(--ink);
+    letter-spacing: -0.01em;
+}
+
+.hk-room-meta {
+    font-size: 0.75rem;
+}
+
+.hk-card-body {
+    margin-bottom: 0.5rem;
+}
+
+.hk-assigned {
+    font-size: 0.75rem;
+    color: var(--muted);
+    display: flex;
+    align-items: center;
+    margin-top: 0.35rem;
+    overflow: hidden;
+    white-space: nowrap;
+    text-overflow: ellipsis;
+}
+
+.hk-card-actions {
+    display: flex;
+    gap: 0.25rem;
+    padding-top: 0.5rem;
+    border-top: 1px solid var(--border);
+    margin-top: 0.4rem;
+}
+
+.hk-card-actions form { flex: 1; }
+.hk-card-actions .btn { width: 100%; padding: 0.2rem 0; }
+
+.hk-card-footer {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 0.4rem;
+    padding-top: 0.4rem;
+    border-top: 1px dashed #eee;
+    font-size: 0.75rem;
+}
