@@ -146,6 +146,13 @@ return [
     'validation.password_weak' => 'Password is too weak. Use at least 8 characters with letters and numbers.',
     'validation.password_mismatch' => 'Passwords do not match.',
 
+        'validation.invalid'     => 'This value is not valid.',
+    'validation.in'          => 'This value is not allowed.',
+    'validation.exists'      => 'This value does not exist.',
+    'validation.min_value'   => 'Value must be at least :min.',
+    'validation.max_value'   => 'Value must not exceed :max.',
+    'validation.date_before' => 'The date must be before :other.',
+
     // ---------- Dashboard ----------
     'dashboard.title'        => 'Dashboard',
     'dashboard.welcome'      => 'Welcome, :name',
@@ -198,6 +205,11 @@ return [
     'rooms.not_found'        => 'Room not found.',
     'rooms.number_exists'    => 'A room with this number already exists.',
 
+        'rooms.delete_confirm'         => 'Are you sure you want to delete this room?',
+
+            'rooms.delete_confirm'         => 'Are you sure you want to delete this room?',
+    'rooms.deactivated'            => 'Room deactivated (has active reservations).',
+
     // ---------- Room Types ----------
     'room_types.title'       => 'Room Types',
     'room_types.name'        => 'Name',
@@ -211,12 +223,28 @@ return [
     'room_types.edit'        => 'Edit Room Type',
     'room_types.delete_confirm' => 'Delete this room type?',
 
+        'room_types.not_found'                => 'Room type not found.',
+    'room_types.cannot_delete_has_rooms'  => 'Cannot delete this room type — rooms are still assigned to it.',
+    'room_types.created'                  => 'Room type created successfully.',
+    'room_types.updated'                  => 'Room type updated successfully.',
+    'room_types.deleted'                  => 'Room type deactivated successfully.',
+    'room_types.code_hint'                => 'Short uppercase code: STD, DLX, STE...',
+    'room_types.active'                   => 'Active',
+    'room_types.inactive'                 => 'Inactive',
+
+        'room_types.delete_confirm'           => 'Are you sure you want to deactivate this room type?',
+
     // ---------- Floors ----------
     'floors.title'           => 'Floors',
     'floors.number'          => 'Floor Number',
     'floors.name'            => 'Floor Name',
     'floors.add'             => 'Add Floor',
     'floors.edit'            => 'Edit Floor',
+
+        'floors.not_found'                => 'Floor not found.',
+    'floors.cannot_delete_has_rooms'  => 'Cannot delete this floor — it still has rooms assigned.',
+
+        'floors.delete_confirm'           => 'Are you sure you want to delete this floor?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'Amenities',

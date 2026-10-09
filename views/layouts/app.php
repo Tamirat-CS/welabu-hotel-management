@@ -6,12 +6,6 @@ declare(strict_types=1);
  * views/layouts/app.php
  * =========================================================
  * Authenticated app shell: sidebar, top nav, user menu, content.
- *
- * Expected variables (set by the including page):
- *   $pageTitle  (string)  Page title. Required.
- *   $content    (string)  Page HTML. Required.
- *   $activeNav  (string)  Key of the current sidebar item. Optional.
- *   $bodyClass  (string)  Extra body classes. Optional.
  * =========================================================
  */
 
@@ -35,8 +29,7 @@ $userLang    = Translator::currentMeta()['native_name'] ?? '';
 
 /**
  * Sidebar menu definition.
- * Every item is optional except the dashboard.
- * Items with a 'permission' key are shown only if the user has it.
+ * Every item with a 'permission' key is shown only if the user has it.
  */
 $menu = [
     'main' => [
@@ -49,10 +42,12 @@ $menu = [
         ['key' => 'checkout',     'label' => 'nav.checkout',     'url' => '/checkout',     'icon' => 'bi-box-arrow-right',      'permission' => 'reservations.checkout'],
     ],
     'hotel' => [
-        ['key' => 'rooms',        'label' => 'nav.rooms',        'url' => '/rooms',        'icon' => 'bi-door-closed',  'permission' => 'rooms.view'],
-        ['key' => 'services',     'label' => 'nav.services',     'url' => '/services',     'icon' => 'bi-basket',       'permission' => 'services.view'],
-        ['key' => 'housekeeping', 'label' => 'nav.housekeeping', 'url' => '/housekeeping', 'icon' => 'bi-brush',        'permission' => 'housekeeping.view'],
-        ['key' => 'maintenance',  'label' => 'nav.maintenance',  'url' => '/maintenance',  'icon' => 'bi-tools',        'permission' => 'maintenance.view'],
+        ['key' => 'floors',       'label' => 'nav.floors',       'url' => '/floors',       'icon' => 'bi-layers',        'permission' => 'floors.view'],
+        ['key' => 'room_types',   'label' => 'nav.room_types',   'url' => '/room-types',   'icon' => 'bi-grid-3x3-gap',  'permission' => 'room_types.view'],
+        ['key' => 'rooms',        'label' => 'nav.rooms',        'url' => '/rooms',        'icon' => 'bi-door-closed',   'permission' => 'rooms.view'],
+        ['key' => 'services',     'label' => 'nav.services',     'url' => '/services',     'icon' => 'bi-basket',        'permission' => 'services.view'],
+        ['key' => 'housekeeping', 'label' => 'nav.housekeeping', 'url' => '/housekeeping', 'icon' => 'bi-brush',         'permission' => 'housekeeping.view'],
+        ['key' => 'maintenance',  'label' => 'nav.maintenance',  'url' => '/maintenance',  'icon' => 'bi-tools',         'permission' => 'maintenance.view'],
     ],
     'finance' => [
         ['key' => 'payments',     'label' => 'nav.payments',     'url' => '/payments',     'icon' => 'bi-cash-coin',    'permission' => 'payments.view'],
@@ -80,15 +75,7 @@ foreach ($menu as $groupKey => $items) {
     }
 }
 
-/** Section labels for sidebar groupings. */
-$groupLabels = [
-    'main'       => '', // no label
-    'operations' => 'nav.dashboard', // we'll just print "Operations" using English; can add proper keys later
-    'hotel'      => 'nav.rooms',
-    'finance'    => 'nav.payments',
-    'admin'      => 'nav.settings',
-];
-// Simple English labels for now (translated via t() later if desired)
+/** Section titles for sidebar groupings. */
 $groupTitles = [
     'operations' => 'Operations',
     'hotel'      => 'Hotel',

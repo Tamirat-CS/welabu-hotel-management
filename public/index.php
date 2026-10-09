@@ -4,9 +4,7 @@ declare(strict_types=1);
 
 /**
  * public/index.php
- * =========================================================
- * Front controller — the single entry point for the app.
- * =========================================================
+ * Front controller.
  */
 
 // ---------------------------------------------------------
@@ -24,10 +22,11 @@ require BASE_PATH . '/includes/autoload.php';
 $config = require BASE_PATH . '/config/config.php';
 
 // ---------------------------------------------------------
-// 4. Helpers + middleware
+// 4. Helpers + middleware + router
 // ---------------------------------------------------------
 require BASE_PATH . '/includes/helpers.php';
 require BASE_PATH . '/includes/middleware.php';
+require BASE_PATH . '/includes/router.php';
 
 // ---------------------------------------------------------
 // 5. Session
@@ -113,7 +112,7 @@ if ($path !== '/' && str_ends_with($path, '/')) {
 $method = $_SERVER['REQUEST_METHOD'] ?? 'GET';
 
 // ---------------------------------------------------------
-// 9. ?lang=xx override (any GET page)
+// 9. ?lang=xx override
 // ---------------------------------------------------------
 if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
     $requested = strtolower(trim($_GET['lang']));
@@ -130,11 +129,11 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
 }
 
 // ---------------------------------------------------------
-// 10. Routes — wrapped in try/catch for uncaught exceptions
+// 10. Routes
 // ---------------------------------------------------------
 try {
 
-    // --- GET /health/db — dev-only DB connectivity check ------
+    // --- GET /health/db — dev-only ----------------------------
     if ($method === 'GET' && $path === '/health/db') {
         if (!$isDebug) {
             http_response_code(404);
@@ -174,14 +173,12 @@ try {
     // 10a. Auth routes
     // ---------------------------------------------------------
 
-    // --- GET /login — show login form -------------------------
     if ($method === 'GET' && $path === '/login') {
         redirect_if_authenticated('/dashboard');
         require BASE_PATH . '/views/auth/login.php';
         exit;
     }
 
-    // --- POST /login — process login --------------------------
     if ($method === 'POST' && $path === '/login') {
         $token = $_POST['_token'] ?? null;
         if (!verify_csrf(is_string($token) ? $token : null)) {
@@ -229,19 +226,16 @@ try {
         redirect('/login');
     }
 
-    // --- POST /logout — sign out ------------------------------
     if ($method === 'POST' && $path === '/logout') {
         $token = $_POST['_token'] ?? null;
         if (!verify_csrf(is_string($token) ? $token : null)) {
             error_page(419);
         }
-
         auth_service()->logout();
         flash('success', t('auth.logout_success'));
         redirect('/login');
     }
 
-    // --- GET /logout — convenience (redirects to dashboard) ---
     if ($method === 'GET' && $path === '/logout') {
         redirect('/dashboard');
     }
@@ -250,7 +244,6 @@ try {
     // 10b. Protected routes
     // ---------------------------------------------------------
 
-    // --- POST /profile/preferences — save user's own settings --
     if ($method === 'POST' && $path === '/profile/preferences') {
         require_auth();
 
@@ -260,7 +253,6 @@ try {
         }
 
         $userId = (int) (\App\Core\Auth::id() ?? 0);
-
         $newLang  = (string) ($_POST['preferred_lang'] ?? '');
         $newPhone = trim((string) ($_POST['phone'] ?? ''));
 
@@ -273,9 +265,7 @@ try {
         }
 
         if ($errors !== []) {
-            foreach ($errors as $err) {
-                flash('error', $err);
-            }
+            foreach ($errors as $err) { flash('error', $err); }
             store_old($_POST);
             redirect('/profile');
         }
@@ -288,7 +278,6 @@ try {
 
         \App\Core\Translator::setLanguage($newLang);
         \App\Core\Translator::remember();
-
         \App\Core\Auth::refresh();
 
         flash('success', t('settings.saved'));
@@ -296,33 +285,26 @@ try {
         redirect('/profile');
     }
 
-    // --- GET /profile — user profile page ---------------------
     if ($method === 'GET' && $path === '/profile') {
         require_auth();
         require BASE_PATH . '/views/auth/profile.php';
         exit;
     }
 
-    // --- GET /dashboard — role-based dashboard ----------------
     if ($method === 'GET' && $path === '/dashboard') {
         require_auth();
 
         $user = \App\Core\Auth::user() ?? [];
         $role = (string) ($user['role_code'] ?? 'receptionist');
 
-        // Fetch dashboard data once. Every role's view uses the
-        // same $summary array; each view picks what it needs.
         $dashRepo = new \App\Repositories\DashboardRepository(db());
         $summary  = $dashRepo->adminSummary();
 
-        // Housekeeping needs an extra query (the cleaning board).
         $board = [];
         if ($role === 'housekeeping') {
             $board = $dashRepo->housekeepingBoard();
         }
 
-        // Pick the view file based on the user's role.
-        // Unknown roles fall back to the receptionist view.
         $viewFile = match ($role) {
             'admin'        => 'admin.php',
             'manager'      => 'manager.php',
@@ -336,12 +318,417 @@ try {
         $activeNav = 'dashboard';
         $bodyClass = 'page-dashboard page-dashboard-' . $role;
 
-        // The view file itself sets $content and requires the layout.
         require BASE_PATH . '/views/dashboard/' . $viewFile;
         exit;
     }
 
-    // --- GET /language/switch — quick switch (query param) ----
+    // ---------------------------------------------------------
+    // 10c. Floors CRUD
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/floors') {
+        require_permission('floors.view');
+
+        $service = new \App\Services\FloorService();
+        $floors  = $service->listFloors();
+
+        $canCreate = \App\Core\Auth::can('floors.manage');
+        $canEdit   = \App\Core\Auth::can('floors.manage');
+        $canDelete = \App\Core\Auth::can('floors.manage');
+
+        require BASE_PATH . '/views/floors/index.php';
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/floors/new') {
+        require_permission('floors.manage');
+
+        $mode   = 'create';
+        $floor  = null;
+        $errors = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        $action = url('/floors');
+
+        require BASE_PATH . '/views/floors/form.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/floors') {
+        require_permission('floors.manage');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $service = new \App\Services\FloorService();
+        $result  = $service->createFloor($_POST);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/floors/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+        flash('success', t('floors.created'));
+        redirect('/floors');
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/floors/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('floors.manage');
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\FloorService();
+            $floor   = $service->getFloor($id);
+
+            if ($floor === null) { error_page(404); }
+
+            $mode   = 'edit';
+            $errors = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            $action = url('/floors/' . $id);
+
+            require BASE_PATH . '/views/floors/form.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/floors/{id}', $path);
+        if ($params !== null) {
+            require_permission('floors.manage');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\FloorService();
+            $result  = $service->updateFloor($id, $_POST);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = $result['errors'];
+                redirect('/floors/' . $id . '/edit');
+            }
+
+            clear_old();
+            unset($_SESSION['_form_errors']);
+            flash('success', t('floors.updated'));
+            redirect('/floors');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/floors/{id}/delete', $path);
+        if ($params !== null) {
+            require_permission('floors.manage');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\FloorService();
+            $result  = $service->deleteFloor($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('floors.deleted'));
+            }
+            redirect('/floors');
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10d. Room Types CRUD
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/room-types') {
+        require_permission('room_types.view');
+
+        $service   = new \App\Services\RoomTypeService();
+        $roomTypes = $service->listRoomTypes();
+
+        $canManage = \App\Core\Auth::can('room_types.create')
+                  || \App\Core\Auth::can('room_types.update')
+                  || \App\Core\Auth::can('room_types.delete');
+
+        require BASE_PATH . '/views/room_types/index.php';
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/room-types/new') {
+        require_permission('room_types.create');
+
+        $mode     = 'create';
+        $roomType = null;
+        $errors   = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        $action   = url('/room-types');
+
+        require BASE_PATH . '/views/room_types/form.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/room-types') {
+        require_permission('room_types.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $service = new \App\Services\RoomTypeService();
+        $result  = $service->createRoomType($_POST);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/room-types/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+        flash('success', t('room_types.created'));
+        redirect('/room-types');
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/room-types/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('room_types.update');
+
+            $id       = (int) $params['id'];
+            $service  = new \App\Services\RoomTypeService();
+            $roomType = $service->getRoomType($id);
+
+            if ($roomType === null) { error_page(404); }
+
+            $mode   = 'edit';
+            $errors = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            $action = url('/room-types/' . $id);
+
+            require BASE_PATH . '/views/room_types/form.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/room-types/{id}', $path);
+        if ($params !== null) {
+            require_permission('room_types.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomTypeService();
+            $result  = $service->updateRoomType($id, $_POST);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = $result['errors'];
+                redirect('/room-types/' . $id . '/edit');
+            }
+
+            clear_old();
+            unset($_SESSION['_form_errors']);
+            flash('success', t('room_types.updated'));
+            redirect('/room-types');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/room-types/{id}/delete', $path);
+        if ($params !== null) {
+            require_permission('room_types.delete');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomTypeService();
+            $result  = $service->deactivateRoomType($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('room_types.deleted'));
+            }
+            redirect('/room-types');
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10e. Rooms CRUD
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/rooms') {
+        require_permission('rooms.view');
+
+        $service = new \App\Services\RoomService();
+
+        $filters = [
+            'floor_id'     => (int) ($_GET['floor']  ?? 0),
+            'room_type_id' => (int) ($_GET['type']   ?? 0),
+            'status'       => (string) ($_GET['status'] ?? ''),
+            'q'            => trim((string) ($_GET['q'] ?? '')),
+        ];
+
+        $rooms     = $service->listRooms($filters);
+        $options   = $service->formOptions();
+        $floors    = $options['floors'];
+        $roomTypes = $options['roomTypes'];
+
+        $statuses   = \App\Services\RoomService::STATUSES;
+        $hkStatuses = \App\Services\RoomService::HK_STATUSES;
+
+        $canCreate = \App\Core\Auth::can('rooms.create');
+        $canEdit   = \App\Core\Auth::can('rooms.update');
+        $canDelete = \App\Core\Auth::can('rooms.delete');
+
+        require BASE_PATH . '/views/rooms/index.php';
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/rooms/new') {
+        require_permission('rooms.create');
+
+        $service = new \App\Services\RoomService();
+        $options = $service->formOptions();
+
+        $mode       = 'create';
+        $room       = null;
+        $errors     = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        $action     = url('/rooms');
+        $floors     = $options['floors'];
+        $roomTypes  = $options['roomTypes'];
+        $statuses   = \App\Services\RoomService::STATUSES;
+        $hkStatuses = \App\Services\RoomService::HK_STATUSES;
+
+        require BASE_PATH . '/views/rooms/form.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/rooms') {
+        require_permission('rooms.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $service = new \App\Services\RoomService();
+        $result  = $service->createRoom($_POST);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/rooms/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+        flash('success', t('rooms.created'));
+        redirect('/rooms');
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/rooms/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('rooms.update');
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomService();
+            $room    = $service->getRoom($id);
+
+            if ($room === null) { error_page(404); }
+
+            $options    = $service->formOptions();
+            $mode       = 'edit';
+            $errors     = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            $action     = url('/rooms/' . $id);
+            $floors     = $options['floors'];
+            $roomTypes  = $options['roomTypes'];
+            $statuses   = \App\Services\RoomService::STATUSES;
+            $hkStatuses = \App\Services\RoomService::HK_STATUSES;
+
+            require BASE_PATH . '/views/rooms/form.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/rooms/{id}', $path);
+        if ($params !== null) {
+            require_permission('rooms.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomService();
+            $result  = $service->updateRoom($id, $_POST);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = $result['errors'];
+                redirect('/rooms/' . $id . '/edit');
+            }
+
+            clear_old();
+            unset($_SESSION['_form_errors']);
+            flash('success', t('rooms.updated'));
+            redirect('/rooms');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/rooms/{id}/delete', $path);
+        if ($params !== null) {
+            require_permission('rooms.delete');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomService();
+            $result  = $service->deleteRoom($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } elseif ($result['deactivated']) {
+                flash('success', t('rooms.deactivated'));
+            } else {
+                flash('success', t('rooms.deleted'));
+            }
+            redirect('/rooms');
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10f. Language routes
+    // ---------------------------------------------------------
+
     if ($method === 'GET' && $path === '/language/switch') {
         $to = (string) ($_GET['to'] ?? '');
         if (\App\Core\Translator::isSupported($to)) {
@@ -353,13 +740,11 @@ try {
         redirect($back);
     }
 
-    // --- GET /language — show language selector ---------------
     if ($method === 'GET' && $path === '/language') {
         require BASE_PATH . '/views/language/select.php';
         exit;
     }
 
-    // --- POST /language/set — save chosen language ------------
     if ($method === 'POST' && $path === '/language/set') {
         $token = $_POST['_token'] ?? null;
         if (!verify_csrf(is_string($token) ? $token : null)) {
@@ -379,12 +764,10 @@ try {
         redirect('/');
     }
 
-    // --- GET /index.php — treat as / --------------------------
     if ($method === 'GET' && $path === '/index.php') {
         redirect('/');
     }
 
-    // --- GET / — root redirect --------------------------------
     if ($method === 'GET' && $path === '/') {
         if (empty($_SESSION['lang_seen']) && empty($_COOKIE[Translator::cookieName()])) {
             redirect('/language');
@@ -393,7 +776,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 11. 404 — no route matched
+    // 11. 404
     // ---------------------------------------------------------
     error_page(404);
 
@@ -402,9 +785,7 @@ try {
     // 12. Uncaught exception handler
     // ---------------------------------------------------------
     $logDir = LOG_PATH;
-    if (!is_dir($logDir)) {
-        @mkdir($logDir, 0775, true);
-    }
+    if (!is_dir($logDir)) { @mkdir($logDir, 0775, true); }
     @file_put_contents(
         $logDir . '/php-errors.log',
         '[' . date('Y-m-d H:i:s') . '] ' . get_class($e) . ': ' . $e->getMessage()
@@ -416,6 +797,5 @@ try {
     if ($isDebug) {
         error_page_debug($e);
     }
-
     error_page(500, ['exception' => $e]);
 }

@@ -143,6 +143,13 @@ return [
     'validation.password_weak' => 'የይለፍ ቃል በጣም ደካማ ነው። ቢያንስ 8 ፊደሎችን ከፊደልና ቁጥር ጋር ይጠቀሙ።',
     'validation.password_mismatch' => 'የይለፍ ቃሎች አይመሳሰሉም።',
 
+        'validation.invalid'     => 'ይህ እሴት ትክክል አይደለም።',
+    'validation.in'          => 'ይህ እሴት አይፈቀድም።',
+    'validation.exists'      => 'ይህ እሴት አይገኝም።',
+    'validation.min_value'   => 'እሴቱ ቢያንስ :min መሆን አለበት።',
+    'validation.max_value'   => 'እሴቱ ከ :max መብለጥ የለበትም።',
+    'validation.date_before' => 'ቀኑ ከ :other በፊት መሆን አለበት።',
+
     // ---------- Dashboard ----------
     'dashboard.title'        => 'ዳሽቦርድ',
     'dashboard.welcome'      => 'እንኳን ደህና መጡ፣ :name',
@@ -195,6 +202,10 @@ return [
     'rooms.not_found'        => 'ክፍል አልተገኘም።',
     'rooms.number_exists'    => 'በዚህ ቁጥር ያለ ክፍል አስቀድሞ አለ።',
 
+        'rooms.delete_confirm'         => 'ይህን ክፍል ማጥፋት ይፈልጋሉ?',
+            'rooms.delete_confirm'         => 'ይህን ክፍል ማጥፋት ይፈልጋሉ?',
+    'rooms.deactivated'            => 'ክፍል ተሰናክሏል (ንቁ ቦታ ማስያዞች አሉት)።',
+
     // ---------- Room Types ----------
     'room_types.title'       => 'የክፍል ዓይነቶች',
     'room_types.name'        => 'ስም',
@@ -208,12 +219,28 @@ return [
     'room_types.edit'        => 'የክፍል ዓይነት አስተካክል',
     'room_types.delete_confirm' => 'ይህን የክፍል ዓይነት ማጥፋት ይፈልጋሉ?',
 
+        'room_types.not_found'                => 'የክፍል ዓይነት አልተገኘም።',
+    'room_types.cannot_delete_has_rooms'  => 'ይህን የክፍል ዓይነት ማጥፋት አይቻልም — አሁንም ክፍሎች ተመድበዋል።',
+    'room_types.created'                  => 'የክፍል ዓይነት በተሳካ ሁኔታ ተፈጥሯል።',
+    'room_types.updated'                  => 'የክፍል ዓይነት በተሳካ ሁኔታ ተስተካክሏል።',
+    'room_types.deleted'                  => 'የክፍል ዓይነት በተሳካ ሁኔታ ተሰናክሏል።',
+    'room_types.code_hint'                => 'አጭር የላይኛው ፊደል ኮድ፡ STD, DLX, STE...',
+    'room_types.active'                   => 'ንቁ',
+    'room_types.inactive'                 => 'የተሰናከለ',
+
+        'room_types.delete_confirm'           => 'ይህን የክፍል ዓይነት ማሰናከል ይፈልጋሉ?',
+
     // ---------- Floors ----------
     'floors.title'           => 'ፎቆች',
     'floors.number'          => 'የፎቅ ቁጥር',
     'floors.name'            => 'የፎቅ ስም',
     'floors.add'             => 'ፎቅ ጨምር',
     'floors.edit'            => 'ፎቅ አስተካክል',
+
+        'floors.not_found'                => 'ፎቅ አልተገኘም።',
+    'floors.cannot_delete_has_rooms'  => 'ይህን ፎቅ ማጥፋት አይቻልም — አሁንም ክፍሎች አሉበት።',
+
+        'floors.delete_confirm'           => 'ይህን ፎቅ ማጥፋት ይፈልጋሉ?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'አገልግሎቶች',

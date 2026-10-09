@@ -146,6 +146,13 @@ return [
     'validation.password_weak' => 'Jechi darbii baay\'ee laafaa dha. Yoo xiqqaate qubee 8 fi lakkoofsa fayyadami.',
     'validation.password_mismatch' => 'Jechoonni darbii wal hin fakkaatan.',
 
+        'validation.invalid'     => 'Gatiin kun sirrii miti.',
+    'validation.in'          => 'Gatiin kun hin hayyamamu.',
+    'validation.exists'      => 'Gatiin kun hin argamne.',
+    'validation.min_value'   => 'Gatiin yoo xiqqaate :min ta\'uu qaba.',
+    'validation.max_value'   => 'Gatiin :max hin darbu.',
+    'validation.date_before' => 'Guyyaan :other dura ta\'uu qaba.',
+
     // ---------- Dashboard ----------
     'dashboard.title'        => 'Daashboordii',
     'dashboard.welcome'      => 'Baga nagaan dhuftan, :name',
@@ -197,6 +204,10 @@ return [
     'rooms.deleted'          => 'Kutaan milkaa\'inaan balleeffame.',
     'rooms.not_found'        => 'Kutaan hin argamne.',
     'rooms.number_exists'    => 'Kutaan lakkoofsa kanaan duraan jira.',
+        'rooms.delete_confirm'         => 'Kutaa kana balleessuu barbaadda?',
+
+            'rooms.delete_confirm'         => 'Kutaa kana balleessuu barbaadda?',
+    'rooms.deactivated'            => 'Kutaan hojiirraa dhaabbate (bakki qabachuu socho\'aa qaba).',
 
     // ---------- Room Types ----------
     'room_types.title'       => 'Gosoota Kutaa',
@@ -211,12 +222,28 @@ return [
     'room_types.edit'        => 'Gosa kutaa gulaali',
     'room_types.delete_confirm' => 'Gosa kutaa kana balleessuu barbaadda?',
 
+        'room_types.not_found'                => 'Gosni kutaa hin argamne.',
+    'room_types.cannot_delete_has_rooms'  => 'Gosa kutaa kana balleessuu hin danda\'u — kutaaleen ammas ramadamanii jiru.',
+    'room_types.created'                  => 'Gosni kutaa milkaa\'inaan uumame.',
+    'room_types.updated'                  => 'Gosni kutaa milkaa\'inaan haaromfame.',
+    'room_types.deleted'                  => 'Gosni kutaa milkaa\'inaan hojiirraa dhaabbate.',
+    'room_types.code_hint'                => 'Koodii gabaabaa qubee guddaa: STD, DLX, STE...',
+    'room_types.active'                   => 'Socho\'aa',
+    'room_types.inactive'                 => 'Hojii hin oolle',
+
+        'room_types.delete_confirm'           => 'Gosa kutaa kana hojiirraa dhaabuu barbaadda?',
+
     // ---------- Floors ----------
     'floors.title'           => 'Darbii',
     'floors.number'          => 'Lakkoofsa darbii',
     'floors.name'            => 'Maqaa darbii',
     'floors.add'             => 'Darbii ida\'i',
     'floors.edit'            => 'Darbii gulaali',
+
+        'floors.not_found'                => 'Darbiin hin argamne.',
+    'floors.cannot_delete_has_rooms'  => 'Darbii kana balleessuu hin danda\'u — ammas kutaalee qaba.',
+
+        'floors.delete_confirm'           => 'Darbii kana balleessuu barbaadda?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'Mijaa\'ina',
