@@ -10,10 +10,6 @@ declare(strict_types=1);
  * Every other language file (am.php, om.php, ...) MUST contain
  * the same keys. Missing keys fall back to this file, then to
  * the raw key string itself (for debugging).
- *
- * Key naming convention:
- *   <module>.<thing>       e.g. auth.login, nav.dashboard
- *   <module>.<thing>.<n>   e.g. error.404.title
  * =========================================================
  */
 
@@ -168,6 +164,14 @@ return [
     'dashboard.pending_reservations' => 'Pending Reservations',
     'dashboard.recent_bookings' => 'Recent Bookings',
     'dashboard.quick_actions'   => 'Quick Actions',
+    'dashboard.last_refreshed'  => 'Last refreshed',
+    'dashboard.view_all'        => 'View all',
+    'dashboard.no_arrivals'     => 'No arrivals scheduled for today.',
+    'dashboard.no_departures'   => 'No departures scheduled for today.',
+    'dashboard.no_pending'      => 'No pending reservations.',
+    'dashboard.no_maintenance'  => 'No open maintenance reports.',
+    'dashboard.no_services'     => 'No services recorded this month.',
+    'dashboard.live_data'       => 'Live data from database',
 
     // ---------- Rooms ----------
     'rooms.title'            => 'Rooms',

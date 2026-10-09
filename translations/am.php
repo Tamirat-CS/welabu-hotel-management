@@ -6,7 +6,7 @@ declare(strict_types=1);
  * translations/am.php
  * =========================================================
  * Amharic (አማርኛ) translation file.
- * Same keys as translations/en.php — 423 keys total.
+ * Same keys as translations/en.php — 431 keys total.
  * =========================================================
  */
 
@@ -161,6 +161,14 @@ return [
     'dashboard.pending_reservations' => 'በመጠባበቅ ላይ ያሉ ቦታ ማስያዞች',
     'dashboard.recent_bookings' => 'የቅርብ ጊዜ ቦታ ማስያዞች',
     'dashboard.quick_actions'   => 'ፈጣን እርምጃዎች',
+    'dashboard.last_refreshed'  => 'መጨረሻ የተሻሻለው',
+    'dashboard.view_all'        => 'ሁሉንም ተመልከት',
+    'dashboard.no_arrivals'     => 'ለዛሬ የተያዙ መጪዎች የሉም።',
+    'dashboard.no_departures'   => 'ለዛሬ የተያዙ የሚወጡ የሉም።',
+    'dashboard.no_pending'      => 'በመጠባበቅ ላይ ያሉ ቦታ ማስያዞች የሉም።',
+    'dashboard.no_maintenance'  => 'ክፍት የጥገና ሪፖርቶች የሉም።',
+    'dashboard.no_services'     => 'በዚህ ወር የተመዘገቡ አገልግሎቶች የሉም።',
+    'dashboard.live_data'       => 'ከዳታቤዝ የቀጥታ ውሂብ',
 
     // ---------- Rooms ----------
     'rooms.title'            => 'ክፍሎች',

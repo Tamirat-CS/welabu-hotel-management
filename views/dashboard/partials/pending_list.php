@@ -1,0 +1,52 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * views/dashboard/partials/pending_list.php
+ *
+ * Expected variables:
+ *   $pending  (array<int,array<string,mixed>>)
+ */
+
+$pending = $pending ?? [];
+?>
+<div class="card border-0 shadow-sm h-100">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 text-uppercase text-muted mb-0">
+                <i class="bi bi-hourglass-split me-1"></i>
+                <?= e(t('dashboard.pending_reservations')) ?>
+            </h3>
+            <span class="badge text-bg-warning rounded-pill"><?= count($pending) ?></span>
+        </div>
+
+        <?php if ($pending === []): ?>
+           <div class="text-center py-4">
+    <i class="bi bi-hourglass text-muted" style="font-size:2rem;"></i>
+    <p class="text-muted small mb-0 mt-2"><?= e(t('dashboard.no_pending')) ?></p>
+</div>
+        <?php else: ?>
+            <ul class="list-unstyled mb-0">
+                <?php foreach ($pending as $p): ?>
+                    <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
+                        <div class="small">
+                            <div class="fw-semibold">
+                                <?= e(trim((string) $p['given_name'] . ' ' . (string) $p['father_name'])) ?>
+                            </div>
+                            <div class="text-muted">
+                                <?= e((string) $p['reservation_no']) ?>
+                                &middot;
+                                <?= e(t('rooms.room_number')) ?> <?= e((string) $p['room_number']) ?>
+                            </div>
+                        </div>
+                        <div class="small text-end">
+                            <div class="fw-semibold"><?= e((string) $p['check_in_date']) ?></div>
+                            <div class="text-muted"><?= e(number_format((float) $p['total_amount'], 2)) ?> ETB</div>
+                        </div>
+                    </li>
+                <?php endforeach; ?>
+            </ul>
+        <?php endif; ?>
+    </div>
+</div>

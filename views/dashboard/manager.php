@@ -1,0 +1,172 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * views/dashboard/manager.php
+ * =========================================================
+ * Manager dashboard: operational overview, room type
+ * breakdown, revenue, arrivals/departures.
+ * =========================================================
+ */
+
+/** @var array<string,mixed> $summary */
+/** @var array<string,mixed> $user */
+
+$rooms        = $summary['rooms'];
+$roomTypes    = $summary['room_types'];
+$guests       = $summary['guests'];
+$reservations = $summary['reservations'];
+$occupancy    = $summary['occupancy'];
+$revenue7     = $summary['revenue_7days'];
+
+$maxRevenue = 0.0;
+foreach ($revenue7 as $v) { if ($v > $maxRevenue) $maxRevenue = $v; }
+if ($maxRevenue <= 0) $maxRevenue = 1;
+
+ob_start();
+?>
+
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h2 class="h4 mb-1">
+                    <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
+                </h2>
+                <p class="text-muted mb-0">
+                    <i class="bi bi-briefcase me-1"></i>
+                    <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
+                </p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('dashboard.occupancy_rate');
+        $kpiValue = $occupancy['rate'] . '%';
+        $kpiIcon  = 'bi-speedometer2';
+        $kpiColor = 'text-bg-success';
+        $kpiHint  = $occupancy['occupied'] . ' / ' . $occupancy['total'] . ' rooms';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('dashboard.revenue_month');
+        $kpiValue = 'ETB ' . number_format((float) $summary['revenue_month'], 2);
+        $kpiIcon  = 'bi-cash-coin';
+        $kpiColor = 'text-bg-primary';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('nav.guests');
+        $kpiValue = (string) $guests['total'];
+        $kpiIcon  = 'bi-people';
+        $kpiColor = 'text-bg-info';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('nav.reservations');
+        $kpiValue = (string) $reservations['total'];
+        $kpiIcon  = 'bi-calendar-check';
+        $kpiColor = 'text-bg-warning';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-bar-chart-line me-1"></i>
+                    Revenue — Last 7 days
+                </h3>
+                <div class="revenue-bars">
+                    <?php foreach ($revenue7 as $day => $amount):
+                        $pct = ($amount / $maxRevenue) * 100;
+                        $pct = max(4, min(100, $pct));
+                        ?>
+                        <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">
+                            <div class="revenue-bar-value small text-muted">
+                                <?= $amount > 0 ? e(number_format($amount, 0)) : '' ?>
+                            </div>
+                            <div class="revenue-bar-track">
+                                <div class="revenue-bar-fill" style="height: <?= (float) $pct ?>%;"></div>
+                            </div>
+                            <div class="revenue-bar-label small text-muted">
+                                <?= e(date('D', strtotime($day))) ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <?php
+        $arrivals = $summary['arrivals'];
+        include __DIR__ . '/partials/arrivals_list.php';
+        ?>
+    </div>
+    <div class="col-lg-6">
+        <?php
+        $departures = $summary['departures'];
+        include __DIR__ . '/partials/departures_list.php';
+        ?>
+    </div>
+</div>
+
+<div class="row g-3">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-grid-1x2 me-1"></i>
+                    <?= e(t('nav.room_types')) ?>
+                </h3>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="text-muted small">
+                            <tr>
+                                <th><?= e(t('room_types.name')) ?></th>
+                                <th class="text-end"><?= e(t('common.total')) ?></th>
+                                <th class="text-end"><?= e(t('dashboard.occupied_rooms')) ?></th>
+                                <th class="text-end">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($roomTypes as $rt): ?>
+                                <tr>
+                                    <td class="small"><?= e($rt['name']) ?></td>
+                                    <td class="small text-end"><?= (int) $rt['total'] ?></td>
+                                    <td class="small text-end"><?= (int) $rt['occupied'] ?></td>
+                                    <td class="small text-end"><?= e((string) $rt['rate']) ?>%</td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<?php
+$content = ob_get_clean();
+require BASE_PATH . '/views/layouts/app.php';

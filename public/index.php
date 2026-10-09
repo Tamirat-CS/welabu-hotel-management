@@ -134,14 +134,6 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
 // ---------------------------------------------------------
 try {
 
-    // =========================================================
-    // TEMPORARY TEST ROUTES (remove after Phase 6 verification)
-    // =========================================================
-
-
-
-    // =========================================================
-
     // --- GET /health/db — dev-only DB connectivity check ------
     if ($method === 'GET' && $path === '/health/db') {
         if (!$isDebug) {
@@ -311,93 +303,41 @@ try {
         exit;
     }
 
-    // --- GET /dashboard — authenticated home ------------------
+    // --- GET /dashboard — role-based dashboard ----------------
     if ($method === 'GET' && $path === '/dashboard') {
         require_auth();
 
         $user = \App\Core\Auth::user() ?? [];
+        $role = (string) ($user['role_code'] ?? 'receptionist');
 
-        $pageTitle  = t('dashboard.title');
-        $activeNav  = 'dashboard';
-        $bodyClass  = 'page-dashboard';
+        // Fetch dashboard data once. Every role's view uses the
+        // same $summary array; each view picks what it needs.
+        $dashRepo = new \App\Repositories\DashboardRepository(db());
+        $summary  = $dashRepo->adminSummary();
 
-        ob_start();
-        ?>
-        <div class="row g-3 mb-4">
-            <div class="col-12">
-                <div class="card border-0 shadow-sm">
-                    <div class="card-body">
-                        <h2 class="h4 mb-1">
-                            <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
-                        </h2>
-                        <p class="text-muted mb-0">
-                            <i class="bi bi-person-badge me-1"></i>
-                            <strong><?= e(t('users.role')) ?>:</strong>
-                            <?= e((string) ($user['role_name'] ?? '')) ?>
-                            <span class="text-muted">(<?= e((string) ($user['role_code'] ?? '')) ?>)</span>
-                        </p>
-                    </div>
-                </div>
-            </div>
-        </div>
+        // Housekeeping needs an extra query (the cleaning board).
+        $board = [];
+        if ($role === 'housekeeping') {
+            $board = $dashRepo->housekeepingBoard();
+        }
 
-        <div class="row g-3 mb-4">
-            <?php
-            $cards = [
-                ['nav.rooms',        'bi-door-closed',    '20',        'text-bg-success'],
-                ['nav.guests',       'bi-people',         '34',        'text-bg-info'],
-                ['nav.reservations', 'bi-calendar-check', '18',        'text-bg-warning'],
-                ['nav.payments',     'bi-cash-coin',      'ETB 42,500','text-bg-primary'],
-            ];
-            foreach ($cards as [$labelKey, $icon, $value, $badge]):
-            ?>
-                <div class="col-6 col-md-3">
-                    <div class="card border-0 shadow-sm h-100">
-                        <div class="card-body">
-                            <div class="d-flex justify-content-between align-items-start">
-                                <div>
-                                    <div class="text-muted small"><?= e(t($labelKey)) ?></div>
-                                    <div class="fs-3 fw-semibold mt-1"><?= e($value) ?></div>
-                                </div>
-                                <span class="badge <?= e($badge) ?> rounded-pill p-2">
-                                    <i class="bi <?= e($icon) ?>"></i>
-                                </span>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            <?php endforeach; ?>
-        </div>
+        // Pick the view file based on the user's role.
+        // Unknown roles fall back to the receptionist view.
+        $viewFile = match ($role) {
+            'admin'        => 'admin.php',
+            'manager'      => 'manager.php',
+            'accountant'   => 'accountant.php',
+            'housekeeping' => 'housekeeping.php',
+            'receptionist' => 'receptionist.php',
+            default        => 'receptionist.php',
+        };
 
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h3 class="h6 text-muted text-uppercase mb-3"><?= e(t('dashboard.quick_actions')) ?></h3>
-                <p class="text-muted mb-3">
-                    Your role is <strong><?= e((string) ($user['role_code'] ?? '')) ?></strong>.
-                    Menu items appear based on your permissions.
-                </p>
-                <div class="d-flex gap-2 flex-wrap">
-                    <?php if (\App\Core\Auth::can('reservations.create')): ?>
-                        <a class="btn btn-success btn-sm" href="<?= e(url('/reservations/new')) ?>">
-                            <i class="bi bi-plus-circle me-1"></i><?= e(t('reservations.add')) ?>
-                        </a>
-                    <?php endif; ?>
-                    <?php if (\App\Core\Auth::can('guests.create')): ?>
-                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/guests/new')) ?>">
-                            <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
-                        </a>
-                    <?php endif; ?>
-                    <?php if (\App\Core\Auth::can('housekeeping.view')): ?>
-                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/housekeeping')) ?>">
-                            <i class="bi bi-brush me-1"></i><?= e(t('housekeeping.board')) ?>
-                        </a>
-                    <?php endif; ?>
-                </div>
-            </div>
-        </div>
-        <?php
-        $content = ob_get_clean();
-        require BASE_PATH . '/views/layouts/app.php';
+        $pageTitle = t('dashboard.title');
+        $activeNav = 'dashboard';
+        $bodyClass = 'page-dashboard page-dashboard-' . $role;
+
+        // The view file itself sets $content and requires the layout.
+        require BASE_PATH . '/views/dashboard/' . $viewFile;
         exit;
     }
 

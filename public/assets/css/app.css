@@ -605,3 +605,118 @@ a:hover { color: var(--brand-dark); text-decoration: underline; }
     letter-spacing: -0.02em;
     box-shadow: 0 4px 12px rgba(11, 110, 58, 0.25);
 }
+
+/* =========================================================
+ * Dashboard — KPI cards & revenue bars
+ * ========================================================= */
+.kpi-card {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    background: var(--card);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    padding: 1rem 1.1rem;
+    box-shadow: var(--shadow-sm);
+    height: 100%;
+    text-decoration: none;
+    color: inherit;
+    transition: box-shadow 0.15s ease, transform 0.1s ease;
+}
+
+a.kpi-card:hover {
+    box-shadow: var(--shadow-md);
+    text-decoration: none;
+    color: inherit;
+    transform: translateY(-1px);
+}
+
+.kpi-body {
+    min-width: 0;
+}
+
+.kpi-label {
+    font-size: 0.78rem;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--muted);
+    margin-bottom: 0.35rem;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+}
+
+.kpi-value {
+    font-size: 1.5rem;
+    font-weight: 600;
+    color: var(--ink);
+    line-height: 1.15;
+    word-break: break-word;
+}
+
+.kpi-hint {
+    font-size: 0.78rem;
+    color: var(--muted);
+    margin-top: 0.35rem;
+}
+
+.kpi-badge {
+    flex-shrink: 0;
+    width: 36px;
+    height: 36px;
+    border-radius: 8px;
+    display: grid;
+    place-items: center;
+    font-size: 1.1rem;
+}
+
+/* Revenue bar chart */
+.revenue-bars {
+    display: flex;
+    align-items: flex-end;
+    gap: 0.75rem;
+    height: 160px;
+    padding: 0.5rem 0;
+}
+
+.revenue-bar-wrap {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    height: 100%;
+    min-width: 0;
+    position: relative;
+}
+
+.revenue-bar-value {
+    text-align: center;
+    font-size: 0.72rem;
+    min-height: 1em;
+    margin-bottom: 0.25rem;
+}
+
+.revenue-bar-track {
+    flex: 1;
+    display: flex;
+    align-items: flex-end;
+    background: #f0f3f0;
+    border-radius: 4px;
+    overflow: hidden;
+}
+
+.revenue-bar-fill {
+    width: 100%;
+    background: linear-gradient(to top, var(--flag-green), #14894c);
+    border-radius: 4px;
+    transition: height 0.3s ease;
+    min-height: 2px;
+}
+
+.revenue-bar-label {
+    text-align: center;
+    font-size: 0.72rem;
+    margin-top: 0.35rem;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}

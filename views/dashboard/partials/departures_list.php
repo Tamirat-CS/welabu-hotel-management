@@ -1,0 +1,60 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * views/dashboard/partials/departures_list.php
+ *
+ * Expected variables:
+ *   $departures  (array<int,array<string,mixed>>)
+ *   $listTitle   (string)  optional
+ */
+
+$departures = $departures ?? [];
+$listTitle  = $listTitle ?? t('dashboard.today_departures');
+?>
+<div class="card border-0 shadow-sm h-100">
+    <div class="card-body">
+        <div class="d-flex justify-content-between align-items-center mb-3">
+            <h3 class="h6 text-uppercase text-muted mb-0">
+                <i class="bi bi-box-arrow-right me-1"></i>
+                <?= e($listTitle) ?>
+            </h3>
+            <span class="badge text-bg-danger rounded-pill"><?= count($departures) ?></span>
+        </div>
+
+        <?php if ($departures === []): ?>
+            <div class="text-center py-4">
+    <i class="bi bi-calendar-x text-muted" style="font-size:2rem;"></i>
+    <p class="text-muted small mb-0 mt-2"><?= e(t('dashboard.no_departures')) ?></p>
+</div>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead class="text-muted small">
+                        <tr>
+                            <th><?= e(t('reservations.no')) ?></th>
+                            <th><?= e(t('guests.title')) ?></th>
+                            <th><?= e(t('rooms.room_number')) ?></th>
+                            <th class="text-end"><?= e(t('common.balance')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($departures as $d): ?>
+                            <tr>
+                                <td class="small text-muted"><?= e((string) $d['reservation_no']) ?></td>
+                                <td class="small">
+                                    <?= e(trim((string) $d['given_name'] . ' ' . (string) $d['father_name'])) ?>
+                                </td>
+                                <td class="small"><?= e((string) $d['room_number']) ?></td>
+                                <td class="small text-end fw-semibold">
+                                    <?= e(number_format((float) $d['balance_amount'], 2)) ?>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>

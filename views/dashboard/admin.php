@@ -1,0 +1,299 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * views/dashboard/admin.php
+ * =========================================================
+ * Admin dashboard: full KPI view, arrivals, departures,
+ * pending, top services, room type breakdown, revenue chart.
+ *
+ * Expected variables (set by /dashboard route):
+ *   $summary  (array<string,mixed>)  from DashboardRepository::adminSummary()
+ *   $user     (array<string,mixed>)  current user row
+ * =========================================================
+ */
+
+/** @var array<string,mixed> $summary */
+/** @var array<string,mixed> $user */
+
+$rooms        = $summary['rooms'];
+$roomTypes    = $summary['room_types'];
+$guests       = $summary['guests'];
+$reservations = $summary['reservations'];
+$occupancy    = $summary['occupancy'];
+$revenue7     = $summary['revenue_7days'];
+
+// Max value in the 7-day chart, for scaling the bars.
+$maxRevenue = 0.0;
+foreach ($revenue7 as $v) {
+    if ($v > $maxRevenue) $maxRevenue = $v;
+}
+if ($maxRevenue <= 0) $maxRevenue = 1;
+
+ob_start();
+?>
+
+<!-- Welcome row -->
+<!-- Welcome row -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <h2 class="h4 mb-1">
+                        <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
+                    </h2>
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-person-badge me-1"></i>
+                        <strong><?= e(t('users.role')) ?>:</strong>
+                        <?= e((string) ($user['role_name'] ?? '')) ?>
+                    </p>
+                </div>
+                <div class="text-end">
+                    <div class="badge text-bg-success mb-1">
+                        <i class="bi bi-broadcast me-1"></i><?= e(t('dashboard.live_data')) ?>
+                    </div>
+                    <div class="text-muted small">
+                        <i class="bi bi-clock-history me-1"></i>
+                        <?= e(t('dashboard.last_refreshed')) ?>:
+                        <?= e(date('Y-m-d H:i')) ?>
+                    </div>
+                    <div class="fw-semibold mt-1"><?= e(date('D, d M Y')) ?></div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Primary KPIs -->
+<div class="row g-3 mb-4">
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('dashboard.total_rooms');
+        $kpiValue = (string) $rooms['total'];
+        $kpiIcon  = 'bi-door-closed';
+        $kpiColor = 'text-bg-success';
+        $kpiHint  = $rooms['available'] . ' ' . t('dashboard.available_rooms');
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('dashboard.occupied_rooms');
+        $kpiValue = (string) $rooms['occupied'];
+        $kpiIcon  = 'bi-person-check';
+        $kpiColor = 'text-bg-primary';
+        $kpiHint  = $occupancy['rate'] . '% ' . t('dashboard.occupancy_rate');
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('nav.guests');
+        $kpiValue = (string) $guests['total'];
+        $kpiIcon  = 'bi-people';
+        $kpiColor = 'text-bg-info';
+        $kpiHint  = '+' . $guests['new_this_month'] . ' ' . t('dashboard.revenue_month');
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-6 col-md-3">
+        <?php
+        $kpiLabel = t('nav.reservations');
+        $kpiValue = (string) $reservations['total'];
+        $kpiIcon  = 'bi-calendar-check';
+        $kpiColor = 'text-bg-warning';
+        $kpiHint  = $reservations['pending'] . ' ' . t('reservations.status.pending');
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+</div>
+
+<!-- Revenue row -->
+<div class="row g-3 mb-4">
+    <div class="col-12 col-md-4">
+        <?php
+        $kpiLabel = t('dashboard.revenue_today');
+        $kpiValue = 'ETB ' . number_format((float) $summary['revenue_today'], 2);
+        $kpiIcon  = 'bi-cash-coin';
+        $kpiColor = 'text-bg-success';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-12 col-md-4">
+        <?php
+        $kpiLabel = t('dashboard.revenue_month');
+        $kpiValue = 'ETB ' . number_format((float) $summary['revenue_month'], 2);
+        $kpiIcon  = 'bi-graph-up-arrow';
+        $kpiColor = 'text-bg-primary';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+    <div class="col-12 col-md-4">
+        <?php
+        $kpiLabel = t('dashboard.outstanding');
+        $kpiValue = 'ETB ' . number_format((float) $summary['outstanding'], 2);
+        $kpiIcon  = 'bi-exclamation-diamond';
+        $kpiColor = 'text-bg-danger';
+        $kpiHint  = '';
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+</div>
+
+<!-- 7-day revenue chart (CSS bars, no JS library) -->
+<div class="row g-3 mb-4">
+    <div class="col-12">
+        <div class="card border-0 shadow-sm">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-bar-chart-line me-1"></i>
+                    Revenue — Last 7 days
+                </h3>
+                <div class="revenue-bars">
+                    <?php foreach ($revenue7 as $day => $amount):
+                        $pct = ($amount / $maxRevenue) * 100;
+                        $pct = max(4, min(100, $pct)); // min 4% so empty days still show
+                        ?>
+                        <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">
+                            <div class="revenue-bar-value small text-muted">
+                                <?= $amount > 0 ? e(number_format($amount, 0)) : '' ?>
+                            </div>
+                            <div class="revenue-bar-track">
+                                <div class="revenue-bar-fill" style="height: <?= (float) $pct ?>%;"></div>
+                            </div>
+                            <div class="revenue-bar-label small text-muted">
+                                <?= e(date('D', strtotime($day))) ?>
+                            </div>
+                        </div>
+                    <?php endforeach; ?>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Operational lists -->
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <?php
+        $arrivals = $summary['arrivals'];
+        include __DIR__ . '/partials/arrivals_list.php';
+        ?>
+    </div>
+    <div class="col-lg-6">
+        <?php
+        $departures = $summary['departures'];
+        include __DIR__ . '/partials/departures_list.php';
+        ?>
+    </div>
+</div>
+
+<div class="row g-3 mb-4">
+    <div class="col-lg-6">
+        <?php
+        $pending = $summary['pending'];
+        include __DIR__ . '/partials/pending_list.php';
+        ?>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-grid-1x2 me-1"></i>
+                    <?= e(t('nav.room_types')) ?>
+                </h3>
+                <div class="table-responsive">
+                    <table class="table table-sm align-middle mb-0">
+                        <thead class="text-muted small">
+                            <tr>
+                                <th><?= e(t('room_types.name')) ?></th>
+                                <th class="text-end"><?= e(t('common.total')) ?></th>
+                                <th class="text-end"><?= e(t('dashboard.occupied_rooms')) ?></th>
+                                <th class="text-end">%</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <?php foreach ($roomTypes as $rt): ?>
+                                <tr>
+                                    <td class="small"><?= e($rt['name']) ?></td>
+                                    <td class="small text-end"><?= (int) $rt['total'] ?></td>
+                                    <td class="small text-end"><?= (int) $rt['occupied'] ?></td>
+                                    <td class="small text-end"><?= e((string) $rt['rate']) ?>%</td>
+                                </tr>
+                            <?php endforeach; ?>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Top services + maintenance -->
+<div class="row g-3">
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-star me-1"></i>
+                    <?= e(t('services.title')) ?>
+                </h3>
+                <?php if ($summary['top_services'] === []): ?>
+                    <p class="text-muted small mb-0"><?= e(t('common.no_results')) ?></p>
+                <?php else: ?>
+                    <ul class="list-unstyled mb-0">
+                        <?php foreach ($summary['top_services'] as $s): ?>
+                            <li class="d-flex justify-content-between py-2 border-bottom">
+                                <div class="small"><?= e((string) $s['name']) ?></div>
+                                <div class="small fw-semibold">
+                                    ETB <?= e(number_format((float) $s['revenue'], 2)) ?>
+                                </div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+    <div class="col-lg-6">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body">
+                <h3 class="h6 text-uppercase text-muted mb-3">
+                    <i class="bi bi-tools me-1"></i>
+                    <?= e(t('maintenance.title')) ?>
+                </h3>
+                <?php if ($summary['maintenance'] === []): ?>
+                    <p class="text-muted small mb-0"><?= e(t('common.no_results')) ?></p>
+                <?php else: ?>
+                    <ul class="list-unstyled mb-0">
+                        <?php foreach ($summary['maintenance'] as $m): ?>
+                            <li class="py-2 border-bottom">
+                                <div class="small fw-semibold">
+                                    <?= e(t('rooms.room_number')) ?> <?= e((string) $m['room_number']) ?>
+                                    — <span class="badge text-bg-warning"><?= e((string) $m['priority']) ?></span>
+                                </div>
+                                <div class="small text-muted"><?= e((string) $m['description']) ?></div>
+                            </li>
+                        <?php endforeach; ?>
+                    </ul>
+                <?php endif; ?>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Footer note -->
+<div class="row mt-2">
+    <div class="col-12 text-center text-muted small">
+        <i class="bi bi-info-circle me-1"></i>
+        <?= e(t('app.footer')) ?> &middot; <?= e(date('Y-m-d H:i:s')) ?>
+    </div>
+</div>
+
+<?php
+$content = ob_get_clean();
+require BASE_PATH . '/views/layouts/app.php';
