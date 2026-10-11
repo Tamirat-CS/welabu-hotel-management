@@ -305,6 +305,32 @@ return [
     'guests.not_found'       => 'Guest not found.',
     'guests.phone_exists'    => 'A guest with this phone number already exists.',
 
+        'guests.possible_duplicate' => 'Possible duplicate: :name (:no) already uses this phone number.',
+    'guests.create_failed'      => 'Could not save the guest. Please try again.',
+
+        'guests.search_placeholder' => 'Search by name, phone, email, or guest number',
+    'guests.delete_confirm'     => 'Delete this guest?',
+    'guests.soft_delete_hint'   => 'The guest is hidden but kept for financial history.',
+
+        'guests.save_new'            => 'Register Guest',
+    'guests.section_identity'    => 'Identity',
+    'guests.section_contact'     => 'Contact',
+    'guests.section_address'     => 'Address',
+    'guests.section_id'          => 'Identification',
+    'guests.section_emergency'   => 'Emergency Contact & Notes',
+    'guests.family_name_hint'    => 'for foreign guests',
+    'guests.address_line_hint'   => 'Landmark or house description',
+    'guests.id_privacy_hint'     => 'ID numbers are stored securely and only shown in full to authorized staff.',
+
+        'guests.full_address'         => 'Full address',
+    'guests.id_visible_hint'      => 'ID is visible here because you have permission to view guest details.',
+    'guests.reservation_history'  => 'Reservation history',
+    'guests.no_reservations'      => 'No reservations yet for this guest.',
+
+        'guests.created'               => 'Guest :name registered successfully.',
+    'guests.updated'               => 'Guest :name updated successfully.',
+    'guests.deleted'               => 'Guest deleted.',
+
     // ---------- Reservations ----------
     'reservations.title'     => 'Reservations',
     'reservations.add'       => 'New Reservation',

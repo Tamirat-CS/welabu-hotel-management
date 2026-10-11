@@ -301,6 +301,32 @@ return [
     'guests.not_found'       => 'እንግዳ አልተገኘም።',
     'guests.phone_exists'    => 'በዚህ ስልክ ቁጥር ያለ እንግዳ አስቀድሞ አለ።',
 
+        'guests.possible_duplicate' => 'ሊሆን የሚችል ተደጋጋሚ፡ :name (:no) ቀድሞውኑ ይህን ስልክ ቁጥር ይጠቀማል።',
+    'guests.create_failed'      => 'እንግዳውን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+
+        'guests.search_placeholder' => 'በስም፣ በስልክ፣ በኢሜይል ወይም በእንግዳ ቁጥር ይፈልጉ',
+    'guests.delete_confirm'     => 'ይህን እንግዳ ማጥፋት ይፈልጋሉ?',
+    'guests.soft_delete_hint'   => 'እንግዳው ይደበቃል ግን ለፋይናንስ ታሪክ ይቀመጣል።',
+
+        'guests.save_new'            => 'እንግዳ መዝግብ',
+    'guests.section_identity'    => 'መለያ',
+    'guests.section_contact'     => 'የመገኛ መረጃ',
+    'guests.section_address'     => 'አድራሻ',
+    'guests.section_id'          => 'መታወቂያ',
+    'guests.section_emergency'   => 'የአደጋ ጊዜ ተጠሪ እና ማስታወሻዎች',
+    'guests.family_name_hint'    => 'ለውጭ እንግዶች',
+    'guests.address_line_hint'   => 'መለያ ወይም የቤት መግለጫ',
+    'guests.id_privacy_hint'     => 'የመታወቂያ ቁጥሮች በደህንነት ተቀምጠው ለተፈቀደላቸው ሰራተኞች ብቻ ሙሉ በሙሉ ይታያሉ።',
+
+        'guests.full_address'         => 'ሙሉ አድራሻ',
+    'guests.id_visible_hint'      => 'የእንግዳ ዝርዝርን ለማየት ፈቃድ ስላለዎት መታወቂያው እዚህ ይታያል።',
+    'guests.reservation_history'  => 'የቦታ ማስያዝ ታሪክ',
+    'guests.no_reservations'      => 'ለዚህ እንግዳ እስካሁን ቦታ ማስያዝ የለም።',
+
+        'guests.created'               => 'እንግዳ :name በተሳካ ሁኔታ ተመዝግቧል።',
+    'guests.updated'               => 'የእንግዳ :name መረጃ በተሳካ ሁኔታ ተስተካክሏል።',
+    'guests.deleted'               => 'እንግዳ ጠፍቷል።',
+
     // ---------- Reservations ----------
     'reservations.title'     => 'ቦታ ማስያዝ',
     'reservations.add'       => 'አዲስ ቦታ ማስያዝ',

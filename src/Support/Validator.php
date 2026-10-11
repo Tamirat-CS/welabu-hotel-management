@@ -11,43 +11,27 @@ use App\Core\Database;
  * =========================================================
  * Minimal, dependency-free form validator.
  *
- * Usage:
- *   $result = Validator::validate($_POST, [
- *       'room_number' => ['required', 'max:10', 'unique:rooms,room_number'],
- *       'floor_id'    => ['required', 'integer', 'exists:floors,id'],
- *       'status'      => ['required', 'in:available,reserved,occupied'],
- *   ]);
+ * Rule naming:
+ *   max:N    — NUMERIC maximum (value must be <= N)
+ *   min:N    — NUMERIC minimum (value must be >= N)
+ *   maxlen:N — STRING length maximum (mb_strlen <= N)
+ *   minlen:N — STRING length minimum (mb_strlen >= N)
  *
- *   if (!$result['valid']) {
- *       // $result['errors'] = ['room_number' => '...', 'floor_id' => '...']
- *   }
+ * Rule parameter parsing:
+ *   Most rules take a single param after ':'. The only rule
+ *   that takes a comma-separated list is `in:a,b,c`. Regex
+ *   rules DO NOT split on commas — the pattern may contain
+ *   commas inside {} quantifiers like {4,19}.
  *
- * Supported rules:
- *   required                 — non-empty after trim
- *   string                   — is a string
- *   integer                  — is an integer (or integer string)
- *   numeric                  — is numeric (int or float)
- *   min:N                    — numeric: value >= N; string: length >= N
- *   max:N                    — numeric: value <= N; string: length <= N
- *   email                    — filter_var FILTER_VALIDATE_EMAIL
- *   date                     — strtotime() parses successfully
- *   after:FIELD              — date is strictly after another field
- *   before:FIELD             — date is strictly before another field
- *   in:a,b,c                 — value in list
- *   regex:/pattern/          — value matches regex
- *   unique:table,column[,ignore_id]  — no other row has this value
- *   exists:table,column      — some row has this value
- *   same:FIELD               — value equals another field's value
- *   boolean                  — value is '1', '0', 1, 0, true, false
- *
- * Errors use translation keys via t() so they appear in the user's language.
+ * Other rules:
+ *   required, string, integer, numeric, boolean, email, date,
+ *   after:FIELD, before:FIELD, in:a,b,c, regex:/pattern/,
+ *   unique:table,column[,ignore_id], exists:table,column, same:FIELD
  * =========================================================
  */
 final class Validator
 {
     /**
-     * Validate $data against $rules.
-     *
      * @param array<string,mixed>              $data
      * @param array<string,array<int,string>>  $rules
      * @return array{valid:bool, errors:array<string,string>}
@@ -60,10 +44,9 @@ final class Validator
             $value = $data[$field] ?? null;
 
             foreach ($fieldRules as $rule) {
-                $error = self::applyRule($field, $value, $rule, $data);
+                $error = self::applyRule((string) $field, $value, $rule, $data);
                 if ($error !== null) {
-                    // Keep the first error per field so the message is clear.
-                    $errors[$field] = $error;
+                    $errors[(string) $field] = $error;
                     break;
                 }
             }
@@ -88,10 +71,24 @@ final class Validator
         string $rule,
         array $data
     ): ?string {
-        // Split 'name:param1,param2' into name and params
-        $parts  = explode(':', $rule, 2);
-        $name   = $parts[0];
-        $params = isset($parts[1]) ? explode(',', $parts[1]) : [];
+        // Split the rule name from its argument (only the first ':')
+        $colonPos = strpos($rule, ':');
+        if ($colonPos === false) {
+            $name = $rule;
+            $raw  = '';
+        } else {
+            $name = substr($rule, 0, $colonPos);
+            $raw  = substr($rule, $colonPos + 1);
+        }
+
+        // Only these rules accept a comma-separated list of params.
+        // Everything else treats the whole arg as a single value.
+        $listRules = ['in', 'not_in'];
+        $params = ($raw === '')
+            ? []
+            : (in_array($name, $listRules, true)
+                ? explode(',', $raw)
+                : [$raw]);
 
         return match ($name) {
             'required' => self::ruleRequired($value),
@@ -99,23 +96,25 @@ final class Validator
             'integer'  => self::ruleInteger($value),
             'numeric'  => self::ruleNumeric($value),
             'boolean'  => self::ruleBoolean($value),
-            'min'      => self::ruleMin($value, $params[0] ?? '0', $field),
-            'max'      => self::ruleMax($value, $params[0] ?? '0', $field),
+            'min'      => self::ruleMinNumeric($value, $params[0] ?? '0'),
+            'max'      => self::ruleMaxNumeric($value, $params[0] ?? '0'),
+            'minlen'   => self::ruleMinLength($value, $params[0] ?? '0'),
+            'maxlen'   => self::ruleMaxLength($value, $params[0] ?? '0'),
             'email'    => self::ruleEmail($value),
             'date'     => self::ruleDate($value),
             'after'    => self::ruleAfter($value, $params[0] ?? '', $data),
             'before'   => self::ruleBefore($value, $params[0] ?? '', $data),
             'in'       => self::ruleIn($value, $params),
             'regex'    => self::ruleRegex($value, $params[0] ?? ''),
-            'unique'   => self::ruleUnique($value, $params[0] ?? '', $params[1] ?? '', $params[2] ?? null),
-            'exists'   => self::ruleExists($value, $params[0] ?? '', $params[1] ?? ''),
+            'unique'   => self::ruleUniqueList($value, $raw),
+            'exists'   => self::ruleExistsList($value, $raw),
             'same'     => self::ruleSame($value, $params[0] ?? '', $data),
-            default    => null, // unknown rules silently ignored (log in dev if needed)
+            default    => null,
         };
     }
 
     // -----------------------------------------------------------------
-    // Individual rules — return null on success, translated message on failure
+    // Base rules
     // -----------------------------------------------------------------
 
     private static function ruleRequired(mixed $value): ?string
@@ -135,7 +134,7 @@ final class Validator
     private static function ruleString(mixed $value): ?string
     {
         if ($value === null || $value === '') {
-            return null; // 'required' handles emptiness
+            return null;
         }
         if (!is_string($value)) {
             return t('validation.invalid');
@@ -176,41 +175,73 @@ final class Validator
         return t('validation.invalid');
     }
 
-    private static function ruleMin(mixed $value, string $min, string $field): ?string
+    // -----------------------------------------------------------------
+    // Numeric min / max
+    // -----------------------------------------------------------------
+
+    private static function ruleMinNumeric(mixed $value, string $min): ?string
     {
         if ($value === null || $value === '') {
             return null;
         }
-
-        if (is_numeric($value)) {
-            if ((float) $value < (float) $min) {
-                return t('validation.min_value', ['min' => $min]);
-            }
-        } elseif (is_string($value)) {
-            if (mb_strlen($value) < (int) $min) {
-                return t('validation.min_length', ['min' => $min]);
-            }
+        if (!is_numeric($value)) {
+            return null;
+        }
+        if ((float) $value < (float) $min) {
+            return t('validation.min_value', ['min' => $min]);
         }
         return null;
     }
 
-    private static function ruleMax(mixed $value, string $max, string $field): ?string
+    private static function ruleMaxNumeric(mixed $value, string $max): ?string
     {
         if ($value === null || $value === '') {
             return null;
         }
-
-        if (is_numeric($value)) {
-            if ((float) $value > (float) $max) {
-                return t('validation.max_value', ['max' => $max]);
-            }
-        } elseif (is_string($value)) {
-            if (mb_strlen($value) > (int) $max) {
-                return t('validation.max_length', ['max' => $max]);
-            }
+        if (!is_numeric($value)) {
+            return null;
+        }
+        if ((float) $value > (float) $max) {
+            return t('validation.max_value', ['max' => $max]);
         }
         return null;
     }
+
+    // -----------------------------------------------------------------
+    // String length min / max
+    // -----------------------------------------------------------------
+
+    private static function ruleMinLength(mixed $value, string $min): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value)) {
+            return t('validation.invalid');
+        }
+        if (mb_strlen($value) < (int) $min) {
+            return t('validation.min_length', ['min' => $min]);
+        }
+        return null;
+    }
+
+    private static function ruleMaxLength(mixed $value, string $max): ?string
+    {
+        if ($value === null || $value === '') {
+            return null;
+        }
+        if (!is_string($value)) {
+            return t('validation.invalid');
+        }
+        if (mb_strlen($value) > (int) $max) {
+            return t('validation.max_length', ['max' => $max]);
+        }
+        return null;
+    }
+
+    // -----------------------------------------------------------------
+    // Format rules
+    // -----------------------------------------------------------------
 
     private static function ruleEmail(mixed $value): ?string
     {
@@ -290,6 +321,10 @@ final class Validator
         return null;
     }
 
+    /**
+     * Run a regex. The pattern is expected to include its delimiters
+     * (e.g. "/^...$/"). Commas inside the pattern are preserved.
+     */
     private static function ruleRegex(mixed $value, string $pattern): ?string
     {
         if ($value === null || $value === '') {
@@ -298,25 +333,43 @@ final class Validator
         if (!is_string($value)) {
             return t('validation.invalid');
         }
-        // The pattern is expected to be a full regex like '/^\+?[0-9]+$/'
-        if (@preg_match($pattern, '') === false) {
-            return null; // invalid pattern — don't fail the user
+        if ($pattern === '') {
+            return null;
         }
+
+        // First, test the pattern against an empty string.
+        // If it's syntactically bad, preg_match returns false.
+        $test = @preg_match($pattern, '');
+        if ($test === false) {
+            // Bad pattern — silently skip so it doesn't block the user
+            return null;
+        }
+
         if (!preg_match($pattern, $value)) {
             return t('validation.invalid');
         }
         return null;
     }
 
-    private static function ruleUnique(
-        mixed $value,
-        string $table,
-        string $column,
-        ?string $ignoreId
-    ): ?string {
+    /**
+     * unique:table,column[,ignore_id]
+     * This rule DOES split on commas — the syntax is intentionally
+     * comma-separated.
+     */
+    private static function ruleUniqueList(mixed $value, string $raw): ?string
+    {
         if ($value === null || $value === '') {
             return null;
         }
+        if ($raw === '') {
+            return null;
+        }
+
+        $parts = explode(',', $raw);
+        $table = $parts[0] ?? '';
+        $column = $parts[1] ?? '';
+        $ignoreId = $parts[2] ?? null;
+
         if ($table === '' || $column === '') {
             return null;
         }
@@ -337,11 +390,22 @@ final class Validator
         return $count > 0 ? t('validation.unique') : null;
     }
 
-    private static function ruleExists(mixed $value, string $table, string $column): ?string
+    /**
+     * exists:table,column
+     */
+    private static function ruleExistsList(mixed $value, string $raw): ?string
     {
         if ($value === null || $value === '') {
             return null;
         }
+        if ($raw === '') {
+            return null;
+        }
+
+        $parts = explode(',', $raw);
+        $table = $parts[0] ?? '';
+        $column = $parts[1] ?? '';
+
         if ($table === '' || $column === '') {
             return null;
         }
@@ -374,11 +438,6 @@ final class Validator
     // Safety
     // -----------------------------------------------------------------
 
-    /**
-     * Prevent SQL injection via table/column names in `unique`/`exists` rules.
-     * Rule parameters come from the rules array we write ourselves, but
-     * defense in depth costs nothing.
-     */
     private static function assertSafeIdentifier(string $identifier): void
     {
         if (!preg_match('/^[A-Za-z_][A-Za-z0-9_]*$/', $identifier)) {

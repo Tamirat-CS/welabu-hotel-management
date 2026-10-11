@@ -304,6 +304,32 @@ return [
     'guests.not_found'       => 'Keessummeessaan hin argamne.',
     'guests.phone_exists'    => 'Keessummeessaan bilbila kanaan duraan jira.',
 
+        'guests.possible_duplicate' => 'Dogoggora danda\'ama: :name (:no) duraan bilbila kana fayyadamaa jira.',
+    'guests.create_failed'      => 'Keessummeessaa olkaa\'uu hin dandeenye. Maaloo irra deebi\'ii yaali.',
+
+        'guests.search_placeholder' => 'Maqaa, bilbila, imeelii yookaan lakkoofsa keessummeessaatiin barbaadi',
+    'guests.delete_confirm'     => 'Keessummeessaa kana balleessuu barbaadda?',
+    'guests.soft_delete_hint'   => 'Keessummeessaan dhokata garuu seenaa maallaqaaaf tura.',
+
+        'guests.save_new'            => 'Keessummeessaa galmeessi',
+    'guests.section_identity'    => 'Eenyummaa',
+    'guests.section_contact'     => 'Quunnamtii',
+    'guests.section_address'     => 'Teessoo',
+    'guests.section_id'          => 'Waraqaa Eenyummaa',
+    'guests.section_emergency'   => 'Quunnamtii Hatattamaa fi Yaadannoo',
+    'guests.family_name_hint'    => 'keessummoota biyya alaaf',
+    'guests.address_line_hint'   => 'Mallattoo yookaan ibsa manaa',
+    'guests.id_privacy_hint'     => 'Lakkoofsi eenyummaa nagaa qabuun kuufama, ogeeyyii hayyama qabaniif qofa guutuu isaa mul\'ata.',
+
+        'guests.full_address'         => 'Teessoo guutuu',
+    'guests.id_visible_hint'      => 'Waraqaan eenyummaa asitti mul\'ata sababni isaas hayyama ilaaluu qabda.',
+    'guests.reservation_history'  => 'Seenaa bakka qabachuu',
+    'guests.no_reservations'      => 'Keessummeessaa kanaaf bakki qabachuu hin jiru.',
+
+        'guests.created'               => 'Keessummeessaan :name milkaa\'inaan galmeeffame.',
+    'guests.updated'               => 'Odeeffannoon keessummeessaa :name milkaa\'inaan haaromfame.',
+    'guests.deleted'               => 'Keessummeessaan balleeffame.',
+
     // ---------- Reservations ----------
     'reservations.title'     => 'Bakka qabachuu',
     'reservations.add'       => 'Bakka qabachuu haaraa',

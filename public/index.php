@@ -726,10 +726,187 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10f. Housekeeping routes
+    // 10f. Guests CRUD
     // ---------------------------------------------------------
 
-    // --- GET /housekeeping — interactive board ---------------
+    // --- GET /guests — list with filters ----------------------
+    if ($method === 'GET' && $path === '/guests') {
+        require_permission('guests.view');
+
+        $guestSvc = new \App\Services\GuestService();
+
+        $filters = [
+            'q'       => trim((string) ($_GET['q'] ?? '')),
+            'country' => trim((string) ($_GET['country'] ?? '')),
+            'id_type' => trim((string) ($_GET['id_type'] ?? '')),
+        ];
+        $currentPage = max(1, (int) ($_GET['page'] ?? 1));
+
+        $page = $guestSvc->listGuests($filters, $currentPage, 20);
+
+        $canCreate = \App\Core\Auth::can('guests.create');
+        $canEdit   = \App\Core\Auth::can('guests.update');
+        $canDelete = \App\Core\Auth::can('guests.delete');
+
+        require BASE_PATH . '/views/guests/index.php';
+        exit;
+    }
+
+    // --- GET /guests/new — registration form ------------------
+    if ($method === 'GET' && $path === '/guests/new') {
+        require_permission('guests.create');
+
+        $mode    = 'create';
+        $guest   = null;
+        $errors  = $_SESSION['_form_errors'] ?? [];
+        $warning = $_SESSION['_form_warning'] ?? null;
+        unset($_SESSION['_form_errors'], $_SESSION['_form_warning']);
+        $action  = url('/guests');
+
+        require BASE_PATH . '/views/guests/form.php';
+        exit;
+    }
+
+    // --- POST /guests — create --------------------------------
+    if ($method === 'POST' && $path === '/guests') {
+        require_permission('guests.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId  = (int) (\App\Core\Auth::id() ?? 0);
+        $guestSvc = new \App\Services\GuestService();
+        $result   = $guestSvc->createGuest($_POST, $actorId);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/guests/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+
+        flash('success', t('guests.created', [
+            'name' => $guestSvc->formatName($result['guest'] ?? []),
+        ]));
+        if (!empty($result['warning'])) {
+            flash('warning', (string) $result['warning']);
+        }
+
+        redirect('/guests/' . (int) $result['id']);
+    }
+
+    // --- GET /guests/{id}/edit — edit form --------------------
+    if ($method === 'GET') {
+        $params = match_route('/guests/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('guests.update');
+
+            $id       = (int) $params['id'];
+            $guestSvc = new \App\Services\GuestService();
+            $guest    = $guestSvc->getGuest($id);
+
+            if ($guest === null) { error_page(404); }
+
+            $mode    = 'edit';
+            $errors  = $_SESSION['_form_errors'] ?? [];
+            $warning = $_SESSION['_form_warning'] ?? null;
+            unset($_SESSION['_form_errors'], $_SESSION['_form_warning']);
+            $action  = url('/guests/' . $id);
+
+            require BASE_PATH . '/views/guests/form.php';
+            exit;
+        }
+    }
+
+    // --- POST /guests/{id} — update ---------------------------
+    if ($method === 'POST') {
+        $params = match_route('/guests/{id}', $path);
+        if ($params !== null) {
+            require_permission('guests.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id       = (int) $params['id'];
+            $guestSvc = new \App\Services\GuestService();
+            $result   = $guestSvc->updateGuest($id, $_POST);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = $result['errors'];
+                redirect('/guests/' . $id . '/edit');
+            }
+
+            clear_old();
+            unset($_SESSION['_form_errors']);
+
+            flash('success', t('guests.updated', [
+                'name' => $guestSvc->formatName($result['guest'] ?? []),
+            ]));
+            if (!empty($result['warning'])) {
+                flash('warning', (string) $result['warning']);
+            }
+            redirect('/guests/' . $id);
+        }
+    }
+
+    // --- POST /guests/{id}/delete — soft delete ---------------
+    if ($method === 'POST') {
+        $params = match_route('/guests/{id}/delete', $path);
+        if ($params !== null) {
+            require_permission('guests.delete');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id       = (int) $params['id'];
+            $guestSvc = new \App\Services\GuestService();
+            $result   = $guestSvc->deleteGuest($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('guests.deleted'));
+            }
+            redirect('/guests');
+        }
+    }
+
+    // --- GET /guests/{id} — show detail ------------------------
+    if ($method === 'GET') {
+        $params = match_route('/guests/{id}', $path);
+        if ($params !== null) {
+            require_permission('guests.view');
+
+            $id       = (int) $params['id'];
+            $guestSvc = new \App\Services\GuestService();
+            $guest    = $guestSvc->getGuest($id);
+
+            if ($guest === null) { error_page(404); }
+
+            $canEdit   = \App\Core\Auth::can('guests.update');
+            $canDelete = \App\Core\Auth::can('guests.delete');
+
+            // Reservations placeholder — will be wired in Phase 11
+            $reservations = [];
+
+            require BASE_PATH . '/views/guests/show.php';
+            exit;
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10g. Housekeeping routes
+    // ---------------------------------------------------------
+
     if ($method === 'GET' && $path === '/housekeeping') {
         require_permission('housekeeping.view');
 
@@ -748,7 +925,6 @@ try {
         exit;
     }
 
-    // --- POST /housekeeping/{id}/status — change HK status ---
     if ($method === 'POST') {
         $params = match_route('/housekeeping/{id}/status', $path);
         if ($params !== null) {
@@ -777,7 +953,6 @@ try {
         }
     }
 
-    // --- POST /housekeeping/{id}/assign — assign task ---------
     if ($method === 'POST') {
         $params = match_route('/housekeeping/{id}/assign', $path);
         if ($params !== null) {
@@ -813,7 +988,6 @@ try {
         }
     }
 
-    // --- POST /housekeeping/{id}/unassign — clear assign ------
     if ($method === 'POST') {
         $params = match_route('/housekeeping/{id}/unassign', $path);
         if ($params !== null) {
@@ -839,10 +1013,9 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10g. Maintenance routes
+    // 10h. Maintenance routes
     // ---------------------------------------------------------
 
-    // --- GET /maintenance — list with filters -----------------
     if ($method === 'GET' && $path === '/maintenance') {
         require_permission('maintenance.view');
 
@@ -866,7 +1039,6 @@ try {
         exit;
     }
 
-    // --- GET /maintenance/new — file report form --------------
     if ($method === 'GET' && $path === '/maintenance/new') {
         require_permission('maintenance.create');
 
@@ -881,7 +1053,6 @@ try {
         exit;
     }
 
-    // --- POST /maintenance — submit report --------------------
     if ($method === 'POST' && $path === '/maintenance') {
         require_permission('maintenance.create');
 
@@ -906,7 +1077,6 @@ try {
         redirect('/maintenance');
     }
 
-    // --- POST /maintenance/{id}/start — open -> in_progress ---
     if ($method === 'POST') {
         $params = match_route('/maintenance/{id}/start', $path);
         if ($params !== null) {
@@ -930,7 +1100,6 @@ try {
         }
     }
 
-    // --- POST /maintenance/{id}/resolve — resolve -------------
     if ($method === 'POST') {
         $params = match_route('/maintenance/{id}/resolve', $path);
         if ($params !== null) {
@@ -956,7 +1125,6 @@ try {
         }
     }
 
-    // --- POST /maintenance/{id}/cancel — cancel ---------------
     if ($method === 'POST') {
         $params = match_route('/maintenance/{id}/cancel', $path);
         if ($params !== null) {
@@ -984,7 +1152,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10h. Language routes
+    // 10i. Language routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/language/switch') {

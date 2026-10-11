@@ -121,9 +121,9 @@ final class MaintenanceService
         ];
 
         // Validate
-        $rule = [
+                $rule = [
             'room_id'     => ['required', 'integer', 'exists:rooms,id'],
-            'description' => ['required', 'min:5', 'max:1000'],
+            'description' => ['required', 'minlen:5', 'maxlen:1000'],
             'priority'    => ['required', 'in:' . implode(',', MaintenanceRepository::PRIORITIES)],
         ];
 
