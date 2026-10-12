@@ -323,7 +323,291 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10c. Floors CRUD
+    // 10c. Reservations CRUD
+    // ---------------------------------------------------------
+
+    // --- GET /reservations — list -----------------------------
+    if ($method === 'GET' && $path === '/reservations') {
+        require_permission('reservations.view');
+
+        $resSvc   = new \App\Services\ReservationService();
+        $guestSvc = new \App\Services\GuestService();
+
+        $filters = [
+            'q'         => trim((string) ($_GET['q']         ?? '')),
+            'status'    => (string) ($_GET['status']    ?? ''),
+            'date_from' => (string) ($_GET['date_from'] ?? ''),
+            'date_to'   => (string) ($_GET['date_to']   ?? ''),
+        ];
+        $currentPage = max(1, (int) ($_GET['page'] ?? 1));
+
+        $page = $resSvc->listReservations($filters, $currentPage, 20);
+
+        $canCreate = \App\Core\Auth::can('reservations.create');
+        $canEdit   = \App\Core\Auth::can('reservations.update');
+        $canCancel = \App\Core\Auth::can('reservations.cancel');
+
+        require BASE_PATH . '/views/reservations/index.php';
+        exit;
+    }
+
+    // --- GET /reservations/availability — search --------------
+    if ($method === 'GET' && $path === '/reservations/availability') {
+        require_permission('reservations.view');
+
+        $availSvc = new \App\Services\AvailabilityService();
+        $roomSvc  = new \App\Services\RoomService();
+
+        $checkIn  = trim((string) ($_GET['check_in']  ?? ''));
+        $checkOut = trim((string) ($_GET['check_out'] ?? ''));
+        $adults   = max(1, (int) ($_GET['adults']   ?? 1));
+        $children = max(0, (int) ($_GET['children'] ?? 0));
+
+        $filters = array_filter([
+            'room_type_id' => (int) ($_GET['room_type_id'] ?? 0) ?: null,
+            'floor_id'     => (int) ($_GET['floor_id']     ?? 0) ?: null,
+        ]);
+
+        $searched  = $checkIn !== '' && $checkOut !== '' && $availSvc->isValidRange($checkIn, $checkOut);
+        $available = [];
+        $nights    = 0;
+        $summary   = ['total' => 0, 'available' => 0, 'blocked' => 0, 'occupancy_pct' => 0.0];
+
+        if ($searched) {
+            $available = $availSvc->findAvailableRooms($checkIn, $checkOut, $adults, $children, $filters);
+            $nights    = $availSvc->calculateNights($checkIn, $checkOut);
+            $summary   = $availSvc->summary($checkIn, $checkOut);
+        }
+
+        $options   = $roomSvc->formOptions();
+        $roomTypes = $options['roomTypes'];
+        $floors    = $options['floors'];
+
+        $canCreate = \App\Core\Auth::can('reservations.create');
+
+        require BASE_PATH . '/views/reservations/availability.php';
+        exit;
+    }
+
+    // --- GET /reservations/new — create form ------------------
+    if ($method === 'GET' && $path === '/reservations/new') {
+        require_permission('reservations.create');
+
+        $guestSvc = new \App\Services\GuestService();
+        $roomSvc  = new \App\Services\RoomService();
+
+        $guests = $guestSvc->listGuests([], 1, 500)['items'];
+        $rooms  = $roomSvc->listRooms(['is_active' => 1]);
+
+        // Allow pre-fill via query string (?room_id=X&check_in=Y&...)
+        // old() takes priority, then query string, then defaults
+        if (!empty($_GET['room_id']))    { $_SESSION['_old']['room_id']       = (int) $_GET['room_id']; }
+        if (!empty($_GET['check_in']))   { $_SESSION['_old']['check_in_date'] = (string) $_GET['check_in']; }
+        if (!empty($_GET['check_out']))  { $_SESSION['_old']['check_out_date']= (string) $_GET['check_out']; }
+        if (!empty($_GET['adults']))     { $_SESSION['_old']['adults']        = (int) $_GET['adults']; }
+        if (!empty($_GET['children']))   { $_SESSION['_old']['children']      = (int) $_GET['children']; }
+        if (!empty($_GET['guest_id']))   { $_SESSION['_old']['guest_id']      = (int) $_GET['guest_id']; }
+
+        $mode        = 'create';
+        $reservation = null;
+        $errors      = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        $taxPercent  = (float) setting('tax.vat_percent', 15.0);
+        $servicePct  = (float) setting('tax.service_percent', 10.0);
+        $action      = url('/reservations');
+        $roomLocked  = false;
+
+        require BASE_PATH . '/views/reservations/form.php';
+        exit;
+    }
+
+    // --- POST /reservations — create --------------------------
+    if ($method === 'POST' && $path === '/reservations') {
+        require_permission('reservations.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId  = (int) (\App\Core\Auth::id() ?? 0);
+        $resSvc   = new \App\Services\ReservationService();
+        $guestSvc = new \App\Services\GuestService();
+        $result   = $resSvc->createReservation($_POST, $actorId);
+
+        if (!$result['ok']) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = $result['errors'];
+            redirect('/reservations/new');
+        }
+
+        clear_old();
+        unset($_SESSION['_form_errors']);
+        flash('success', t('reservations.created', [
+            'no' => (string) ($result['reservation']['reservation_no'] ?? ''),
+        ]));
+        redirect('/reservations/' . (int) $result['reservation']['id']);
+    }
+
+    // --- POST /reservations/{id}/cancel -----------------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/cancel', $path);
+        if ($params !== null) {
+            require_permission('reservations.cancel');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id     = (int) $params['id'];
+            $resSvc = new \App\Services\ReservationService();
+            $result = $resSvc->cancelReservation($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('reservations.cancelled'));
+            }
+            redirect('/reservations/' . $id);
+        }
+    }
+
+    // --- POST /reservations/{id}/confirm ----------------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/confirm', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id     = (int) $params['id'];
+            $resSvc = new \App\Services\ReservationService();
+            $result = $resSvc->confirmReservation($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('reservations.confirmed'));
+            }
+            redirect('/reservations/' . $id);
+        }
+    }
+
+    // --- POST /reservations/{id}/no-show ----------------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/no-show', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id     = (int) $params['id'];
+            $resSvc = new \App\Services\ReservationService();
+            $result = $resSvc->markNoShow($id);
+
+            if (!$result['ok']) {
+                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            } else {
+                flash('success', t('reservations.no_show_marked'));
+            }
+            redirect('/reservations/' . $id);
+        }
+    }
+
+    // --- GET /reservations/{id}/edit — edit form --------------
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $id          = (int) $params['id'];
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation($id);
+
+            if ($reservation === null) { error_page(404); }
+
+            $guestSvc = new \App\Services\GuestService();
+            $roomSvc  = new \App\Services\RoomService();
+
+            $guests = $guestSvc->listGuests([], 1, 500)['items'];
+            $rooms  = $roomSvc->listRooms(['is_active' => 1]);
+
+            $mode        = 'edit';
+            $errors      = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            $taxPercent  = (float) ($reservation['tax_percent']    ?: setting('tax.vat_percent', 15.0));
+            $servicePct  = (float) ($reservation['service_percent'] ?: setting('tax.service_percent', 10.0));
+            $action      = url('/reservations/' . $id);
+            $roomLocked  = in_array((string) $reservation['status'], ['checked_in', 'checked_out'], true);
+
+            require BASE_PATH . '/views/reservations/form.php';
+            exit;
+        }
+    }
+
+    // --- POST /reservations/{id} — update ---------------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id     = (int) $params['id'];
+            $resSvc = new \App\Services\ReservationService();
+            $result = $resSvc->updateReservation($id, $_POST);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = $result['errors'];
+                redirect('/reservations/' . $id . '/edit');
+            }
+
+            clear_old();
+            unset($_SESSION['_form_errors']);
+            flash('success', t('reservations.updated', [
+                'no' => (string) ($result['reservation']['reservation_no'] ?? ''),
+            ]));
+            redirect('/reservations/' . $id);
+        }
+    }
+
+    // --- GET /reservations/{id} — detail (LAST) ---------------
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}', $path);
+        if ($params !== null) {
+            require_permission('reservations.view');
+
+            $id          = (int) $params['id'];
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation($id);
+
+            if ($reservation === null) { error_page(404); }
+
+            $guestSvc    = new \App\Services\GuestService();
+            $canEdit     = \App\Core\Auth::can('reservations.update');
+            $canCancel   = \App\Core\Auth::can('reservations.cancel');
+            $canCheckIn  = \App\Core\Auth::can('reservations.checkin');
+            $canCheckOut = \App\Core\Auth::can('reservations.checkout');
+            $canPay      = \App\Core\Auth::can('payments.create');
+
+            require BASE_PATH . '/views/reservations/show.php';
+            exit;
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10d. Floors CRUD
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/floors') {
@@ -448,7 +732,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10d. Room Types CRUD
+    // 10e. Room Types CRUD
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/room-types') {
@@ -573,7 +857,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10e. Rooms CRUD
+    // 10f. Rooms CRUD
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/rooms') {
@@ -726,10 +1010,9 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10f. Guests CRUD
+    // 10g. Guests CRUD
     // ---------------------------------------------------------
 
-    // --- GET /guests — list with filters ----------------------
     if ($method === 'GET' && $path === '/guests') {
         require_permission('guests.view');
 
@@ -752,7 +1035,6 @@ try {
         exit;
     }
 
-    // --- GET /guests/new — registration form ------------------
     if ($method === 'GET' && $path === '/guests/new') {
         require_permission('guests.create');
 
@@ -767,7 +1049,6 @@ try {
         exit;
     }
 
-    // --- POST /guests — create --------------------------------
     if ($method === 'POST' && $path === '/guests') {
         require_permission('guests.create');
 
@@ -799,7 +1080,6 @@ try {
         redirect('/guests/' . (int) $result['id']);
     }
 
-    // --- GET /guests/{id}/edit — edit form --------------------
     if ($method === 'GET') {
         $params = match_route('/guests/{id}/edit', $path);
         if ($params !== null) {
@@ -822,7 +1102,6 @@ try {
         }
     }
 
-    // --- POST /guests/{id} — update ---------------------------
     if ($method === 'POST') {
         $params = match_route('/guests/{id}', $path);
         if ($params !== null) {
@@ -856,7 +1135,6 @@ try {
         }
     }
 
-    // --- POST /guests/{id}/delete — soft delete ---------------
     if ($method === 'POST') {
         $params = match_route('/guests/{id}/delete', $path);
         if ($params !== null) {
@@ -880,7 +1158,6 @@ try {
         }
     }
 
-    // --- GET /guests/{id} — show detail ------------------------
     if ($method === 'GET') {
         $params = match_route('/guests/{id}', $path);
         if ($params !== null) {
@@ -895,7 +1172,6 @@ try {
             $canEdit   = \App\Core\Auth::can('guests.update');
             $canDelete = \App\Core\Auth::can('guests.delete');
 
-            // Reservations placeholder — will be wired in Phase 11
             $reservations = [];
 
             require BASE_PATH . '/views/guests/show.php';
@@ -904,7 +1180,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10g. Housekeeping routes
+    // 10h. Housekeeping routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/housekeeping') {
@@ -1013,7 +1289,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10h. Maintenance routes
+    // 10i. Maintenance routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/maintenance') {
@@ -1152,7 +1428,7 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10i. Language routes
+    // 10j. Language routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/language/switch') {

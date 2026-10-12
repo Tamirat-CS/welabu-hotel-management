@@ -891,3 +891,18 @@ a.kpi-card:hover {
         border: 1px solid #ddd !important;
     }
 }
+
+/* =========================================================
+ * Reservation detail
+ * ========================================================= */
+.res-status-avatar {
+    width: 56px;
+    height: 56px;
+    border-radius: 12px;
+    background: #eef6f1;
+    color: var(--flag-green);
+    display: grid;
+    place-items: center;
+    font-size: 1.5rem;
+    flex-shrink: 0;
+}
