@@ -408,6 +408,7 @@ return [
     'reservations.cancelled'              => 'Bakki qabachuu haqame.',
     'reservations.confirmed'              => 'Bakki qabachuu mirkanaa\'e.',
     'reservations.no_show_marked'         => 'Bakki qabachuu "hin dhufne" jedhii mallattoo godhame.',
+        'reservations.update_failed'          => 'Bakka qabachuu haaromsuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
 
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'Seensa',

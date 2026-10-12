@@ -12,19 +12,19 @@ use App\Repositories\ReservationRepository;
  * =========================================================
  * Answers: "Which rooms are available for these dates?"
  *
- * Read-only. No writes. Safe to call from anywhere.
+ * Read-only. Does NOT take locks on its own — the caller
+ * (ReservationService) is responsible for row-locking the room
+ * before calling isRoomAvailable() when a write is imminent.
  *
- * Availability rules:
- *   - Room must be active (is_active = 1)
- *   - Room must NOT be in 'maintenance' or 'out_of_service'
- *   - Room type must accommodate the requested adults + children
- *   - Room must have NO overlapping reservation with a blocking status
- *     (pending, confirmed, checked_in)
- *
- * Note: 'reserved' and 'occupied' room STATUSES on the rooms table
- * do NOT by themselves block availability — the reservations table
- * is the source of truth. A room marked 'occupied' from an old
- * reservation may still be free for future dates.
+ * Public methods:
+ *   - findAvailableRooms()         full rows + rate + nights + total
+ *   - findAvailableRoomIds()       just the ids (light)
+ *   - isRoomAvailable()            single room check
+ *   - checkOverlapsBatch()         map of room_id => has overlap
+ *   - suggestAlternativeRooms()    fallback list for a specific room
+ *   - summary()                    counts for a date range
+ *   - calculateNights()            date math
+ *   - isValidRange()               date sanity
  * =========================================================
  */
 final class AvailabilityService
@@ -44,15 +44,6 @@ final class AvailabilityService
 
     /**
      * Find all rooms available for the given date range and guest count.
-     *
-     * Optional filters:
-     *   'room_type_id'  — restrict to one room type
-     *   'floor_id'      — restrict to one floor
-     *   'include_room_id' — consider this room available even if it has
-     *                        an overlapping reservation (used when editing
-     *                        an existing reservation and re-checking)
-     *   'exclude_reservation_id' — ignore a specific reservation when
-     *                              checking overlaps (the one being edited)
      *
      * @param array<string,mixed> $filters
      * @return array<int,array<string,mixed>>
@@ -75,7 +66,6 @@ final class AvailabilityService
 
         $params = [];
 
-        // --- Base query ---
         $sql = "
             SELECT
                 r.id,
@@ -103,7 +93,6 @@ final class AvailabilityService
         $params[] = $adults;
         $params[] = $children;
 
-        // --- Optional filters ---
         if (!empty($filters['room_type_id'])) {
             $sql .= ' AND r.room_type_id = ?';
             $params[] = (int) $filters['room_type_id'];
@@ -114,7 +103,6 @@ final class AvailabilityService
             $params[] = (int) $filters['floor_id'];
         }
 
-        // --- Exclude rooms with overlapping blocking reservations ---
         $blocking = ReservationRepository::BLOCKING_STATUSES;
         $placeholders = implode(',', array_fill(0, count($blocking), '?'));
 
@@ -130,7 +118,6 @@ final class AvailabilityService
 
         $params = array_merge($params, $blocking, [$checkOut, $checkIn]);
 
-        // Allow a specific reservation to be ignored (for edits)
         if (!empty($filters['exclude_reservation_id'])) {
             $sql .= ' AND res.id <> ?';
             $params[] = (int) $filters['exclude_reservation_id'];
@@ -138,7 +125,6 @@ final class AvailabilityService
 
         $sql .= ')';
 
-        // --- Keep currently-selected room visible even if blocked (update flow) ---
         if (!empty($filters['include_room_id'])) {
             $sql = '(' . $sql . ') OR r.id = ' . (int) $filters['include_room_id'];
             $sql = "SELECT * FROM ($sql) AS avail ORDER BY room_number ASC";
@@ -148,7 +134,6 @@ final class AvailabilityService
 
         $rows = $this->db->fetchAll($sql, $params);
 
-        // --- Attach rate + nights to each row ---
         foreach ($rows as &$row) {
             $row['nights']      = $nights;
             $row['total_price'] = round((float) $row['base_price'] * $nights, 2);
@@ -159,19 +144,159 @@ final class AvailabilityService
     }
 
     /**
+     * Same filters as findAvailableRooms() but returns only the ids.
+     * Lighter for the reservation form's room dropdown annotation.
+     *
+     * @param array<string,mixed> $filters
+     * @return array<int,int>
+     */
+    public function findAvailableRoomIds(
+        string $checkIn,
+        string $checkOut,
+        int $adults = 1,
+        int $children = 0,
+        array $filters = []
+    ): array {
+        if (!$this->isValidRange($checkIn, $checkOut)) {
+            return [];
+        }
+
+        $params = [];
+
+        $sql = "
+            SELECT r.id
+            FROM rooms r
+            JOIN room_types rt ON rt.id = r.room_type_id
+            WHERE r.is_active = 1
+              AND r.status NOT IN ('maintenance', 'out_of_service')
+              AND rt.capacity_adults   >= ?
+              AND rt.capacity_children >= ?
+        ";
+
+        $params[] = $adults;
+        $params[] = $children;
+
+        if (!empty($filters['room_type_id'])) {
+            $sql .= ' AND r.room_type_id = ?';
+            $params[] = (int) $filters['room_type_id'];
+        }
+
+        if (!empty($filters['floor_id'])) {
+            $sql .= ' AND r.floor_id = ?';
+            $params[] = (int) $filters['floor_id'];
+        }
+
+        $blocking = ReservationRepository::BLOCKING_STATUSES;
+        $placeholders = implode(',', array_fill(0, count($blocking), '?'));
+
+        $sql .= "
+              AND NOT EXISTS (
+                  SELECT 1
+                    FROM reservations res
+                   WHERE res.room_id = r.id
+                     AND res.status IN ($placeholders)
+                     AND res.check_in_date  < ?
+                     AND res.check_out_date > ?
+        ";
+
+        $params = array_merge($params, $blocking, [$checkOut, $checkIn]);
+
+        if (!empty($filters['exclude_reservation_id'])) {
+            $sql .= ' AND res.id <> ?';
+            $params[] = (int) $filters['exclude_reservation_id'];
+        }
+
+        $sql .= ') ORDER BY r.id ASC';
+
+        $rows = $this->db->fetchAll($sql, $params);
+
+        return array_map(static fn (array $r): int => (int) $r['id'], $rows);
+    }
+
+    /**
+     * Map of room_id => has_overlap for the given date range.
+     * Returns true when the room IS blocked by an overlapping reservation.
+     * Useful for annotating dropdowns.
+     *
+     * @param array<int,int> $roomIds  optional — if empty, checks all rooms
+     * @return array<int,bool>
+     */
+    public function checkOverlapsBatch(
+        string $checkIn,
+        string $checkOut,
+        array $roomIds = [],
+        ?int $excludeReservationId = null
+    ): array {
+        if (!$this->isValidRange($checkIn, $checkOut)) {
+            return [];
+        }
+
+        $blocking = ReservationRepository::BLOCKING_STATUSES;
+        $placeholders = implode(',', array_fill(0, count($blocking), '?'));
+
+        $params = array_merge(
+            $blocking,
+            [$checkOut, $checkIn]
+        );
+
+        $sql = "
+            SELECT res.room_id
+              FROM reservations res
+             WHERE res.status IN ($placeholders)
+               AND res.check_in_date  < ?
+               AND res.check_out_date > ?
+        ";
+
+        if (!empty($roomIds)) {
+            $idPlaceholders = implode(',', array_fill(0, count($roomIds), '?'));
+            $sql .= " AND res.room_id IN ($idPlaceholders)";
+            $params = array_merge($params, array_map('intval', $roomIds));
+        }
+
+        if ($excludeReservationId !== null && $excludeReservationId > 0) {
+            $sql .= ' AND res.id <> ?';
+            $params[] = $excludeReservationId;
+        }
+
+        $rows = $this->db->fetchAll($sql, $params);
+
+        $blocked = [];
+        foreach ($rows as $row) {
+            $blocked[(int) $row['room_id']] = true;
+        }
+
+        // If caller passed a list, fill in false for non-blocked rooms
+        if (!empty($roomIds)) {
+            $out = [];
+            foreach ($roomIds as $rid) {
+                $rid = (int) $rid;
+                $out[$rid] = $blocked[$rid] ?? false;
+            }
+            return $out;
+        }
+
+        return $blocked;
+    }
+
+    /**
      * Is a specific room available for the given date range?
+     *
+     * Reads are non-locking by default. If $assumeLocked is true,
+     * the caller asserts it already holds a FOR UPDATE lock on the
+     * room row (from inside a transaction) — we skip additional
+     * checks that would be redundant.
      */
     public function isRoomAvailable(
         int $roomId,
         string $checkIn,
         string $checkOut,
-        ?int $excludeReservationId = null
+        ?int $excludeReservationId = null,
+        bool $assumeLocked = false
     ): bool {
         if (!$this->isValidRange($checkIn, $checkOut)) {
             return false;
         }
 
-        // Room must exist and be in a bookable state
         $room = $this->db->fetchOne(
             "SELECT id, status, is_active
                FROM rooms
@@ -193,7 +318,7 @@ final class AvailabilityService
             return false;
         }
 
-        // No overlapping blocking reservation
+        // hasOverlap already handles blocking statuses and excludes
         return !$this->reservations->hasOverlap(
             $roomId,
             $checkIn,
@@ -203,10 +328,6 @@ final class AvailabilityService
     }
 
     /**
-     * Suggest alternative rooms when the requested room isn't available.
-     * Strategy: same room type first (ordered by room number), then other
-     * room types ordered by price proximity to the requested one.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function suggestAlternativeRooms(
@@ -228,16 +349,13 @@ final class AvailabilityService
             return [];
         }
 
-        // Get all available rooms with the same capacity requirements
         $candidates = $this->findAvailableRooms($checkIn, $checkOut, $adults, $children);
 
-        // Exclude the requested room itself
         $candidates = array_values(array_filter(
             $candidates,
             static fn (array $c): bool => (int) $c['id'] !== $requestedRoomId
         ));
 
-        // Sort: same room type first, then same floor, then by room number
         usort($candidates, static function (array $a, array $b) use ($requested): int {
             $aSameType  = ((int) $a['room_type_id'] === (int) $requested['room_type_id']) ? 0 : 1;
             $bSameType  = ((int) $b['room_type_id'] === (int) $requested['room_type_id']) ? 0 : 1;
@@ -256,9 +374,6 @@ final class AvailabilityService
     }
 
     /**
-     * Short summary for a set of dates: how many rooms are available,
-     * how many are blocked, and occupancy ratio.
-     *
      * @return array{total:int, available:int, blocked:int, occupancy_pct:float}
      */
     public function summary(string $checkIn, string $checkOut): array

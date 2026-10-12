@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Exceptions\DoubleBookingException;
 use App\Repositories\GuestRepository;
 use App\Repositories\ReservationRepository;
 use App\Repositories\RoomRepository;
@@ -27,6 +28,11 @@ use App\Support\Validator;
  *   balance_amount  = total_amount − paid_amount
  *
  * Tax and service percents come from the `settings` table via setting().
+ *
+ * Concurrency:
+ *   createReservation() locks the room row (SELECT ... FOR UPDATE)
+ *   before the overlap check. This serializes concurrent bookings on
+ *   the same room and prevents double-booking.
  * =========================================================
  */
 final class ReservationService
@@ -111,7 +117,7 @@ final class ReservationService
             return ['ok' => false, 'errors' => $result['errors'], 'reservation' => null];
         }
 
-        // Guest must exist and not be deleted
+        // --- Pre-transaction cheap validations ---
         $guest = $this->guests->findById((int) $data['guest_id']);
         if ($guest === null) {
             return [
@@ -121,7 +127,6 @@ final class ReservationService
             ];
         }
 
-        // Room must exist and be active
         $room = $this->rooms->findByIdWithRelations((int) $data['room_id']);
         if ($room === null) {
             return [
@@ -138,7 +143,6 @@ final class ReservationService
             ];
         }
 
-        // Room type must be active
         $roomType = $this->roomTypes->findById((int) $room['room_type_id']);
         if ($roomType === null || (int) $roomType['is_active'] !== 1) {
             return [
@@ -148,7 +152,6 @@ final class ReservationService
             ];
         }
 
-        // Capacity check
         $adults   = (int) $data['adults'];
         $children = (int) $data['children'];
         if ($adults > (int) $roomType['capacity_adults']
@@ -160,7 +163,6 @@ final class ReservationService
             ];
         }
 
-        // Dates + nights
         $checkIn  = (string) $data['check_in_date'];
         $checkOut = (string) $data['check_out_date'];
         $nights   = $this->availability->calculateNights($checkIn, $checkOut);
@@ -173,17 +175,7 @@ final class ReservationService
             ];
         }
 
-        // Availability check (Phase 12 hardens this with FOR UPDATE)
-        if ($this->reservations->hasOverlap((int) $data['room_id'], $checkIn, $checkOut)) {
-            return [
-                'ok'          => false,
-                'errors'      => ['room_id' => t('reservations.double_booking')],
-                'reservation' => null,
-            ];
-        }
-
-        // Pricing: snapshot rate + percents at booking time.
-        // Tax and service come from `settings` unless explicitly overridden.
+        // --- Pricing (snapshot at booking time) ---
         $roomRate       = (float) $roomType['base_price'];
         $discount       = (float) ($data['discount_amount'] ?? 0);
 
@@ -204,13 +196,30 @@ final class ReservationService
             servicesTotal: 0.0
         );
 
+        // --- Transactional create with row lock ---
         try {
             $id = $this->db->transaction(function (Database $db) use (
                 $data, $room, $nights, $roomRate, $taxPercent, $servicePercent,
-                $discount, $pricing, $createdBy
+                $discount, $pricing, $createdBy, $checkIn, $checkOut
             ): int {
+                // 1. Acquire exclusive row lock on the room.
+                //    Blocks any concurrent booking for this room until commit.
+                $this->reservations->lockRoom((int) $room['id']);
+
+                // 2. Now safe to check for overlaps — any prior transaction
+                //    either committed or rolled back before we acquired the lock.
+                if ($this->reservations->hasOverlap((int) $room['id'], $checkIn, $checkOut)) {
+                    throw new DoubleBookingException(
+                        (int) $room['id'],
+                        $checkIn,
+                        $checkOut
+                    );
+                }
+
+                // 3. Generate reservation number (also under FOR UPDATE).
                 $reservationNo = $this->reservations->generateReservationNo();
 
+                // 4. Insert.
                 $insert = array_merge($data, [
                     'reservation_no'  => $reservationNo,
                     'room_type_id'    => (int) $room['room_type_id'],
@@ -230,6 +239,12 @@ final class ReservationService
 
                 return $this->reservations->insert($insert);
             });
+        } catch (DoubleBookingException $e) {
+            return [
+                'ok'          => false,
+                'errors'      => ['room_id' => t('reservations.double_booking')],
+                'reservation' => null,
+            ];
         } catch (\Throwable $e) {
             return [
                 'ok'          => false,
@@ -288,14 +303,6 @@ final class ReservationService
             $checkIn  = (string) $data['check_in_date'];
             $checkOut = (string) $data['check_out_date'];
 
-            if ($this->reservations->hasOverlap($roomId, $checkIn, $checkOut, $id)) {
-                return [
-                    'ok'          => false,
-                    'errors'      => ['room_id' => t('reservations.double_booking')],
-                    'reservation' => null,
-                ];
-            }
-
             $room = $this->rooms->findByIdWithRelations($roomId);
             if ($room === null) {
                 return [
@@ -336,17 +343,50 @@ final class ReservationService
                 servicesTotal: 0.0
             );
 
-            $data['room_type_id']    = (int) $room['room_type_id'];
-            $data['nights']          = $nights;
-            $data['room_rate']       = $roomRate;
-            $data['subtotal']        = $pricing['subtotal'];
-            $data['tax_amount']      = $pricing['tax_amount'];
-            $data['service_amount']  = $pricing['service_amount'];
-            $data['total_amount']    = $pricing['total_amount'];
-            $data['balance_amount']  = round($pricing['total_amount'] - (float) $existing['paid_amount'], 2);
-        }
+            // Transactional update with row lock
+            try {
+                $this->db->transaction(function (Database $db) use (
+                    $id, $data, $room, $checkIn, $checkOut, $nights,
+                    $roomRate, $taxPercent, $servicePercent, $discount, $pricing, $existing
+                ): void {
+                    $this->reservations->lockRoom((int) $room['id']);
 
-        $this->reservations->update($id, $data);
+                    if ($this->reservations->hasOverlap((int) $room['id'], $checkIn, $checkOut, $id)) {
+                        throw new DoubleBookingException(
+                            (int) $room['id'],
+                            $checkIn,
+                            $checkOut
+                        );
+                    }
+
+                    $data['room_type_id']   = (int) $room['room_type_id'];
+                    $data['nights']         = $nights;
+                    $data['room_rate']      = $roomRate;
+                    $data['subtotal']       = $pricing['subtotal'];
+                    $data['tax_amount']     = $pricing['tax_amount'];
+                    $data['service_amount'] = $pricing['service_amount'];
+                    $data['total_amount']   = $pricing['total_amount'];
+                    $data['balance_amount'] = round($pricing['total_amount'] - (float) $existing['paid_amount'], 2);
+
+                    $this->reservations->update($id, $data);
+                });
+            } catch (DoubleBookingException $e) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['room_id' => t('reservations.double_booking')],
+                    'reservation' => null,
+                ];
+            } catch (\Throwable $e) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['_global' => t('reservations.update_failed')],
+                    'reservation' => null,
+                ];
+            }
+        } else {
+            // Locked reservation — only notes/discount updated, no lock needed
+            $this->reservations->update($id, $data);
+        }
 
         return [
             'ok'          => true,

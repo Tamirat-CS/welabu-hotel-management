@@ -405,6 +405,7 @@ return [
     'reservations.cancelled'              => 'ቦታ ማስያዝ ተሰርዟል።',
     'reservations.confirmed'              => 'ቦታ ማስያዝ ተረጋግጧል።',
     'reservations.no_show_marked'         => 'ቦታ ማስያዝ "አልመጣም" ተብሎ ምልክት ተደርጓል።',
+        'reservations.update_failed'          => 'ቦታ ማስያዙን ማስተካከል አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
 
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'መግቢያ',

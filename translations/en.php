@@ -410,6 +410,8 @@ return [
     'reservations.confirmed'              => 'Reservation confirmed.',
     'reservations.no_show_marked'         => 'Reservation marked as no-show.',
 
+        'reservations.update_failed'          => 'Could not update the reservation. Please try again.',
+
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'Check-in',
     'checkin.confirm'        => 'Confirm Check-in',

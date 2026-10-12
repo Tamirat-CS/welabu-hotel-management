@@ -11,18 +11,22 @@ use App\Core\Repository;
  * =========================================================
  * Data access for the `reservations` table.
  *
- * Responsibilities:
+ * Includes:
  *   - Per-year reservation number sequence (RES-YYYY-NNNN)
- *   - Overlap detection for double-booking prevention
+ *   - Row-level locking for double-booking prevention
+ *   - Overlap detection (half-open intervals)
  *   - Joined lookups (guest + room + room_type + creator)
  *   - Filtered list / search with pagination
- *   - Status counts for dashboards and KPIs
- *   - Reservation stats for the current month
+ *   - Status counts and today's arrivals/departures
  *
  * Overlap math (half-open intervals):
  *   Two intervals [a_in, a_out) and [b_in, b_out) overlap iff:
  *       a_in < b_out  AND  b_in < a_out
- *   This allows same-day turnover (check-out on day X, check-in on day X).
+ *   This allows same-day turnover.
+ *
+ * Concurrency:
+ *   lockRoom() must be called inside a transaction before the
+ *   overlap check to serialize concurrent bookings on the same room.
  * =========================================================
  */
 final class ReservationRepository extends Repository
@@ -92,15 +96,37 @@ final class ReservationRepository extends Repository
     ];
 
     // -----------------------------------------------------------------
+    // Row-level locking (double-booking prevention)
+    // -----------------------------------------------------------------
+
+    /**
+     * Acquire an exclusive row-level lock on a room.
+     *
+     * MUST be called inside an open transaction. After this returns,
+     * no other transaction can insert a reservation for this room
+     * until the caller commits or rolls back.
+     *
+     * Throws if the room does not exist.
+     */
+    public function lockRoom(int $roomId): void
+    {
+        $row = $this->db->fetchOne(
+            'SELECT id FROM rooms WHERE id = ? FOR UPDATE',
+            [$roomId]
+        );
+
+        if ($row === null) {
+            throw new \RuntimeException("Cannot lock room {$roomId}: not found.");
+        }
+    }
+
+    // -----------------------------------------------------------------
     // Reservation number sequence
     // -----------------------------------------------------------------
 
     /**
      * Generate the next reservation number for the current year.
-     * Format: RES-YYYY-NNNN (e.g., RES-2026-0001).
-     *
-     * Must be called inside a transaction (the FOR UPDATE lock is
-     * released at commit).
+     * Must be called inside a transaction.
      */
     public function generateReservationNo(): string
     {
@@ -132,16 +158,7 @@ final class ReservationRepository extends Repository
     // -----------------------------------------------------------------
 
     /**
-     * Return all reservations for a room that overlap with the
-     * proposed date range.
-     *
-     * Half-open interval math:
-     *   proposed_in < existing_out  AND  existing_in < proposed_out
-     *
-     * Only blocking statuses are considered (pending, confirmed, checked_in).
-     * Cancelled / no_show / checked_out reservations do NOT block.
-     *
-     * Optionally exclude a specific reservation id (for updates).
+     * Return all reservations for a room that overlap with the proposed range.
      *
      * @return array<int,array<string,mixed>>
      */
@@ -290,8 +307,6 @@ final class ReservationRepository extends Repository
     }
 
     /**
-     * Reservations for a specific guest, most recent first.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function forGuest(int $guestId, int $limit = 20): array
@@ -315,8 +330,6 @@ final class ReservationRepository extends Repository
     // -----------------------------------------------------------------
 
     /**
-     * Count reservations by status.
-     *
      * @return array<string,int>
      */
     public function statusCounts(): array
@@ -335,8 +348,6 @@ final class ReservationRepository extends Repository
     }
 
     /**
-     * Reservations arriving today (check_in = CURDATE()).
-     *
      * @return array<int,array<string,mixed>>
      */
     public function arrivingToday(?string $asOf = null): array
@@ -360,8 +371,6 @@ final class ReservationRepository extends Repository
     }
 
     /**
-     * Reservations departing today (check_out = CURDATE()).
-     *
      * @return array<int,array<string,mixed>>
      */
     public function departingToday(?string $asOf = null): array
