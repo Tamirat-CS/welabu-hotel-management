@@ -58,10 +58,19 @@ $d = static function (?string $date): string {
 // Action availability depends on status + permissions
 $canEditThis    = $canEdit   && in_array($status, ['pending', 'confirmed'], true);
 $canCancelThis  = $canCancel && in_array($status, ['pending', 'confirmed'], true);
-$canCheckInThis = $canCheckIn  && $status === 'confirmed';
+$canCheckInThis = $canCheckIn  && in_array($status, ['pending', 'confirmed'], true);
 $canCheckOutThis= $canCheckOut && $status === 'checked_in';
 $canPayThis     = $canPay    && in_array($status, ['checked_in', 'checked_out'], true) && $balance > 0.01;
 
+// Pre-flight check-in availability
+$canCheckInActually    = false;
+$checkInBlockReason    = null;
+if ($canCheckInThis) {
+    $checkInSvc = new \App\Services\CheckInService();
+    $pre = $checkInSvc->canCheckIn($resId);
+    $canCheckInActually = !empty($pre['ok']);
+    $checkInBlockReason = $canCheckInActually ? null : (string) ($pre['reason'] ?? 'invalid_status');
+}
 ob_start();
 ?>
 
@@ -330,11 +339,18 @@ ob_start();
                 </h2>
             </div>
             <div class="card-body d-grid gap-2">
-                <?php if ($canCheckInThis): ?>
-                    <a href="<?= e(url('/reservations/' . $resId . '/checkin')) ?>"
-                       class="btn btn-success">
-                        <i class="bi bi-box-arrow-in-right me-1"></i><?= e(t('checkin.title')) ?>
-                    </a>
+                                <?php if ($canCheckInThis && $canCheckInActually): ?>
+                    <form method="post" action="<?= e(url('/reservations/' . $resId . '/checkin')) ?>" class="d-grid">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-success">
+                            <i class="bi bi-box-arrow-in-right me-1"></i><?= e(t('checkin.title')) ?>
+                        </button>
+                    </form>
+                <?php elseif ($canCheckInThis && $checkInBlockReason): ?>
+                    <button type="button" class="btn btn-outline-secondary" disabled
+                            title="<?= e(t('checkin.' . $checkInBlockReason)) ?>">
+                        <i class="bi bi-lock me-1"></i><?= e(t('checkin.' . $checkInBlockReason)) ?>
+                    </button>
                 <?php endif; ?>
 
                 <?php if ($canCheckOutThis): ?>

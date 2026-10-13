@@ -14,6 +14,7 @@ declare(strict_types=1);
  *   $canCreate   (bool)
  *   $canEdit     (bool)
  *   $canCancel   (bool)
+ *   $canCheckIn  (bool)
  * =========================================================
  */
 
@@ -169,7 +170,7 @@ ob_start();
                             <th style="width: 200px;"><?= e(t('reservations.check_in')) ?> / <?= e(t('reservations.check_out')) ?></th>
                             <th class="text-center" style="width: 110px;"><?= e(t('common.status')) ?></th>
                             <th class="text-end" style="width: 120px;"><?= e(t('common.total')) ?></th>
-                            <th class="text-end" style="width: 160px;"><?= e(t('common.actions')) ?></th>
+                            <th class="text-end" style="width: 200px;"><?= e(t('common.actions')) ?></th>
                         </tr>
                     </thead>
                     <tbody>
@@ -177,8 +178,9 @@ ob_start();
                             $status   = (string) $r['status'];
                             $balance  = (float) ($r['balance_amount'] ?? 0);
                             $totalAmt = (float) ($r['total_amount'] ?? 0);
-                            $canEditThis = $canEdit && in_array($status, ['pending', 'confirmed'], true);
+                            $canEditThis   = $canEdit && in_array($status, ['pending', 'confirmed'], true);
                             $canCancelThis = $canCancel && !in_array($status, ['checked_in', 'checked_out', 'cancelled', 'no_show'], true);
+                            $canCheckInThis = $canCheckIn && $status === 'confirmed';
                         ?>
                             <tr>
                                 <td>
@@ -264,6 +266,14 @@ ob_start();
                                                 data-cancel-name="<?= e((string) $r['reservation_no']) ?> — <?= e($guestSvc->formatName($r)) ?>">
                                             <i class="bi bi-x-circle"></i>
                                         </button>
+                                    <?php endif; ?>
+                                    <?php if ($canCheckInThis): ?>
+                                        <form method="post" action="<?= e(url('/reservations/' . $r['id'] . '/checkin')) ?>" class="d-inline">
+                                            <?= csrf_field() ?>
+                                            <button type="submit" class="btn btn-sm btn-success" title="<?= e(t('checkin.title')) ?>">
+                                                <i class="bi bi-box-arrow-in-right"></i>
+                                            </button>
+                                        </form>
                                     <?php endif; ?>
                                 </td>
                             </tr>

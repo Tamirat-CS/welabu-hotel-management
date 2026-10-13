@@ -434,6 +434,15 @@ return [
     'checkout.success'       => 'Keessummeessaan ba\'e. Nagaheen :invoice_no uumame.',
     'checkout.not_checked_in' => 'Keessummeessaan kun amma hin seenne.',
 
+        'checkin.already_checked_out'   => 'Bakki qabachuu kun duraan ba\'eera.',
+    'checkin.room_not_ready'        => 'Kutaan seenaaf qophii miti.',
+    'checkin.room_dirty'            => 'Kutaan hin qulqullaa\'u. Dursa qulqulleessitoota gaafadhu.',
+    'checkin.room_not_found'        => 'Kutaan hin jiru.',
+    'checkin.too_early'             => 'Seenaaf baay\'ee dura — keessummeessaan hin dhufne.',
+    'checkin.too_late'              => 'Yeroon seenaa bakka qabachuu kanaaf xumurameera.',
+    'checkin.invalid_status'        => 'Bakki qabachuu kun haala seenaa hayyamu keessa hin jiru.',
+    'checkin.success'               => 'Keessummeessaan :name gara kutaa :room seenee jira.',
+
     // ---------- Services ----------
     'services.title'         => 'Tajaajila Hoteelaa',
     'services.name'          => 'Tajaajila',

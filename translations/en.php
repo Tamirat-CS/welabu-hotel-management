@@ -436,6 +436,15 @@ return [
     'checkout.success'       => 'Guest checked out. Invoice :invoice_no generated.',
     'checkout.not_checked_in' => 'This guest is not currently checked in.',
 
+        'checkin.already_checked_out'   => 'This reservation has already been checked out.',
+    'checkin.room_not_ready'        => 'The room is not ready for check-in.',
+    'checkin.room_dirty'            => 'The room is not clean yet. Ask housekeeping to finish first.',
+    'checkin.room_not_found'        => 'The room does not exist.',
+    'checkin.too_early'             => 'Too early to check in — the guest has not arrived for this booking yet.',
+    'checkin.too_late'              => 'The check-in window has closed for this reservation.',
+    'checkin.invalid_status'        => 'This reservation is not in a state that allows check-in.',
+    'checkin.success'               => 'Guest :name checked in to room :room.',
+
     // ---------- Services ----------
     'services.title'         => 'Hotel Services',
     'services.name'          => 'Service',
@@ -446,6 +455,7 @@ return [
     'services.attached'      => 'Service added successfully.',
     'services.detached'      => 'Service removed.',
     'services.attached_list' => 'Attached Services',
+
 
     // ---------- Payments ----------
     'payments.title'         => 'Payments',

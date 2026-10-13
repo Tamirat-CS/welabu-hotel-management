@@ -431,6 +431,15 @@ return [
     'checkout.success'       => 'እንግዳ ወጥቷል። ደረሰኝ :invoice_no ተፈጥሯል።',
     'checkout.not_checked_in' => 'ይህ እንግዳ አሁን አልገባም።',
 
+        'checkin.already_checked_out'   => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
+    'checkin.room_not_ready'        => 'ክፍሉ ለመግቢያ ዝግጁ አይደለም።',
+    'checkin.room_dirty'            => 'ክፍሉ አልጸዳም። በመጀመሪያ የጽዳት ሰራተኞች እንዲጨርሱ ይጠይቁ።',
+    'checkin.room_not_found'        => 'ክፍሉ የለም።',
+    'checkin.too_early'             => 'ለመግቢያ በጣም ቀደም ነው — እንግዳው ገና አልደረሰም።',
+    'checkin.too_late'              => 'የዚህ ቦታ ማስያዝ የመግቢያ ጊዜ አልፏል።',
+    'checkin.invalid_status'        => 'ይህ ቦታ ማስያዝ ለመግቢያ በሚፈቅድ ሁኔታ አይደለም።',
+    'checkin.success'               => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
+
     // ---------- Services ----------
     'services.title'         => 'የሆቴል አገልግሎቶች',
     'services.name'          => 'አገልግሎት',

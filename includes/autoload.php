@@ -5,17 +5,25 @@ declare(strict_types=1);
 /**
  * includes/autoload.php
  * =========================================================
- * Minimal PSR-4-style autoloader.
+ * PSR-4-ish autoloader that maps the App\* namespace to src/.
  *
- * Maps namespace prefixes to directories:
- *   App\Core\Env          -> src/Core/Env.php
- *   App\Core\Translator   -> src/Core/Translator.php
- *   App\Controllers\X     -> src/Controllers/X.php
- *   App\Services\X        -> src/Services/X.php
- *   App\Repositories\X    -> src/Repositories/X.php
- *   App\Models\X          -> src/Models/X.php
+ * Examples:
+ *   App\Core\Env               -> src/Core/Env.php
+ *   App\Core\Database          -> src/Core/Database.php
+ *   App\Core\Translator        -> src/Core/Translator.php
+ *   App\Services\GuestService  -> src/Services/GuestService.php
+ *   App\Repositories\UserRepo  -> src/Repositories/UserRepo.php
+ *   App\Exceptions\Anything    -> src/Exceptions/Anything.php
+ *   App\Middleware\Anything    -> src/Middleware/Anything.php
+ *   App\Support\Anything       -> src/Support/Anything.php
+ *   App\Models\Anything        -> src/Models/Anything.php
+ *   App\Controllers\Anything   -> src/Controllers/Anything.php
  *
- * When we introduce Composer in a later phase, this file is
+ * Also loads App\* classes outside src/ if a matching file exists
+ * (see includes/autoload_middleware.php for that path). Right now
+ * every App\ class lives under src/.
+ *
+ * When we introduce Composer in a later phase, this file will be
  * replaced by vendor/autoload.php with the same interface.
  * =========================================================
  */

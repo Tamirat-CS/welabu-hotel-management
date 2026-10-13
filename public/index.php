@@ -343,9 +343,10 @@ try {
 
         $page = $resSvc->listReservations($filters, $currentPage, 20);
 
-        $canCreate = \App\Core\Auth::can('reservations.create');
-        $canEdit   = \App\Core\Auth::can('reservations.update');
-        $canCancel = \App\Core\Auth::can('reservations.cancel');
+                $canCreate  = \App\Core\Auth::can('reservations.create');
+        $canEdit    = \App\Core\Auth::can('reservations.update');
+        $canCancel  = \App\Core\Auth::can('reservations.cancel');
+        $canCheckIn = \App\Core\Auth::can('reservations.checkin');
 
         require BASE_PATH . '/views/reservations/index.php';
         exit;
@@ -448,6 +449,60 @@ try {
         ]));
         redirect('/reservations/' . (int) $result['reservation']['id']);
     }
+
+        // --- POST /reservations/{id}/checkin ----------------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/checkin', $path);
+        if ($params !== null) {
+            require_permission('reservations.checkin');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            // Admins (or anyone with housekeeping.update) can force
+            // a check-in on a dirty room.
+            $forceReady = !empty($_POST['force_room_ready'])
+                && \App\Core\Auth::can('housekeeping.update');
+
+            $svc    = new \App\Services\CheckInService();
+            $result = $svc->checkIn($id, $actorId, $forceReady);
+
+            if (!$result['ok']) {
+                $reason = (string) ($result['reason'] ?? 'invalid_status');
+                $key = match ($reason) {
+                    'not_found'           => 'reservations.not_found',
+                    'already_checked_in'  => 'checkin.already_checked_in',
+                    'already_checked_out' => 'checkin.already_checked_out',
+                    'cancelled'           => 'reservations.status.cancelled',
+                    'no_show'             => 'reservations.status.no_show',
+                    'room_not_ready'      => 'checkin.room_not_ready',
+                    'room_dirty'          => 'checkin.room_dirty',
+                    'room_not_found'      => 'checkin.room_not_found',
+                    'too_early'           => 'checkin.too_early',
+                    'too_late'            => 'checkin.too_late',
+                    default               => 'checkin.invalid_status',
+                };
+                flash('error', t($key));
+            } else {
+                $guestName = trim(
+                    (string) ($result['reservation']['given_name']  ?? '') . ' ' .
+                    (string) ($result['reservation']['father_name'] ?? '')
+                );
+                $roomNo = (string) ($result['room']['room_number'] ?? '');
+                flash('success', t('checkin.success', [
+                    'name' => $guestName,
+                    'room' => $roomNo,
+                ]));
+            }
+            redirect('/reservations/' . $id);
+        }
+    }
+
 
     // --- POST /reservations/{id}/cancel -----------------------
     if ($method === 'POST') {
