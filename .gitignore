@@ -59,3 +59,6 @@ package-lock.json
 # ---------- Local config overrides ----------
 /config/config.local.php
 /config/database.local.php
+
+/tmp-*.php
+/tests/tmp-*.php
