@@ -343,10 +343,11 @@ try {
 
         $page = $resSvc->listReservations($filters, $currentPage, 20);
 
-                $canCreate  = \App\Core\Auth::can('reservations.create');
-        $canEdit    = \App\Core\Auth::can('reservations.update');
-        $canCancel  = \App\Core\Auth::can('reservations.cancel');
-        $canCheckIn = \App\Core\Auth::can('reservations.checkin');
+        $canCreate   = \App\Core\Auth::can('reservations.create');
+        $canEdit     = \App\Core\Auth::can('reservations.update');
+        $canCancel   = \App\Core\Auth::can('reservations.cancel');
+        $canCheckIn  = \App\Core\Auth::can('reservations.checkin');
+        $canCheckOut = \App\Core\Auth::can('reservations.checkout');
 
         require BASE_PATH . '/views/reservations/index.php';
         exit;
@@ -400,8 +401,6 @@ try {
         $guests = $guestSvc->listGuests([], 1, 500)['items'];
         $rooms  = $roomSvc->listRooms(['is_active' => 1]);
 
-        // Allow pre-fill via query string (?room_id=X&check_in=Y&...)
-        // old() takes priority, then query string, then defaults
         if (!empty($_GET['room_id']))    { $_SESSION['_old']['room_id']       = (int) $_GET['room_id']; }
         if (!empty($_GET['check_in']))   { $_SESSION['_old']['check_in_date'] = (string) $_GET['check_in']; }
         if (!empty($_GET['check_out']))  { $_SESSION['_old']['check_out_date']= (string) $_GET['check_out']; }
@@ -450,7 +449,99 @@ try {
         redirect('/reservations/' . (int) $result['reservation']['id']);
     }
 
-        // --- POST /reservations/{id}/checkin ----------------------
+    // --- GET /reservations/{id}/checkout — bill preview -------
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}/checkout', $path);
+        if ($params !== null) {
+            require_permission('reservations.checkout');
+
+            $id          = (int) $params['id'];
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation($id);
+
+            if ($reservation === null) { error_page(404); }
+
+            $guestSvc    = new \App\Services\GuestService();
+            $canCheckOut = true;
+
+            $services = db()->fetchAll(
+                "SELECT rs.*, s.name AS service_name
+                   FROM reservation_services rs
+                   JOIN services s ON s.id = rs.service_id
+                  WHERE rs.reservation_id = ?
+                  ORDER BY rs.service_date ASC, rs.id ASC",
+                [$id]
+            );
+
+            $payments = db()->fetchAll(
+                "SELECT p.*, pm.name AS method_name
+                   FROM payments p
+                   LEFT JOIN payment_methods pm ON pm.id = p.method_id
+                  WHERE p.reservation_id = ?
+                  ORDER BY p.paid_at ASC",
+                [$id]
+            );
+
+            require BASE_PATH . '/views/reservations/checkout.php';
+            exit;
+        }
+    }
+
+    // --- POST /reservations/{id}/checkout — perform checkout --
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/checkout', $path);
+        if ($params !== null) {
+            require_permission('reservations.checkout');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\CheckOutService();
+            $result = $svc->checkOut($id, $actorId);
+
+            if (!$result['ok']) {
+                $reason = (string) ($result['reason'] ?? 'not_checked_in');
+                $key = match ($reason) {
+                    'not_found'           => 'reservations.not_found',
+                    'not_checked_in'      => 'checkout.not_checked_in',
+                    'already_checked_out' => 'checkout.already_checked_out',
+                    'cancelled'           => 'checkout.cancelled',
+                    'no_show'             => 'checkout.no_show',
+                    'invoice_failed'      => 'checkout.invoice_failed',
+                    default               => 'checkout.not_checked_in',
+                };
+                flash('error', t($key));
+                redirect('/reservations/' . $id);
+            }
+
+            $guestName = trim(
+                (string) ($result['reservation']['given_name']  ?? '') . ' ' .
+                (string) ($result['reservation']['father_name'] ?? '')
+            );
+            $invNo   = (string) ($result['invoice']['invoice_no'] ?? '');
+            $balance = (float) ($result['invoice']['balance_amount'] ?? 0);
+
+            flash('success', t('checkout.success', [
+                'name'    => $guestName,
+                'invoice' => $invNo,
+            ]));
+
+            if ($balance > 0.01) {
+                flash('warning', t('checkout.with_balance', [
+                    'amount' => number_format($balance, 2),
+                ]));
+            }
+
+            redirect('/invoices/' . (int) ($result['invoice']['id'] ?? 0));
+        }
+    }
+
+    // --- POST /reservations/{id}/checkin ----------------------
     if ($method === 'POST') {
         $params = match_route('/reservations/{id}/checkin', $path);
         if ($params !== null) {
@@ -464,8 +555,6 @@ try {
             $id      = (int) $params['id'];
             $actorId = (int) (\App\Core\Auth::id() ?? 0);
 
-            // Admins (or anyone with housekeeping.update) can force
-            // a check-in on a dirty room.
             $forceReady = !empty($_POST['force_room_ready'])
                 && \App\Core\Auth::can('housekeeping.update');
 
@@ -502,7 +591,6 @@ try {
             redirect('/reservations/' . $id);
         }
     }
-
 
     // --- POST /reservations/{id}/cancel -----------------------
     if ($method === 'POST') {
@@ -657,6 +745,37 @@ try {
             $canPay      = \App\Core\Auth::can('payments.create');
 
             require BASE_PATH . '/views/reservations/show.php';
+            exit;
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10k. Invoices
+    // ---------------------------------------------------------
+
+    if ($method === 'GET') {
+        $params = match_route('/invoices/{id}', $path);
+        if ($params !== null) {
+            require_permission('invoices.view');
+
+            $id      = (int) $params['id'];
+            $invRepo = new \App\Repositories\InvoiceRepository(db());
+            $invoice = $invRepo->findByIdWithMeta($id);
+
+            if ($invoice === null) { error_page(404); }
+
+            $guestSvc = new \App\Services\GuestService();
+
+            $services = db()->fetchAll(
+                "SELECT rs.*, s.name AS service_name
+                   FROM reservation_services rs
+                   JOIN services s ON s.id = rs.service_id
+                  WHERE rs.reservation_id = ?
+                  ORDER BY rs.service_date ASC, rs.id ASC",
+                [(int) $invoice['reservation_id']]
+            );
+
+            require BASE_PATH . '/views/invoices/show.php';
             exit;
         }
     }

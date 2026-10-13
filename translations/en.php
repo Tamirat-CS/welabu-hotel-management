@@ -445,6 +445,20 @@ return [
     'checkin.invalid_status'        => 'This reservation is not in a state that allows check-in.',
     'checkin.success'               => 'Guest :name checked in to room :room.',
 
+        'checkout.not_checked_in'      => 'This reservation is not currently checked in.',
+    'checkout.already_checked_out' => 'This reservation has already been checked out.',
+    'checkout.cancelled'           => 'This reservation was cancelled.',
+    'checkout.no_show'             => 'This reservation was marked as no-show.',
+    'checkout.invoice_failed'      => 'Could not generate the invoice. Please try again.',
+    'checkout.success'             => 'Guest :name checked out. Invoice :invoice generated.',
+    'checkout.with_balance'        => 'Guest checked out. Outstanding balance: ETB :amount.',
+
+    'checkout.balance_warning' => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
+
+    'checkout.success'          => 'Check-out completed successfully.',
+'checkout.balance_warning'  => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
+'checkout.not_checked_in'   => 'Reservation is not currently checked in.',
+
     // ---------- Services ----------
     'services.title'         => 'Hotel Services',
     'services.name'          => 'Service',

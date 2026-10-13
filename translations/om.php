@@ -443,6 +443,17 @@ return [
     'checkin.invalid_status'        => 'Bakki qabachuu kun haala seenaa hayyamu keessa hin jiru.',
     'checkin.success'               => 'Keessummeessaan :name gara kutaa :room seenee jira.',
 
+        'checkout.not_checked_in'      => 'Bakki qabachuu kun amma hin seenne.',
+    'checkout.already_checked_out' => 'Bakki qabachuu kun duraan ba\'eera.',
+    'checkout.cancelled'           => 'Bakki qabachuu kun haqameera.',
+    'checkout.no_show'             => 'Bakki qabachuu kun "hin dhufne" jedhii mallattoo godhameera.',
+    'checkout.invoice_failed'      => 'Nagahee uumuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
+    'checkout.success'             => 'Keessummeessaan :name ba\'e. Nagaheen :invoice uumame.',
+    'checkout.with_balance'        => 'Keessummeessaan ba\'e. Hafte kaffaltii: ETB :amount.',
+    'checkout.balance_warning' => 'Keessummeessa maallaqa hafe :amount qaba. Maaloo kaffaltii dura xumuri.',
+
+    'checkout.balance_warning' => 'Keessummeessa maallaqa hafe :amount qaba. Maaloo kaffaltii dura xumuri.',
+
     // ---------- Services ----------
     'services.title'         => 'Tajaajila Hoteelaa',
     'services.name'          => 'Tajaajila',

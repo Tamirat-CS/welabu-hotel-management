@@ -440,6 +440,18 @@ return [
     'checkin.invalid_status'        => 'ይህ ቦታ ማስያዝ ለመግቢያ በሚፈቅድ ሁኔታ አይደለም።',
     'checkin.success'               => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
 
+        'checkout.not_checked_in'      => 'ይህ ቦታ ማስያዝ አሁን አልገባም።',
+    'checkout.already_checked_out' => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
+    'checkout.cancelled'           => 'ይህ ቦታ ማስያዝ ተሰርዟል።',
+    'checkout.no_show'             => 'ይህ ቦታ ማስያዝ "አልመጣም" ተብሎ ምልክት ተደርጓል።',
+    'checkout.invoice_failed'      => 'ደረሰኝ ማዘጋጀት አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+    'checkout.success'             => 'እንግዳ :name ወጥቷል። ደረሰኝ :invoice ተፈጥሯል።',
+    'checkout.with_balance'        => 'እንግዳ ወጥቷል። ያልተከፈለ ቀሪ ሂሳብ፡ ETB :amount።',
+
+    'checkout.balance_warning' => 'እንግዳው ያልተከፈለ ቀሪ ሂሳብ :amount አለው። እባክዎ ከመውጣቱ በፊት ክፍያውን ይሰብስቡ።',
+
+    'checkout.balance_warning' => 'እንግዳው ያልተከፈለ ቀሪ ሂሳብ :amount አለው። እባክዎ ከመውጣቱ በፊት ክፍያውን ይሰብስቡ።',
+
     // ---------- Services ----------
     'services.title'         => 'የሆቴል አገልግሎቶች',
     'services.name'          => 'አገልግሎት',
