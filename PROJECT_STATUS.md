@@ -1,17 +1,48 @@
-## Completed Phases (git log)
-- Phase 13 — check-in workflow                    320d6aa
-- Phase 14 — check-out + invoices + translations  291cfe1
-- Phase 14 — QA regression test                   a6db408
-- Phase 14 — .gitignore for temp scripts          0ef3eb8
-- Phase 15 — InvoiceRepository list + InvoiceService    (chunk 1)
-- Phase 15 — invoices list view + /invoices route       (chunk 2)
-- Phase 15 — invoice list translations (en/am/om)       (chunk 3)
-- Phase 15 — QA regression test (104/104)               (chunk 4)
+# Hotel Management — Project Status
 
-## Current Phase: 16 — TBD
+## Repo
+C:\xampp\htdocs\hotel_management
+
+## Stack
+- PHP 8+, MySQL, XAMPP
+- Custom router (includes/router.php, match_route())
+- No Composer — plain PHP with custom autoload
+- Bootstrap 5 via CDN
+- Translations: en / am / om (flat dot-keys, 527+ keys each)
+
+## Completed Phases (git log)
+- Phase 13 — check-in workflow                              320d6aa
+- Phase 14 — check-out + invoices + translations            291cfe1
+- Phase 14 — QA regression test                             a6db408
+- Phase 14 — .gitignore for temp scripts                    0ef3eb8
+- Phase 15 — InvoiceRepository list + InvoiceService        8232298
+- Phase 15 — invoices list view + /invoices route           3eb865c
+- Phase 15 — invoice list translations (en/am/om)           6ea8daa
+- Phase 15 — QA regression test (104/104)                   64d137e
+- Phase 16 — PaymentRepository + PaymentService + Exception b9ff3df
+- Phase 16 — payment form + Record Payment button + routes  f27c649
+- Phase 16 — payment translations (en/am/om)                f4ed47f
+- Phase 16 — QA regression test (72/72)                     2a967d2
+
+## Current Phase: 17 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 16 feature
+1. Decide Phase 17 feature
 2. Update this file
-3. Run tests/phase15_qa.php to confirm baseline
+3. Run tests/phase15_qa.php and tests/phase16_qa.php to confirm baseline
+
+## Conventions
+- Views in views/<module>/<name>.php
+- Layouts: views/layouts/app.php (main), minimal.php (pre-login/errors)
+- Services take actor ID as last param, return ['ok'=>bool, ...]
+- Custom exceptions carry public $reason string for reason mapping
+- Money fields: decimal(12,2), compare with abs(x - y) < 0.01
+- Payment statuses that count as money received: 'paid', 'partially_paid'
+- Payment number format: PAY-YYYY-NNNN
+- Invoice number format: INV-YYYY-NNNN
+- Tests: tests/phaseNN_qa.php, plain PHP, uses check() helper
+- Temp scripts: tmp-*.php, inspect.php, describe.php (gitignored)
+
+## How to resume in a new chat
+Paste the contents of this file + say "continue from here".
