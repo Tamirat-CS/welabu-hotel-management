@@ -753,6 +753,27 @@ try {
     // 10k. Invoices
     // ---------------------------------------------------------
 
+    // --- GET /invoices — list ---------------------------------
+    if ($method === 'GET' && $path === '/invoices') {
+        require_permission('invoices.view');
+
+        $invSvc = new \App\Services\InvoiceService();
+
+        $filters = [
+            'q'         => trim((string) ($_GET['q']         ?? '')),
+            'date_from' => trim((string) ($_GET['date_from'] ?? '')),
+            'date_to'   => trim((string) ($_GET['date_to']   ?? '')),
+            'status'    => trim((string) ($_GET['status']    ?? '')),
+        ];
+        $currentPage = max(1, (int) ($_GET['page'] ?? 1));
+
+        $page = $invSvc->listInvoices($filters, $currentPage, 20);
+
+        require BASE_PATH . '/views/invoices/index.php';
+        exit;
+    }
+
+    // --- GET /invoices/{id} — detail --------------------------
     if ($method === 'GET') {
         $params = match_route('/invoices/{id}', $path);
         if ($params !== null) {
