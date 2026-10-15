@@ -15,6 +15,8 @@ use App\Core\Repository;
  *   - generateInvoiceNo()          INV-YYYY-NNNN (FOR UPDATE)
  *   - findByReservationId()        one invoice per reservation
  *   - findByIdWithMeta()           joined reservation/guest/room info
+ *   - listInvoices()               paginated list with filters
+ *   - statusCounts()               header stat cards
  * =========================================================
  */
 final class InvoiceRepository extends Repository
@@ -119,5 +121,106 @@ final class InvoiceRepository extends Repository
               LIMIT 1',
             [$id]
         );
+    }
+
+    /**
+     * Paginated list with filters.
+     *
+     * @param array{q?:string,date_from?:string,date_to?:string,status?:string} $filters
+     * @return array{items:array<int,array<string,mixed>>,total:int,page:int,per_page:int,pages:int}
+     */
+    public function listInvoices(array $filters = [], int $page = 1, int $perPage = 20): array
+    {
+        $where  = [];
+        $params = [];
+
+        if (!empty($filters['q'])) {
+            $where[] = '(i.invoice_no LIKE ? OR r.reservation_no LIKE ?
+                         OR g.given_name LIKE ? OR g.father_name LIKE ?
+                         OR g.phone LIKE ?)';
+            $like = '%' . $filters['q'] . '%';
+            array_push($params, $like, $like, $like, $like, $like);
+        }
+
+        if (!empty($filters['date_from'])) {
+            $where[]  = 'DATE(i.issued_at) >= ?';
+            $params[] = $filters['date_from'];
+        }
+
+        if (!empty($filters['date_to'])) {
+            $where[]  = 'DATE(i.issued_at) <= ?';
+            $params[] = $filters['date_to'];
+        }
+
+        if (!empty($filters['status'])) {
+            if ($filters['status'] === 'paid') {
+                $where[] = 'i.balance_amount <= 0.01';
+            } elseif ($filters['status'] === 'unpaid') {
+                $where[] = 'i.balance_amount > 0.01 AND i.paid_amount <= 0.01';
+            } elseif ($filters['status'] === 'partial') {
+                $where[] = 'i.paid_amount > 0.01 AND i.balance_amount > 0.01';
+            }
+        }
+
+        $whereSql = $where === [] ? '' : ('WHERE ' . implode(' AND ', $where));
+
+        $from = '
+            FROM invoices i
+            JOIN reservations r ON r.id = i.reservation_id
+            JOIN guests       g ON g.id = r.guest_id
+            JOIN rooms        rm ON rm.id = r.room_id
+            JOIN room_types   rt ON rt.id = r.room_type_id
+        ';
+
+        $total = (int) $this->db->fetchValue(
+            'SELECT COUNT(*) ' . $from . $whereSql,
+            $params,
+            0
+        );
+
+        $perPage = max(1, min(100, $perPage));
+        $pages   = max(1, (int) ceil($total / $perPage));
+        $page    = max(1, min($pages, $page));
+        $offset  = ($page - 1) * $perPage;
+
+        $items = $this->db->fetchAll(
+            'SELECT i.id, i.invoice_no, i.reservation_id,
+                    i.subtotal, i.discount_amount, i.tax_amount, i.service_amount,
+                    i.total_amount, i.paid_amount, i.balance_amount,
+                    i.issued_at, i.issued_by,
+                    r.reservation_no, r.check_in_date, r.check_out_date, r.nights,
+                    g.guest_no,
+                    g.given_name, g.father_name, g.grandfather_name, g.family_name,
+                    g.phone AS guest_phone,
+                    rm.room_number,
+                    rt.name AS room_type_name
+             ' . $from . $whereSql . '
+             ORDER BY i.issued_at DESC, i.id DESC
+             LIMIT ' . $perPage . ' OFFSET ' . $offset,
+            $params
+        );
+
+        return [
+            'items'    => $items,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $perPage,
+            'pages'    => $pages,
+        ];
+    }
+
+    /**
+     * Simple status counts for the list page header.
+     *
+     * @return array{total:int,paid:int,partial:int,unpaid:float}
+     */
+    public function statusCounts(): array
+    {
+        $total   = (int)   $this->db->fetchValue('SELECT COUNT(*) FROM invoices', [], 0);
+        $paid    = (int)   $this->db->fetchValue('SELECT COUNT(*) FROM invoices WHERE balance_amount <= 0.01', [], 0);
+        $partial = (int)   $this->db->fetchValue('SELECT COUNT(*) FROM invoices WHERE paid_amount > 0.01 AND balance_amount > 0.01', [], 0);
+        $unpaid  = (float) $this->db->fetchValue('SELECT COALESCE(SUM(balance_amount),0) FROM invoices WHERE balance_amount > 0.01', [], 0.0);
+
+        return ['total' => $total, 'paid' => $paid, 'partial' => $partial, 'unpaid' => $unpaid];
     }
 }
