@@ -465,6 +465,7 @@ return [
     'services.detached'      => 'Tajaajilli haqame.',
     'services.attached_list' => 'Tajaajila ida\'aman',
 
+
     // ---------- Payments ----------
     'payments.title'         => 'Kaffaltii',
     'payments.add'           => 'Kaffaltii galmeessi',
@@ -492,6 +493,40 @@ return [
     'invoices.download_pdf'  => 'PDF buusi',
     'invoices.generated'     => 'Nagaheen :invoice_no uumame.',
     'invoices.not_found'     => 'Nagaheen hin argamne.',
+
+        'invoices.col_status'          => 'Haala',
+    'invoices.status_paid'         => 'Kaffalame',
+    'invoices.status_partial'      => 'Gartokkeen kaffalame',
+    'invoices.status_unpaid'       => 'Hin kaffalamne',
+    'invoices.stat_total'          => 'Waliigala nagahee',
+    'invoices.stat_paid'           => 'Guutummaatti kaffalame',
+    'invoices.stat_partial'        => 'Gartokkeen kaffalame',
+    'invoices.stat_outstanding'    => 'Waliigala hafe',
+    'invoices.empty'               => 'Nagahee hin argamne.',
+    'invoices.search_placeholder'  => 'Lakkoofsa nagahee, lakkoofsa qabannaa, maqaa keessummeessaa, bilbila',
+    'invoices.date_from'           => 'Irraa',
+    'invoices.date_to'             => 'Hanga',
+
+        'invoices.thank_you'           => 'Nu waliin waaree keessaniif galatoomaa.',
+
+        'invoices.col_no'              => 'Lakkoofsa nagahee',
+    'invoices.col_issued'          => 'Guyyaa kenname',
+    'invoices.col_guest'           => 'Keessummeessa',
+    'invoices.col_room'            => 'Kutaa',
+    'invoices.col_total'           => 'Waliigala',
+    'invoices.col_paid'            => 'Kaffalame',
+    'invoices.col_balance'         => 'Hafe',
+    'invoices.col_status'          => 'Haala',
+    'invoices.status_paid'         => 'Kaffalame',
+    'invoices.status_partial'      => 'Gartokkeen kaffalame',
+    'invoices.status_unpaid'       => 'Hin kaffalamne',
+    'invoices.stat_total'          => 'Waliigala nagahee',
+    'invoices.stat_paid'           => 'Guutummaatti kaffalame',
+    'invoices.stat_partial'        => 'Gartokkeen kaffalame',
+    'invoices.stat_outstanding'    => 'Waliigala hafe',
+    'invoices.empty'               => 'Nagahee hin argamne.',
+    'invoices.view'                => 'Ilaali',
+    'invoices.back_to_reservations' => 'Gara qabannaatti deebi\'i',
 
     // ---------- Housekeeping ----------
     'housekeeping.title'     => 'Qulqullina Kutaa',
