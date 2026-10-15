@@ -773,6 +773,81 @@ try {
         exit;
     }
 
+    // --- GET /invoices/{id}/payments/new — payment form -------
+    if ($method === 'GET') {
+        $params = match_route('/invoices/{id}/payments/new', $path);
+        if ($params !== null) {
+            require_permission('payments.create');
+
+            $invoiceId = (int) $params['id'];
+            $invRepo   = new \App\Repositories\InvoiceRepository(db());
+            $invoice   = $invRepo->findByIdWithMeta($invoiceId);
+
+            if ($invoice === null) { error_page(404); }
+            if ((float) $invoice['balance_amount'] <= 0.01) {
+                flash('warning', t('payments.already_settled'));
+                redirect('/invoices/' . $invoiceId);
+            }
+
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation((int) $invoice['reservation_id']);
+
+            $methods = db()->fetchAll(
+                'SELECT id, code, name FROM payment_methods WHERE is_active = 1 ORDER BY id'
+            );
+
+            $old = $_SESSION['_old'] ?? [];
+            unset($_SESSION['_old']);
+
+            require BASE_PATH . '/views/payments/form.php';
+            exit;
+        }
+    }
+
+    // --- POST /invoices/{id}/payments — record payment ---------
+    if ($method === 'POST') {
+        $params = match_route('/invoices/{id}/payments', $path);
+        if ($params !== null) {
+            require_permission('payments.create');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $invoiceId = (int) $params['id'];
+            $actorId   = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\PaymentService();
+            $result = $svc->recordForInvoice($invoiceId, $_POST, $actorId);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $reason = (string) ($result['reason'] ?? 'invalid_amount');
+                $key = match ($reason) {
+                    'invoice_not_found'     => 'invoices.not_found',
+                    'reservation_not_found' => 'reservations.not_found',
+                    'invalid_amount'        => 'payments.invalid_amount',
+                    'exceeds_balance'       => 'payments.amount_exceeds_balance',
+                    'invalid_method'        => 'payments.invalid_method',
+                    default                 => 'payments.invalid_amount',
+                };
+                flash('error', t($key));
+                redirect('/invoices/' . $invoiceId . '/payments/new');
+            }
+
+            clear_old();
+            flash('success', t('payments.recorded'));
+
+            $newBalance = (float) ($result['invoice']['balance_amount'] ?? 0);
+            if ($newBalance <= 0.01) {
+                flash('info', t('payments.settled'));
+            }
+
+            redirect('/invoices/' . $invoiceId);
+        }
+    }
+
     // --- GET /invoices/{id} — detail --------------------------
     if ($method === 'GET') {
         $params = match_route('/invoices/{id}', $path);

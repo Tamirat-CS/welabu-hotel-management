@@ -26,6 +26,9 @@ $pageTitle = t('invoices.title') . ' — ' . $invNo;
 $activeNav = 'invoices';
 $bodyClass = 'page-invoice page-invoice-print';
 
+$canPayNow = \App\Core\Auth::can('payments.create')
+          && (float) ($invoice['balance_amount'] ?? 0) > 0.01;
+
 ob_start();
 ?>
 
@@ -35,6 +38,12 @@ ob_start();
         <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
     </a>
     <div class="d-flex gap-2">
+        <?php if ($canPayNow): ?>
+            <a href="<?= e(url('/invoices/' . $invId . '/payments/new')) ?>"
+               class="btn btn-primary btn-sm">
+                <i class="bi bi-cash-coin me-1"></i><?= e(t('payments.add')) ?>
+            </a>
+        <?php endif; ?>
         <button type="button" class="btn btn-success btn-sm" onclick="window.print()">
             <i class="bi bi-printer me-1"></i><?= e(t('invoices.print')) ?>
         </button>
