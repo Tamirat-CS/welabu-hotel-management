@@ -484,6 +484,10 @@ return [
     'payments.amount_exceeds_balance' => 'Hammi kaffaltii haftee caalaa.',
     'payments.invalid_amount' => 'Maaloo hamma sirrii fi poozatiivii galchi.',
 
+        'payments.invalid_method'  => 'Maaloo mala kaffaltii sirrii filadhu.',
+    'payments.already_settled' => 'Nagahee kana irratti hafe hin jiru.',
+    'payments.settled'         => 'Nagahee guutummaatti kaffalame.',
+
     // ---------- Invoices ----------
     'invoices.title'         => 'Nagahee',
     'invoices.no'            => 'Lakkoofsa nagahee',

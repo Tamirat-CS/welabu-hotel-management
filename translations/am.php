@@ -481,6 +481,10 @@ return [
     'payments.amount_exceeds_balance' => 'የክፍያ መጠን ከቀሪ ሂሳብ ይበልጣል።',
     'payments.invalid_amount' => 'ትክክለኛ አዎንታዊ መጠን ያስገቡ።',
 
+        'payments.invalid_method'  => 'እባክዎ ትክክለኛ የክፍያ ዘዴ ይምረጡ።',
+    'payments.already_settled' => 'ይህ ደረሰኝ ምንም ያልተከፈለ ቀሪ የለውም።',
+    'payments.settled'         => 'ደረሰኙ ሙሉ በሙሉ ተከፍሏል።',
+
     // ---------- Invoices ----------
     'invoices.title'         => 'ደረሰኞች',
     'invoices.no'            => 'የደረሰኝ ቁጥር',

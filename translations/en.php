@@ -489,6 +489,10 @@ return [
     'payments.amount_exceeds_balance' => 'Payment amount exceeds remaining balance.',
     'payments.invalid_amount' => 'Please enter a valid positive amount.',
 
+        'payments.invalid_method'  => 'Please choose a valid payment method.',
+    'payments.already_settled' => 'This invoice has no outstanding balance.',
+    'payments.settled'         => 'Invoice fully settled.',
+
     // ---------- Invoices ----------
     'invoices.title'         => 'Invoices',
     'invoices.no'            => 'Invoice No.',
