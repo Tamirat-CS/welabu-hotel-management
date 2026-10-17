@@ -62,3 +62,7 @@ package-lock.json
 
 /tmp-*.php
 /tests/tmp-*.php
+
+/inspect*.php
+/describe.php
+/perm_check.php
