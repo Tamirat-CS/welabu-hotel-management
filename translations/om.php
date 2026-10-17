@@ -499,6 +499,21 @@ return [
     'payments.already_settled' => 'Nagahee kana irratti hafe hin jiru.',
     'payments.settled'         => 'Nagahee guutummaatti kaffalame.',
 
+
+        'payments.not_found'        => 'Kaffaltiin hin argamne.',
+    'refund.title'              => 'Kaffaltii Deebisi',
+    'refund.button'             => 'Deebisi',
+    'refund.reason'             => 'Sababa deebisuu',
+    'refund.reason_placeholder' => 'Maaliif kaffaltiin kun deebifamaa jira jedhu ibsi…',
+    'refund.reason_required'    => 'Maaloo sababa deebisuu galchi.',
+    'refund.confirm'            => 'Deebisuu mirkaneessi',
+    'refund.already_refunded'   => 'Kaffaltiin kun duraan deebifameera.',
+    'refund.failed'             => 'Deebisuun hin danda\'amne.',
+    'refund.success'            => 'Deebisiin :no milkaayeen galmeeffame.',
+    'refund.link_original'      => 'Deebisuu :original',
+    'refund.payments_title'     => 'Kaffaltiiwwan',
+    'refund.no_payments'        => 'Ammaaf kaffaltiin hin galmeeffamne.',
+
     // ---------- Invoices ----------
     'invoices.title'         => 'Nagahee',
     'invoices.no'            => 'Lakkoofsa nagahee',

@@ -496,6 +496,20 @@ return [
     'payments.already_settled' => 'ይህ ደረሰኝ ምንም ያልተከፈለ ቀሪ የለውም።',
     'payments.settled'         => 'ደረሰኙ ሙሉ በሙሉ ተከፍሏል።',
 
+        'payments.not_found'        => 'ክፍያ አልተገኘም።',
+    'refund.title'              => 'ክፍያ መመለስ',
+    'refund.button'             => 'መልስ',
+    'refund.reason'             => 'የመመለሻ ምክንያት',
+    'refund.reason_placeholder' => 'ይህ ክፍያ ለምን እንደሚመለስ ያብራሩ…',
+    'refund.reason_required'    => 'እባክዎ የመመለሻ ምክንያት ያስገቡ።',
+    'refund.confirm'            => 'መመለሱን አረጋግጥ',
+    'refund.already_refunded'   => 'ይህ ክፍያ አስቀድሞ ተመልሷል።',
+    'refund.failed'             => 'መመለሱን ማከናወን አልተቻለም።',
+    'refund.success'            => 'መመለሻ :no በተሳካ ሁኔታ ተመዝግቧል።',
+    'refund.link_original'      => 'የ :original መመለሻ',
+    'refund.payments_title'     => 'ክፍያዎች',
+    'refund.no_payments'        => 'እስካሁን ምንም ክፍያ አልተመዘገበም።',
+
     // ---------- Invoices ----------
     'invoices.title'         => 'ደረሰኞች',
     'invoices.no'            => 'የደረሰኝ ቁጥር',

@@ -459,6 +459,8 @@ return [
 'checkout.balance_warning'  => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
 'checkout.not_checked_in'   => 'Reservation is not currently checked in.',
 
+
+
     // ---------- Services ----------
     'services.title'         => 'Hotel Services',
     'services.name'          => 'Service',
@@ -503,6 +505,20 @@ return [
         'payments.invalid_method'  => 'Please choose a valid payment method.',
     'payments.already_settled' => 'This invoice has no outstanding balance.',
     'payments.settled'         => 'Invoice fully settled.',
+
+        'payments.not_found'        => 'Payment not found.',
+    'refund.title'              => 'Refund Payment',
+    'refund.button'             => 'Refund',
+    'refund.reason'             => 'Reason for refund',
+    'refund.reason_placeholder' => 'Explain why this payment is being refunded…',
+    'refund.reason_required'    => 'Please provide a reason for the refund.',
+    'refund.confirm'            => 'Confirm Refund',
+    'refund.already_refunded'   => 'This payment has already been refunded.',
+    'refund.failed'             => 'Refund could not be processed.',
+    'refund.success'            => 'Refund :no recorded successfully.',
+    'refund.link_original'      => 'Refund of :original',
+    'refund.payments_title'     => 'Payments',
+    'refund.no_payments'        => 'No payments recorded yet.',
 
     // ---------- Invoices ----------
     'invoices.title'         => 'Invoices',
