@@ -945,7 +945,61 @@ try {
         }
     }
 
+        // --- POST /payments/{id}/refund — issue a refund ----------
+    if ($method === 'POST') {
+        $params = match_route('/payments/{id}/refund', $path);
+        if ($params !== null) {
+            require_permission('payments.refund');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $paymentId = (int) $params['id'];
+            $reason    = trim((string) ($_POST['reason'] ?? ''));
+            $actorId   = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\RefundService();
+            $result = $svc->refund($paymentId, $reason, $actorId);
+
+            if (!$result['ok']) {
+                $reasonCode = (string) ($result['reason'] ?? 'exception');
+                $key = match ($reasonCode) {
+                    'not_found'        => 'payments.not_found',
+                    'already_refunded' => 'refund.already_refunded',
+                    'invalid_reason'   => 'refund.reason_required',
+                    'no_invoice'       => 'invoices.not_found',
+                    'insert_failed'    => 'refund.failed',
+                    default            => 'refund.failed',
+                };
+                flash('error', t($key));
+
+                // Best-effort redirect back to the invoice
+                $invId = (int) db()->fetchValue(
+                    "SELECT i.id FROM invoices i
+                       JOIN payments p ON p.reservation_id = i.reservation_id
+                      WHERE p.id = ? LIMIT 1",
+                    [$paymentId],
+                    0
+                );
+                if ($invId > 0) {
+                    redirect('/invoices/' . $invId);
+                }
+                redirect('/invoices');
+            }
+
+            flash('success', t('refund.success', [
+                'no' => (string) ($result['refund']['payment_no'] ?? ''),
+            ]));
+
+            redirect('/invoices/' . (int) ($result['invoice']['id'] ?? 0));
+        }
+    }
+
+
     // --- GET /invoices/{id} — detail --------------------------
+        // --- GET /invoices/{id} — detail --------------------------
     if ($method === 'GET') {
         $params = match_route('/invoices/{id}', $path);
         if ($params !== null) {
@@ -967,6 +1021,9 @@ try {
                   ORDER BY rs.service_date ASC, rs.id ASC",
                 [(int) $invoice['reservation_id']]
             );
+
+            $payRepo  = new \App\Repositories\PaymentRepository(db());
+            $payments = $payRepo->findByReservationId((int) $invoice['reservation_id']);
 
             require BASE_PATH . '/views/invoices/show.php';
             exit;
