@@ -14,7 +14,7 @@ use App\Core\Repository;
  * Adds:
  *   - generatePaymentNo()          PAY-YYYY-NNNN (FOR UPDATE)
  *   - findByReservationId()        all payments for a reservation
- *   - sumPaidByReservation()       money received (paid + partially_paid)
+  *   - sumPaidByReservation()       net money received (paid + partially_paid − refunded)
  *   - findByIdWithMeta()           joined reservation/guest/room/method/user
  * =========================================================
  */
@@ -89,18 +89,22 @@ final class PaymentRepository extends Repository
     /**
      * Money received against a reservation (paid + partially_paid).
      */
-    public function sumPaidByReservation(int $reservationId): float
+        public function sumPaidByReservation(int $reservationId): float
     {
         return (float) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(amount), 0)
+            "SELECT COALESCE(SUM(
+                CASE
+                    WHEN status IN ('paid','partially_paid') THEN amount
+                    WHEN status = 'refunded'                 THEN -amount
+                    ELSE 0
+                END
+            ), 0)
                FROM payments
-              WHERE reservation_id = ?
-                AND status IN ('paid', 'partially_paid')",
+              WHERE reservation_id = ?",
             [$reservationId],
             0.0
         );
     }
-
     /**
      * Single payment with all joined display data.
      *
