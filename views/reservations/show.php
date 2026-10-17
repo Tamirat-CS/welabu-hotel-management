@@ -61,6 +61,7 @@ $canCancelThis  = $canCancel && in_array($status, ['pending', 'confirmed'], true
 $canCheckInThis = $canCheckIn  && in_array($status, ['pending', 'confirmed'], true);
 $canCheckOutThis= $canCheckOut && $status === 'checked_in';
 $canPayThis     = $canPay    && in_array($status, ['checked_in', 'checked_out'], true) && $balance > 0.01;
+$canTransferThis= $canEdit   && $status === 'checked_in';
 
 // Pre-flight check-in availability
 $canCheckInActually    = false;
@@ -339,7 +340,7 @@ ob_start();
                 </h2>
             </div>
             <div class="card-body d-grid gap-2">
-                                <?php if ($canCheckInThis && $canCheckInActually): ?>
+                <?php if ($canCheckInThis && $canCheckInActually): ?>
                     <form method="post" action="<?= e(url('/reservations/' . $resId . '/checkin')) ?>" class="d-grid">
                         <?= csrf_field() ?>
                         <button type="submit" class="btn btn-success">
@@ -357,6 +358,13 @@ ob_start();
                     <a href="<?= e(url('/reservations/' . $resId . '/checkout')) ?>"
                        class="btn btn-warning">
                         <i class="bi bi-box-arrow-right me-1"></i><?= e(t('checkout.title')) ?>
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($canTransferThis): ?>
+                    <a href="<?= e(url('/reservations/' . $resId . '/transfer')) ?>"
+                       class="btn btn-outline-warning">
+                        <i class="bi bi-arrow-left-right me-1"></i><?= e(t('transfer.title')) ?>
                     </a>
                 <?php endif; ?>
 

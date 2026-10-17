@@ -592,7 +592,89 @@ try {
         }
     }
 
-    // --- POST /reservations/{id}/cancel -----------------------
+        // --- GET /reservations/{id}/transfer — transfer form ------
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}/transfer', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $id          = (int) $params['id'];
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation($id);
+
+            if ($reservation === null) { error_page(404); }
+            if ((string) $reservation['status'] !== 'checked_in') {
+                flash('error', t('transfer.invalid_status'));
+                redirect('/reservations/' . $id);
+            }
+
+            $svc = new \App\Services\RoomTransferService();
+            $availableRooms = $svc->availableRoomsFor($id);
+
+            $transfersRepo = new \App\Repositories\RoomTransferRepository(db());
+            $history = $transfersRepo->findByReservationId($id);
+
+            $old = $_SESSION['_old'] ?? [];
+            unset($_SESSION['_old']);
+
+            require BASE_PATH . '/views/reservations/transfer.php';
+            exit;
+        }
+    }
+
+    // --- POST /reservations/{id}/transfer — perform -----------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/transfer', $path);
+        if ($params !== null) {
+            require_permission('reservations.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id        = (int) $params['id'];
+            $newRoomId = (int) ($_POST['new_room_id'] ?? 0);
+            $reason    = trim((string) ($_POST['reason'] ?? ''));
+            $actorId   = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\RoomTransferService();
+            $result = $svc->transfer($id, $newRoomId, $reason, $actorId);
+
+            if (!$result['ok']) {
+                $reasonCode = (string) ($result['reason'] ?? 'exception');
+                $key = match ($reasonCode) {
+                    'not_found'          => 'reservations.not_found',
+                    'invalid_status'     => 'transfer.invalid_status',
+                    'room_not_found'     => 'transfer.room_not_found',
+                    'room_not_available' => 'transfer.room_not_available',
+                    'room_dirty'         => 'transfer.room_dirty',
+                    'same_room'          => 'transfer.same_room',
+                    'invalid_reason'     => 'transfer.reason_required',
+                    'overlap'            => 'transfer.overlap',
+                    default              => 'transfer.failed',
+                };
+                flash('error', t($key));
+                store_old($_POST);
+                redirect('/reservations/' . $id . '/transfer');
+            }
+
+            clear_old();
+
+            $delta    = (float) ($result['price_delta'] ?? 0);
+            $deltaStr = ($delta >= 0 ? '+' : '') . number_format($delta, 2);
+
+            flash('success', t('transfer.success', [
+                'from'  => (string) ($result['old_room']['room_number'] ?? ''),
+                'to'    => (string) ($result['new_room']['room_number'] ?? ''),
+                'delta' => $deltaStr,
+            ]));
+
+            redirect('/reservations/' . $id);
+        }
+    }
+
+        // --- POST /reservations/{id}/cancel -----------------------
     if ($method === 'POST') {
         $params = match_route('/reservations/{id}/cancel', $path);
         if ($params !== null) {
