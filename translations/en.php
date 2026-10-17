@@ -470,6 +470,17 @@ return [
     'services.detached'      => 'Service removed.',
     'services.attached_list' => 'Attached Services',
 
+        'services.service_date'    => 'Date',
+    'services.added_by'        => 'Added by',
+    'services.empty'           => 'No services attached yet.',
+    'services.no_available'    => 'No active services available.',
+    'services.confirm_remove'  => 'Remove this service from the reservation?',
+    'services.err_invalid_status' => 'Cannot change services for this reservation status.',
+    'services.err_inactive'    => 'That service is not available.',
+    'services.err_qty'         => 'Please enter a valid quantity.',
+    'services.err_line_missing'=> 'That service line was not found on this reservation.',
+    'services.err_generic'     => 'Could not update services. Please try again.',
+
 
     // ---------- Payments ----------
     'payments.title'         => 'Payments',

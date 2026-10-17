@@ -463,6 +463,17 @@ return [
     'services.detached'      => 'አገልግሎት ተወግዷል።',
     'services.attached_list' => 'የተያያዙ አገልግሎቶች',
 
+        'services.service_date'    => 'ቀን',
+    'services.added_by'        => 'ያከለው',
+    'services.empty'           => 'እስካሁን ምንም አገልግሎት አልተጨመረም።',
+    'services.no_available'    => 'ምንም ንቁ አገልግሎቶች የሉም።',
+    'services.confirm_remove'  => 'ይህን አገልግሎት ከቦታ ማስያዣው ላይ ያስወግዱ?',
+    'services.err_invalid_status' => 'ለዚህ የቦታ ማስያዣ ሁኔታ አገልግሎቶችን መለወጥ አይቻልም።',
+    'services.err_inactive'    => 'ይህ አገልግሎት አይገኝም።',
+    'services.err_qty'         => 'እባክዎ ትክክለኛ ብዛት ያስገቡ።',
+    'services.err_line_missing'=> 'ይህ የአገልግሎት መስመር በዚህ ቦታ ማስያዣ ላይ አልተገኘም።',
+    'services.err_generic'     => 'አገልግሎቶችን ማዘመን አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+
     // ---------- Payments ----------
     'payments.title'         => 'ክፍያዎች',
     'payments.add'           => 'ክፍያ ይመዝግቡ',

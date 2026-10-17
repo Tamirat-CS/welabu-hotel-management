@@ -465,6 +465,17 @@ return [
     'services.detached'      => 'Tajaajilli haqame.',
     'services.attached_list' => 'Tajaajila ida\'aman',
 
+        'services.service_date'    => 'Guyyaa',
+    'services.added_by'        => 'Kan dabalame',
+    'services.empty'           => 'Ammaaf tajaajilli hin dabalamne.',
+    'services.no_available'    => 'Tajaajilli socho\'aa hin jiru.',
+    'services.confirm_remove'  => 'Tajaajila kana qabannaa irraa haquu?',
+    'services.err_invalid_status' => 'Haala qabannaa kanaaf tajaajila jijjiiruun hin danda\'amu.',
+    'services.err_inactive'    => 'Tajaajilli sun hin jiru.',
+    'services.err_qty'         => 'Maaloo baay\'ina sirrii galchi.',
+    'services.err_line_missing'=> 'Sararri tajaajila sun qabannaa kana irratti hin argamne.',
+    'services.err_generic'     => 'Tajaajila haaromsuun hin danda\'amne. Maaloo irra deebi\'ii yaali.',
+
 
     // ---------- Payments ----------
     'payments.title'         => 'Kaffaltii',
