@@ -31,14 +31,19 @@ C:\xampp\htdocs\hotel_management
 - Phase 18 — payments history table + refund modal + route  d3e723d
 - Phase 18 — refund translations (en/am/om)                 c3a9680
 - Phase 18 — QA regression test (74/74)                     257c729
+- Phase 19 — room_transfers audit table DDL                 0ee3ed5
+- Phase 19 — RoomTransferException + RoomTransferRepository + RoomTransferService  b829dff
+- Phase 19 — transfer form + Transfer Room button + 2 routes  128f9e0
+- Phase 19 — room transfer translations (en/am/om)          32ec154
+- Phase 19 — QA regression test (105/105)                   72dad85
 
-## Current Phase: 19 — TBD
+## Current Phase: 20 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 19 feature
+1. Decide Phase 20 feature
 2. Update this file
-3. Run tests/phase17_qa.php and tests/phase18_qa.php to confirm baseline
+3. Run tests/phase18_qa.php and tests/phase19_qa.php to confirm baseline
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -55,6 +60,8 @@ Status: not started
   with `reference` = original payment_no; original row stays 'paid'
 - sumPaidByReservation() nets: paid + partially_paid − refunded
 - Double-refund prevention checks for existing 'refunded' row by reference
+- Room transfers audited in `room_transfers` table (from_rate/to_rate/price_delta frozen)
+- Transfers only allowed when status='checked_in'; old room → available+dirty, new room → occupied
 - Tests: tests/phaseNN_qa.php, plain PHP, uses check() helper
 - Temp scripts: tmp-*.php, inspect*.php, describe.php, perm_check.php (gitignored)
 
