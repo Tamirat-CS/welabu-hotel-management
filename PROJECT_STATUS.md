@@ -27,14 +27,18 @@ C:\xampp\htdocs\hotel_management
 - Phase 17 — services panel view + 3 routes                 a8a3449
 - Phase 17 — service charge translations (en/am/om)         dd4f989
 - Phase 17 — QA regression test (84/84)                     4b251b1
+- Phase 18 — RefundException + RefundService + refund logic dae0a87
+- Phase 18 — payments history table + refund modal + route  d3e723d
+- Phase 18 — refund translations (en/am/om)                 c3a9680
+- Phase 18 — QA regression test (74/74)                     257c729
 
-## Current Phase: 18 — TBD
+## Current Phase: 19 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 18 feature
+1. Decide Phase 19 feature
 2. Update this file
-3. Run tests/phase16_qa.php and tests/phase17_qa.php to confirm baseline
+3. Run tests/phase17_qa.php and tests/phase18_qa.php to confirm baseline
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -47,6 +51,10 @@ Status: not started
 - Invoice number format: INV-YYYY-NNNN
 - Services attached to reservations use `reservation_services` with frozen `unit_price`
 - Money recompute after any service change uses `ReservationService::computePricing()`
+- Refunds are recorded as a NEW payments row (status='refunded', positive amount)
+  with `reference` = original payment_no; original row stays 'paid'
+- sumPaidByReservation() nets: paid + partially_paid − refunded
+- Double-refund prevention checks for existing 'refunded' row by reference
 - Tests: tests/phaseNN_qa.php, plain PHP, uses check() helper
 - Temp scripts: tmp-*.php, inspect*.php, describe.php, perm_check.php (gitignored)
 
