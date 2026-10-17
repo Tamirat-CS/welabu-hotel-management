@@ -616,6 +616,103 @@ try {
         }
     }
 
+        // --- GET /reservations/{id}/services — list + add form ----
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}/services', $path);
+        if ($params !== null) {
+            require_permission('reservations.view');
+
+            $id          = (int) $params['id'];
+            $resSvc      = new \App\Services\ReservationService();
+            $reservation = $resSvc->getReservation($id);
+
+            if ($reservation === null) { error_page(404); }
+
+            $chargeSvc = new \App\Services\ServiceChargeService();
+            $lines     = $chargeSvc->listForReservation($id);
+
+            $services = (new \App\Repositories\ServiceRepository(db()))->listActive();
+
+            $canAttach = \App\Core\Auth::can('services.attach')
+                      && !in_array((string) $reservation['status'], ['checked_out','cancelled','no_show'], true);
+
+            require BASE_PATH . '/views/reservations/services.php';
+            exit;
+        }
+    }
+
+    // --- POST /reservations/{id}/services — attach ------------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/services', $path);
+        if ($params !== null) {
+            require_permission('services.attach');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id        = (int) $params['id'];
+            $serviceId = (int) ($_POST['service_id'] ?? 0);
+            $quantity  = (float) ($_POST['quantity'] ?? 0);
+            $date      = trim((string) ($_POST['service_date'] ?? ''));
+            $actorId   = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\ServiceChargeService();
+            $result = $svc->attach($id, $serviceId, $quantity, $date !== '' ? $date : null, $actorId);
+
+            if (!$result['ok']) {
+                $reason = (string) ($result['reason'] ?? 'exception');
+                $key = match ($reason) {
+                    'not_found'        => 'reservations.not_found',
+                    'invalid_status'   => 'services.err_invalid_status',
+                    'service_inactive' => 'services.err_inactive',
+                    'invalid_quantity' => 'services.err_qty',
+                    default            => 'services.err_generic',
+                };
+                flash('error', t($key));
+            } else {
+                flash('success', t('services.attached'));
+            }
+            redirect('/reservations/' . $id . '/services');
+        }
+    }
+
+    // --- POST /reservations/{id}/services/{sid}/delete --------
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/services/{sid}/delete', $path);
+        if ($params !== null) {
+            require_permission('services.attach');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id     = (int) $params['id'];
+            $lineId = (int) $params['sid'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\ServiceChargeService();
+            $result = $svc->detach($id, $lineId, $actorId);
+
+            if (!$result['ok']) {
+                $reason = (string) ($result['reason'] ?? 'exception');
+                $key = match ($reason) {
+                    'not_found'      => 'reservations.not_found',
+                    'invalid_status' => 'services.err_invalid_status',
+                    'line_not_found' => 'services.err_line_missing',
+                    default          => 'services.err_generic',
+                };
+                flash('error', t($key));
+            } else {
+                flash('success', t('services.detached'));
+            }
+            redirect('/reservations/' . $id . '/services');
+        }
+    }
+
+
     // --- POST /reservations/{id}/confirm ----------------------
     if ($method === 'POST') {
         $params = match_route('/reservations/{id}/confirm', $path);
