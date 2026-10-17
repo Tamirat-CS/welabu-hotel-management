@@ -23,14 +23,18 @@ C:\xampp\htdocs\hotel_management
 - Phase 16 — payment form + Record Payment button + routes  f27c649
 - Phase 16 — payment translations (en/am/om)                f4ed47f
 - Phase 16 — QA regression test (72/72)                     2a967d2
+- Phase 17 — ServiceRepository + ReservationServiceRepository + ServiceChargeService + ServiceChargeException  4229b82
+- Phase 17 — services panel view + 3 routes                 a8a3449
+- Phase 17 — service charge translations (en/am/om)         dd4f989
+- Phase 17 — QA regression test (84/84)                     4b251b1
 
-## Current Phase: 17 — TBD
+## Current Phase: 18 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 17 feature
+1. Decide Phase 18 feature
 2. Update this file
-3. Run tests/phase15_qa.php and tests/phase16_qa.php to confirm baseline
+3. Run tests/phase16_qa.php and tests/phase17_qa.php to confirm baseline
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -41,8 +45,10 @@ Status: not started
 - Payment statuses that count as money received: 'paid', 'partially_paid'
 - Payment number format: PAY-YYYY-NNNN
 - Invoice number format: INV-YYYY-NNNN
+- Services attached to reservations use `reservation_services` with frozen `unit_price`
+- Money recompute after any service change uses `ReservationService::computePricing()`
 - Tests: tests/phaseNN_qa.php, plain PHP, uses check() helper
-- Temp scripts: tmp-*.php, inspect.php, describe.php (gitignored)
+- Temp scripts: tmp-*.php, inspect*.php, describe.php, perm_check.php (gitignored)
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
