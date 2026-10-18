@@ -1112,6 +1112,39 @@ try {
         }
     }
 
+        // ---------------------------------------------------------
+    // 10l. Reports
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/reports') {
+        require_permission('reports.view');
+
+        $canViewFinancial = \App\Core\Auth::can('reports.financial');
+
+        $svc = new \App\Services\ReportService();
+
+        try {
+            $report = $svc->generate(
+                $_GET['from'] ?? null,
+                $_GET['to']   ?? null,
+                $canViewFinancial
+            );
+        } catch (\App\Exceptions\ReportException $e) {
+            $key = match ($e->reason) {
+                'invalid_date'    => 'reports.invalid_date',
+                'invalid_range'   => 'reports.invalid_range',
+                'range_too_large' => 'reports.range_too_large',
+                default           => 'reports.invalid_range',
+            };
+            flash('error', t($key));
+            redirect('/reports?from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));
+        }
+
+        require BASE_PATH . '/views/reports/index.php';
+        exit;
+    }
+
+
     // ---------------------------------------------------------
     // 10d. Floors CRUD
     // ---------------------------------------------------------
