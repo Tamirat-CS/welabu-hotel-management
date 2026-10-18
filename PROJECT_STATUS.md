@@ -76,3 +76,15 @@ Paste the contents of this file + say "continue from here".
 - Permission split: reports.view (operational) + reports.financial (money data)
 - Financial sections only render for admin/manager/accountant
 - Receptionist and housekeeping have NO reports access (403 on direct URL)
+
+## Lessons learned (for AI assistants working in this repo)
+
+- PowerShell expands $variables inside `php -r "..."` — ALWAYS use a temp `.php` file instead of `php -r` when the snippet contains $variables
+- When asked for "complete file", give the whole file — not a diff or "find this block, replace with"
+- When adding translation keys, give the actual Amharic and Oromo text in the same message as the English — don't say "translate these yourself"
+- Inspect real schema/columns BEFORE writing code. Do not assume column names.
+- Backup files before big edits: `Copy-Item file.php file.php.bak`
+- Run `php -l` after every file write
+- Reuse existing DashboardRepository where possible instead of duplicating queries
+- For date-range queries: default to current month, cap at 366 days
+- Money comparisons: use `abs(a - b) < 0.01`, never `==`
