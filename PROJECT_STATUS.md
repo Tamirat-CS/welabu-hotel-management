@@ -35,17 +35,20 @@ C:\xampp\htdocs\hotel_management
 - Phase 19 — RoomTransferException + RoomTransferRepository + RoomTransferService  b829dff
 - Phase 19 — transfer form + Transfer Room button + 2 routes  128f9e0
 - Phase 19 — room transfer translations (en/am/om)          32ec154
-- Phase 19 — QA regression test (105/105)                   72dad85
+- Phase 19 — QA regression test (105/105) 
 
-## Current Phase: 20 — TBD
+- Phase 20 — ReportException + ReportRepository + ReportService  a926c4d
+- Phase 20 — reports dashboard view + /reports route             b82b98f
+- Phase 20 — report translations (en/am/om)                      e1cb84d
+- Phase 20 — QA regression test (140/140)                        <hash from step 1>                  72dad85
+
+## Current Phase: 21 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 20 feature
+1. Decide Phase 21 feature
 2. Update this file
-3. Run tests/phase18_qa.php and tests/phase19_qa.php to confirm baseline
-
-## Conventions
+3. Run tests/phase19_qa.php and tests/phase20_qa.php to confirm baseline## Conventions
 - Views in views/<module>/<name>.php
 - Layouts: views/layouts/app.php (main), minimal.php (pre-login/errors)
 - Services take actor ID as last param, return ['ok'=>bool, ...]
@@ -67,3 +70,9 @@ Status: not started
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
+
+- Reports use ReportService::generate(from, to, includeFinancial)
+- Date defaults: current month; range max 366 days
+- Permission split: reports.view (operational) + reports.financial (money data)
+- Financial sections only render for admin/manager/accountant
+- Receptionist and housekeeping have NO reports access (403 on direct URL)
