@@ -1081,7 +1081,6 @@ try {
 
 
     // --- GET /invoices/{id} — detail --------------------------
-        // --- GET /invoices/{id} — detail --------------------------
     if ($method === 'GET') {
         $params = match_route('/invoices/{id}', $path);
         if ($params !== null) {
@@ -1112,8 +1111,8 @@ try {
         }
     }
 
-        // ---------------------------------------------------------
-    // 10l. Reports
+    // ---------------------------------------------------------
+    // 10j. Reports
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/reports') {
@@ -1143,7 +1142,6 @@ try {
         require BASE_PATH . '/views/reports/index.php';
         exit;
     }
-
 
     // ---------------------------------------------------------
     // 10d. Floors CRUD
@@ -1967,7 +1965,253 @@ try {
     }
 
     // ---------------------------------------------------------
-    // 10j. Language routes
+    // 10m. Users & Roles (Phase 21)
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/users') {
+        require_permission('users.view');
+
+        $svc = new \App\Services\UserService();
+
+        $filters = [
+            'q'         => trim((string) ($_GET['q'] ?? '')),
+            'role_id'   => (int) ($_GET['role_id'] ?? 0),
+            'is_active' => isset($_GET['is_active']) && $_GET['is_active'] !== ''
+                              ? (int) $_GET['is_active']
+                              : null,
+        ];
+
+        $users = $svc->list($filters);
+        $roles = $svc->allRoles();
+
+        $canCreate     = \App\Core\Auth::can('users.create');
+        $canUpdate     = \App\Core\Auth::can('users.update');
+        $canDelete     = \App\Core\Auth::can('users.delete');
+        $currentUserId = (int) (\App\Core\Auth::id() ?? 0);
+
+        require BASE_PATH . '/views/users/index.php';
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/users/new') {
+        require_permission('users.create');
+
+        $svc    = new \App\Services\UserService();
+        $roles  = $svc->allRoles();
+        $mode   = 'create';
+        $user   = [];
+        $isSelf = false;
+        $action = url('/users');
+
+        $errors = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+        if (isset($errors['_reason'])) {
+            $errors = ['_global' => t('users.err_' . $errors['_reason'])];
+        } else {
+            $errors = [];
+        }
+
+        require BASE_PATH . '/views/users/form.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/users') {
+        require_permission('users.create');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $svc     = new \App\Services\UserService();
+
+        try {
+            $svc->create($_POST, $actorId);
+            clear_old();
+            unset($_SESSION['_form_errors']);
+            flash('success', t('users.created'));
+            redirect('/users');
+        } catch (\App\Exceptions\UserException $e) {
+            store_old($_POST);
+            $_SESSION['_form_errors'] = ['_reason' => $e->reason];
+            flash('error', t('users.err_' . $e->reason));
+            redirect('/users/new');
+        }
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/users/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $id   = (int) $params['id'];
+            $svc  = new \App\Services\UserService();
+            $user = $svc->find($id);
+            if ($user === null) {
+                flash('error', t('users.err_not_found'));
+                redirect('/users');
+            }
+
+            $roles  = $svc->allRoles();
+            $mode   = 'edit';
+            $isSelf = ((int) (\App\Core\Auth::id() ?? 0) === $id);
+            $action = url('/users/' . $id);
+
+            $errors = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            if (isset($errors['_reason'])) {
+                $errors = ['_global' => t('users.err_' . $errors['_reason'])];
+            } else {
+                $errors = [];
+            }
+
+            require BASE_PATH . '/views/users/form.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/{id}', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $svc->update($id, $_POST, $actorId);
+                clear_old();
+                unset($_SESSION['_form_errors']);
+                flash('success', t('users.updated'));
+                redirect('/users');
+            } catch (\App\Exceptions\UserException $e) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = ['_reason' => $e->reason];
+                flash('error', t('users.err_' . $e->reason));
+                redirect('/users/' . $id . '/edit');
+            }
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/{id}/toggle', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $result = $svc->toggleActive($id, $actorId);
+                flash('success', $result['is_active'] === 1 ? t('users.enabled') : t('users.disabled'));
+            } catch (\App\Exceptions\UserException $e) {
+                flash('error', t('users.err_' . $e->reason));
+            }
+            redirect('/users');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/{id}/delete', $path);
+        if ($params !== null) {
+            require_permission('users.delete');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $svc->delete($id, $actorId);
+                flash('success', t('users.deleted'));
+            } catch (\App\Exceptions\UserException $e) {
+                flash('error', t('users.err_' . $e->reason));
+            }
+            redirect('/users');
+        }
+    }
+
+    if ($method === 'GET' && $path === '/roles') {
+        require_permission('roles.view');
+
+        $svc       = new \App\Services\RoleService();
+        $roles     = $svc->list();
+        $canManage = \App\Core\Auth::can('roles.manage');
+
+        require BASE_PATH . '/views/roles/index.php';
+        exit;
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/roles/{id}', $path);
+        if ($params !== null) {
+            require_permission('roles.view');
+
+            $id  = (int) $params['id'];
+            $svc = new \App\Services\RoleService();
+
+            try {
+                $matrix = $svc->matrix($id);
+            } catch (\App\Exceptions\RoleException $e) {
+                flash('error', t('roles.err_' . $e->reason));
+                redirect('/roles');
+            }
+
+            $role      = $matrix['role'];
+            $groups    = $matrix['groups'];
+            $canManage = \App\Core\Auth::can('roles.manage');
+
+            require BASE_PATH . '/views/roles/matrix.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/roles/{id}', $path);
+        if ($params !== null) {
+            require_permission('roles.manage');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $codes   = isset($_POST['permissions']) && is_array($_POST['permissions'])
+                          ? $_POST['permissions']
+                          : [];
+
+            $svc = new \App\Services\RoleService();
+            try {
+                $svc->syncPermissions($id, $codes, $actorId);
+                flash('success', t('roles.saved'));
+            } catch (\App\Exceptions\RoleException $e) {
+                flash('error', t('roles.err_' . $e->reason));
+            }
+            redirect('/roles/' . $id);
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10l. Language routes
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/language/switch') {
