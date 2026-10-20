@@ -147,7 +147,7 @@ final class UserService
             throw new UserException('invalid_role', $id);
         }
 
-        // --- Safety rule 1: last active admin ------------------------
+        // --- Safety rule 1: last active admin (runs FIRST) ----------
         $this->guardNotLastActiveAdmin(
             targetUserId: $id,
             existing: $existing,
@@ -193,6 +193,7 @@ final class UserService
 
         $newActive = ((int) $existing['is_active'] === 1) ? 0 : 1;
 
+        // Safety rule 1 runs FIRST (last-admin takes precedence).
         $this->guardNotLastActiveAdmin(
             targetUserId: $id,
             existing: $existing,
@@ -242,6 +243,18 @@ final class UserService
     // Guards
     // -----------------------------------------------------------------
 
+    /**
+     * Safety rule 1 — after this change, at least one active admin
+     * must remain.
+     *
+     * NOTE: this guard runs BEFORE guardSelfChange(), so when the
+     * last active admin tries to demote or disable themselves, they
+     * see 'last_admin' (not 'self_demote' / 'self_disable'). The
+     * last-admin rule is the more important one: even a non-self
+     * modification of the last admin is refused, so we don't want
+     * to give the impression that self-modification is allowed
+     * once the last-admin rule is somehow satisfied.
+     */
     private function guardNotLastActiveAdmin(
         int $targetUserId,
         array $existing,
@@ -271,6 +284,9 @@ final class UserService
         }
     }
 
+    /**
+     * Safety rule 2 — an actor may not demote or disable themselves.
+     */
     private function guardSelfChange(
         int $actorId,
         array $existing,
