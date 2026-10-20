@@ -46,6 +46,7 @@ $menu = [
         ['key' => 'rooms',        'label' => 'nav.rooms',        'url' => '/rooms',        'icon' => 'bi-door-closed',   'permission' => 'rooms.view'],
         ['key' => 'services',     'label' => 'nav.services',     'url' => '/services',     'icon' => 'bi-basket',        'permission' => 'services.view'],
         ['key' => 'housekeeping', 'label' => 'nav.housekeeping', 'url' => '/housekeeping', 'icon' => 'bi-brush',         'permission' => 'housekeeping.view'],
+        ['key' => 'my_tasks',     'label' => 'nav.my_tasks',     'url' => '/housekeeping/my', 'icon' => 'bi-person-check', 'permission' => 'housekeeping.view'],
         ['key' => 'maintenance',  'label' => 'nav.maintenance',  'url' => '/maintenance',  'icon' => 'bi-tools',         'permission' => 'maintenance.view'],
     ],
     'finance' => [
