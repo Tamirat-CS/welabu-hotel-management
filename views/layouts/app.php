@@ -55,6 +55,7 @@ $menu = [
     ],
     'admin' => [
         ['key' => 'users',        'label' => 'nav.users',        'url' => '/users',        'icon' => 'bi-person-badge', 'permission' => 'users.view'],
+        ['key' => 'roles',        'label' => 'nav.roles',        'url' => '/roles',        'icon' => 'bi-shield-lock',  'permission' => 'roles.view'],
         ['key' => 'settings',     'label' => 'nav.settings',     'url' => '/settings',     'icon' => 'bi-gear',         'permission' => 'settings.view'],
     ],
 ];

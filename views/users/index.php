@@ -1,0 +1,193 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * views/users/index.php
+ * =========================================================
+ * User list — search + role filter + active filter.
+ *
+ * Expected variables:
+ *   $users    (array<int,array<string,mixed>>)
+ *   $roles    (array<int,array<string,mixed>>)   id, code, name
+ *   $filters  (array{q:string, role_id:int, is_active:?int})
+ *   $canCreate (bool)
+ *   $canUpdate (bool)
+ *   $canDelete (bool)
+ *   $currentUserId (int)
+ * =========================================================
+ */
+
+$pageTitle = t('users.title');
+$activeNav = 'users';
+$bodyClass = 'page-users';
+
+$q          = (string) ($filters['q'] ?? '');
+$filterRole = (int) ($filters['role_id'] ?? 0);
+$filterActive = $filters['is_active'] ?? null;
+
+ob_start();
+?>
+
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1"><?= e(t('users.title')) ?></h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item">
+                    <a href="<?= e(url('/dashboard')) ?>"><?= e(t('nav.dashboard')) ?></a>
+                </li>
+                <li class="breadcrumb-item active" aria-current="page">
+                    <?= e(t('users.title')) ?>
+                </li>
+            </ol>
+        </nav>
+    </div>
+
+    <?php if ($canCreate): ?>
+        <a href="<?= e(url('/users/new')) ?>" class="btn btn-success">
+            <i class="bi bi-person-plus me-1"></i><?= e(t('users.add')) ?>
+        </a>
+    <?php endif; ?>
+</div>
+
+<!-- Filters -->
+<div class="card border-0 shadow-sm mb-3">
+    <div class="card-body">
+        <form method="get" action="<?= e(url('/users')) ?>" class="row g-2 align-items-end">
+            <div class="col-md-4">
+                <label for="f-q" class="form-label small text-muted mb-1"><?= e(t('common.search')) ?></label>
+                <input type="text" name="q" id="f-q" class="form-control form-control-sm"
+                       placeholder="<?= e(t('users.search_placeholder')) ?>"
+                       value="<?= e($q) ?>">
+            </div>
+            <div class="col-md-3">
+                <label for="f-role" class="form-label small text-muted mb-1"><?= e(t('users.role')) ?></label>
+                <select name="role_id" id="f-role" class="form-select form-select-sm">
+                    <option value="0"><?= e(t('users.filter_all_roles')) ?></option>
+                    <?php foreach ($roles as $r): ?>
+                        <option value="<?= (int) $r['id'] ?>" <?= $filterRole === (int) $r['id'] ? 'selected' : '' ?>>
+                            <?= e((string) $r['name']) ?>
+                        </option>
+                    <?php endforeach; ?>
+                </select>
+            </div>
+            <div class="col-md-3">
+                <label for="f-active" class="form-label small text-muted mb-1"><?= e(t('common.status')) ?></label>
+                <select name="is_active" id="f-active" class="form-select form-select-sm">
+                    <option value=""><?= e(t('users.filter_any_status')) ?></option>
+                    <option value="1" <?= (string) $filterActive === '1' ? 'selected' : '' ?>>
+                        <?= e(t('users.status_active')) ?>
+                    </option>
+                    <option value="0" <?= (string) $filterActive === '0' ? 'selected' : '' ?>>
+                        <?= e(t('users.status_inactive')) ?>
+                    </option>
+                </select>
+            </div>
+            <div class="col-md-2 d-flex gap-1">
+                <button type="submit" class="btn btn-sm btn-primary flex-fill">
+                    <i class="bi bi-funnel"></i>
+                </button>
+                <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-secondary">
+                    <i class="bi bi-x-circle"></i>
+                </a>
+            </div>
+        </form>
+    </div>
+</div>
+
+<!-- List -->
+<div class="card border-0 shadow-sm">
+    <div class="card-body p-0">
+        <?php if ($users === []): ?>
+            <div class="text-center py-5">
+                <i class="bi bi-people text-muted" style="font-size:3rem;"></i>
+                <p class="text-muted mt-3 mb-0"><?= e(t('common.no_results')) ?></p>
+            </div>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th><?= e(t('users.col_username')) ?></th>
+                            <th><?= e(t('users.col_name')) ?></th>
+                            <th style="width: 160px;"><?= e(t('users.role')) ?></th>
+                            <th class="text-center" style="width: 130px;"><?= e(t('users.col_status')) ?></th>
+                            <th class="text-end" style="width: 180px;"><?= e(t('users.col_last_login')) ?></th>
+                            <?php if ($canUpdate || $canDelete): ?>
+                                <th class="text-end" style="width: 220px;"><?= e(t('common.actions')) ?></th>
+                            <?php endif; ?>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($users as $u):
+                            $isSelf   = ((int) $u['id'] === $currentUserId);
+                            $isActive = ((int) $u['is_active'] === 1);
+                        ?>
+                            <tr>
+                                <td>
+                                    <span class="fw-semibold"><?= e((string) $u['username']) ?></span>
+                                    <?php if ($isSelf): ?>
+                                        <span class="badge text-bg-info ms-1"><?= e(t('nav.profile')) ?></span>
+                                    <?php endif; ?>
+                                    <?php if (!empty($u['email'])): ?>
+                                        <div class="small text-muted"><?= e((string) $u['email']) ?></div>
+                                    <?php endif; ?>
+                                </td>
+                                <td><?= e((string) $u['full_name']) ?></td>
+                                <td>
+                                    <span class="badge text-bg-secondary"><?= e((string) $u['role_name']) ?></span>
+                                </td>
+                                <td class="text-center">
+                                    <?php if ($isActive): ?>
+                                        <span class="badge text-bg-success"><?= e(t('users.status_active')) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge text-bg-secondary"><?= e(t('users.status_inactive')) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-end small text-muted">
+                                    <?= !empty($u['last_login_at']) ? e(ago((string) $u['last_login_at'])) : '—' ?>
+                                </td>
+                                <?php if ($canUpdate || $canDelete): ?>
+                                    <td class="text-end">
+                                        <?php if ($canUpdate): ?>
+                                            <a href="<?= e(url('/users/' . $u['id'] . '/edit')) ?>"
+                                               class="btn btn-sm btn-outline-secondary" title="<?= e(t('common.edit')) ?>">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                        <?php endif; ?>
+
+                                        <?php if ($canUpdate && !$isSelf): ?>
+                                            <form method="post" action="<?= e(url('/users/' . $u['id'] . '/toggle')) ?>" class="d-inline">
+                                                <?= csrf_field() ?>
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-<?= $isActive ? 'warning' : 'success' ?>"
+                                                        title="<?= e($isActive ? t('users.status_inactive') : t('users.status_active')) ?>">
+                                                    <i class="bi bi-<?= $isActive ? 'pause' : 'play' ?>"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+
+                                        <?php if ($canDelete && !$isSelf): ?>
+                                            <form method="post" action="<?= e(url('/users/' . $u['id'] . '/delete')) ?>" class="d-inline"
+                                                  onsubmit="return confirm('<?= e(t('users.confirm_delete')) ?>');">
+                                                <?= csrf_field() ?>
+                                                <button type="submit" class="btn btn-sm btn-outline-danger" title="<?= e(t('common.delete')) ?>">
+                                                    <i class="bi bi-trash"></i>
+                                                </button>
+                                            </form>
+                                        <?php endif; ?>
+                                    </td>
+                                <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<?php
+$content = ob_get_clean();
+require BASE_PATH . '/views/layouts/app.php';

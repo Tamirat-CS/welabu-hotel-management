@@ -80,6 +80,52 @@ final class UserRepository extends Repository
         );
     }
 
+    /**
+     * List users with optional search, role filter, and active filter.
+     * Used by the /users admin list.
+     *
+     * @param array{q?:string,role_id?:int,is_active?:?int} $filters
+     * @return array<int,array<string,mixed>>
+     */
+    public function listFiltered(array $filters = []): array
+    {
+        $sql    = 'SELECT u.id, u.username, u.email, u.full_name, u.phone,
+                          u.preferred_lang, u.is_active, u.last_login_at,
+                          u.created_at, u.updated_at,
+                          r.id   AS role_id,
+                          r.code AS role_code,
+                          r.name AS role_name
+                     FROM users u
+                     JOIN roles r ON r.id = u.role_id
+                    WHERE u.deleted_at IS NULL';
+        $params = [];
+
+        $q = trim((string) ($filters['q'] ?? ''));
+        if ($q !== '') {
+            $sql .= ' AND (u.username LIKE ? OR u.full_name LIKE ? OR u.email LIKE ?)';
+            $like = '%' . $q . '%';
+            $params[] = $like;
+            $params[] = $like;
+            $params[] = $like;
+        }
+
+        $roleId = (int) ($filters['role_id'] ?? 0);
+        if ($roleId > 0) {
+            $sql .= ' AND u.role_id = ?';
+            $params[] = $roleId;
+        }
+
+        $isActive = $filters['is_active'] ?? null;
+        if ($isActive !== null && $isActive !== '') {
+            $sql .= ' AND u.is_active = ?';
+            $params[] = (int) $isActive;
+        }
+
+        $sql .= ' ORDER BY u.full_name ASC, u.id ASC';
+
+        return $this->db->fetchAll($sql, $params);
+    }
+
     // -----------------------------------------------------------------
     // Password helpers
     // -----------------------------------------------------------------
@@ -168,5 +214,113 @@ final class UserRepository extends Repository
               WHERE id = ?',
             [$userId]
         );
+    }
+
+    // -----------------------------------------------------------------
+    // Uniqueness / existence checks (Phase 21)
+    // -----------------------------------------------------------------
+
+    /**
+     * Is a username already taken (excluding an optional user id)?
+     */
+    public function usernameExists(string $username, ?int $exceptUserId = null): bool
+    {
+        $sql    = 'SELECT COUNT(*) FROM users WHERE username = ? AND deleted_at IS NULL';
+        $params = [$username];
+
+        if ($exceptUserId !== null) {
+            $sql .= ' AND id <> ?';
+            $params[] = $exceptUserId;
+        }
+
+        return (int) $this->db->fetchValue($sql, $params, 0) > 0;
+    }
+
+    /**
+     * Is an email already taken (excluding an optional user id)?
+     * Empty/null emails never collide.
+     */
+    public function emailExists(string $email, ?int $exceptUserId = null): bool
+    {
+        $email = trim($email);
+        if ($email === '') {
+            return false;
+        }
+
+        $sql    = 'SELECT COUNT(*) FROM users WHERE email = ? AND deleted_at IS NULL';
+        $params = [$email];
+
+        if ($exceptUserId !== null) {
+            $sql .= ' AND id <> ?';
+            $params[] = $exceptUserId;
+        }
+
+        return (int) $this->db->fetchValue($sql, $params, 0) > 0;
+    }
+
+    // -----------------------------------------------------------------
+    // Last-admin guards (Phase 21)
+    // -----------------------------------------------------------------
+
+    /**
+     * Return the ids of all currently-active administrators.
+     *
+     * @return array<int,int>
+     */
+    public function findActiveAdminIds(): array
+    {
+        $rows = $this->db->fetchAll(
+            "SELECT u.id
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+              WHERE r.code = 'admin'
+                AND u.is_active = 1
+                AND u.deleted_at IS NULL
+              ORDER BY u.id ASC"
+        );
+
+        return array_map(static fn (array $r): int => (int) $r['id'], $rows);
+    }
+
+    /**
+     * Count currently-active administrators.
+     */
+    public function countActiveAdmins(): int
+    {
+        return (int) $this->db->fetchValue(
+            "SELECT COUNT(*)
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+              WHERE r.code = 'admin'
+                AND u.is_active = 1
+                AND u.deleted_at IS NULL",
+            [],
+            0
+        );
+    }
+
+    /**
+     * Is this user currently an active administrator?
+     */
+    public function isLastActiveAdmin(int $userId): bool
+    {
+        $count = $this->countActiveAdmins();
+        if ($count !== 1) {
+            return false;
+        }
+
+        $row = $this->db->fetchOne(
+            "SELECT u.id
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+              WHERE u.id = ?
+                AND r.code = 'admin'
+                AND u.is_active = 1
+                AND u.deleted_at IS NULL
+              LIMIT 1",
+            [$userId]
+        );
+
+        return $row !== null;
     }
 }
