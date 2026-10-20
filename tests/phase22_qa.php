@@ -96,6 +96,22 @@ $db->execute('START TRANSACTION');
 try {
 
     // =============================================================
+    // Pre-clean: close any residual pending/in_progress task on r1
+    // =============================================================
+    // Other QA suites (phase19 checkout/transfer round-trips) run
+    // BEFORE this one and may leave a pending cleaning task on the
+    // same room because their transactions COMMIT. That would make
+    // requestCleaning() return created=false on the first A1 call.
+    // Closing them inside our transaction keeps A1 deterministic
+    // without touching any other suite's committed state.
+    $db->execute(
+        "UPDATE housekeeping_tasks
+            SET status = 'done', completed_at = NOW()
+          WHERE room_id = ? AND status IN ('pending','in_progress')",
+        [$r1]
+    );
+
+    // =============================================================
     // A. requestCleaning — idempotency + happy path
     // =============================================================
 
@@ -129,16 +145,7 @@ try {
 
     echo "\nB. startTask\n";
 
-    // B1. Assign the task to hk_staff so we can test the "not assigned" rule
-    $tasks->assign($t1, $hkId);
-
-    // B2. Manager (has housekeeping.inspect) tries to start before assignment → allowed
-    // (kept as-is; manager override)
-    // Actually let's first test the not-assigned path with a user who has
-    // update but not inspect... only admin has all. We'll test "not_assigned"
-    // by using the manager who has inspect → skip. Alternative: verify that
-    // a housekeeper who is NOT assigned is rejected. We only have one housekeeper.
-    // So instead: unassign, then a non-manager updates → not_assigned.
+    // B1. Unassign + non-inspector tries to start → not_assigned
     $tasks->assign($t1, null);
 
     expectHkException(
@@ -222,18 +229,21 @@ try {
 
     echo "\nE. rejectInspection\n";
 
-    // E1. Setup: send r1 back to dirty via reject, then check the reopen path
-    // First re-run the flow: requestCleaning → start → complete → reject
-    // Reset r1 state so we have a fresh workflow on the same room.
+    // E1. Setup: reset r1 to dirty + close any active task, then run
+    // the flow again so we have a fresh inspection task to reject.
     $db->execute("UPDATE rooms SET housekeeping_status = 'dirty' WHERE id = ?", [$r1]);
-    // Close any lingering task by marking done (test setup)
-    $db->execute("UPDATE housekeeping_tasks SET status='done' WHERE room_id = ? AND status IN ('pending','in_progress')", [$r1]);
+    $db->execute(
+        "UPDATE housekeeping_tasks
+            SET status = 'done', completed_at = NOW()
+          WHERE room_id = ? AND status IN ('pending','in_progress')",
+        [$r1]
+    );
 
     $res = $svc->requestCleaning($r1, $adminId, null, 'manual');
     $t2  = (int) $res['task_id'];
     $tasks->assign($t2, $hkId);
     $svc->startTask($t2, $hkId);
-    $res2 = $svc->completeCleaning($t2, $hkId, null);
+    $res2  = $svc->completeCleaning($t2, $hkId, null);
     $insp2 = (int) $res2['inspection_id'];
 
     // E2. Reject without reason → reason_required
