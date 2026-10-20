@@ -6,7 +6,7 @@ declare(strict_types=1);
  * translations/om.php
  * =========================================================
  * Afaan Oromo translation file.
- * Same keys as translations/en.php — 431 keys total.
+ * Same keys as translations/en.php
  *
  * NOTE: Oromo uses the glottal stop (') which must be
  * escaped as \' inside single-quoted PHP strings.
@@ -47,6 +47,7 @@ return [
     'nav.payments'           => 'Kaffaltii',
     'nav.invoices'           => 'Nagahee',
     'nav.housekeeping'       => 'Qulqullina Kutaa',
+    'nav.my_tasks'           => 'Hojii Koo',
     'nav.maintenance'        => 'Suphaa',
     'nav.reports'            => 'Gabaasa',
     'nav.staff'              => 'Hojjettoota',
@@ -81,7 +82,7 @@ return [
     'auth.unauthorized'      => 'Fuula kana argachuuf hayyama hin qabdu.',
     'auth.required'          => 'Fuula kana ilaaluuf seenuu qabda.',
 
-        // ---------- Time Ago ----------
+    // ---------- Time Ago ----------
     'time.seconds_ago' => 'Sekondii :n dura',
     'time.minutes_ago' => 'Daqiiqaa :n dura',
     'time.hours_ago'   => 'Sa\'aatii :n dura',
@@ -154,8 +155,7 @@ return [
     'validation.unique'      => 'Gatii kun duraan fayyadameera.',
     'validation.password_weak' => 'Jechi darbii baay\'ee laafaa dha. Yoo xiqqaate qubee 8 fi lakkoofsa fayyadami.',
     'validation.password_mismatch' => 'Jechoonni darbii wal hin fakkaatan.',
-
-        'validation.invalid'     => 'Gatiin kun sirrii miti.',
+    'validation.invalid'     => 'Gatiin kun sirrii miti.',
     'validation.in'          => 'Gatiin kun hin hayyamamu.',
     'validation.exists'      => 'Gatiin kun hin argamne.',
     'validation.min_value'   => 'Gatiin yoo xiqqaate :min ta\'uu qaba.',
@@ -196,6 +196,7 @@ return [
     'rooms.room_type'        => 'Gosa kutaa',
     'rooms.status'           => 'Haala kutaa',
     'rooms.housekeeping_status' => 'Haala qulqullinaa',
+    'rooms.hk.label'         => 'Qulqullina Kutaa',
     'rooms.status.available' => 'Banaa',
     'rooms.status.reserved'  => 'Qabame',
     'rooms.status.occupied'  => 'Keessummeessaan jira',
@@ -211,12 +212,9 @@ return [
     'rooms.created'          => 'Kutaan milkaa\'inaan uumame.',
     'rooms.updated'          => 'Kutaan milkaa\'inaan haaromfame.',
     'rooms.deleted'          => 'Kutaan milkaa\'inaan balleeffame.',
+    'rooms.deactivated'      => 'Kutaan hojiirraa dhaabbate (bakki qabachuu socho\'aa qaba).',
     'rooms.not_found'        => 'Kutaan hin argamne.',
     'rooms.number_exists'    => 'Kutaan lakkoofsa kanaan duraan jira.',
-        'rooms.delete_confirm'         => 'Kutaa kana balleessuu barbaadda?',
-
-            'rooms.delete_confirm'         => 'Kutaa kana balleessuu barbaadda?',
-    'rooms.deactivated'            => 'Kutaan hojiirraa dhaabbate (bakki qabachuu socho\'aa qaba).',
 
     // ---------- Room Types ----------
     'room_types.title'       => 'Gosoota Kutaa',
@@ -230,8 +228,7 @@ return [
     'room_types.add'         => 'Gosa kutaa ida\'i',
     'room_types.edit'        => 'Gosa kutaa gulaali',
     'room_types.delete_confirm' => 'Gosa kutaa kana balleessuu barbaadda?',
-
-        'room_types.not_found'                => 'Gosni kutaa hin argamne.',
+    'room_types.not_found'                => 'Gosni kutaa hin argamne.',
     'room_types.cannot_delete_has_rooms'  => 'Gosa kutaa kana balleessuu hin danda\'u — kutaaleen ammas ramadamanii jiru.',
     'room_types.created'                  => 'Gosni kutaa milkaa\'inaan uumame.',
     'room_types.updated'                  => 'Gosni kutaa milkaa\'inaan haaromfame.',
@@ -240,19 +237,15 @@ return [
     'room_types.active'                   => 'Socho\'aa',
     'room_types.inactive'                 => 'Hojii hin oolle',
 
-        'room_types.delete_confirm'           => 'Gosa kutaa kana hojiirraa dhaabuu barbaadda?',
-
     // ---------- Floors ----------
     'floors.title'           => 'Darbii',
     'floors.number'          => 'Lakkoofsa darbii',
     'floors.name'            => 'Maqaa darbii',
     'floors.add'             => 'Darbii ida\'i',
     'floors.edit'            => 'Darbii gulaali',
-
-        'floors.not_found'                => 'Darbiin hin argamne.',
+    'floors.not_found'                => 'Darbiin hin argamne.',
     'floors.cannot_delete_has_rooms'  => 'Darbii kana balleessuu hin danda\'u — ammas kutaalee qaba.',
-
-        'floors.delete_confirm'           => 'Darbii kana balleessuu barbaadda?',
+    'floors.delete_confirm'           => 'Darbii kana balleessuu barbaadda?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'Mijaa\'ina',
@@ -298,20 +291,17 @@ return [
     'guests.id_type.other'   => 'Kan biraa',
     'guests.emergency_name'  => 'Maqaa nama hatattamaa',
     'guests.emergency_phone' => 'Bilbila hatattamaa',
-    'guests.created'         => 'Keessummeessaan milkaa\'inaan galmeeffame.',
-    'guests.updated'         => 'Odeeffannoon keessummeessaa milkaa\'inaan haaromfame.',
-    'guests.deleted'         => 'Keessummeessaan milkaa\'inaan balleeffame.',
+    'guests.created'         => 'Keessummeessaan :name milkaa\'inaan galmeeffame.',
+    'guests.updated'         => 'Odeeffannoon keessummeessaa :name milkaa\'inaan haaromfame.',
+    'guests.deleted'         => 'Keessummeessaan balleeffame.',
     'guests.not_found'       => 'Keessummeessaan hin argamne.',
     'guests.phone_exists'    => 'Keessummeessaan bilbila kanaan duraan jira.',
-
-        'guests.possible_duplicate' => 'Dogoggora danda\'ama: :name (:no) duraan bilbila kana fayyadamaa jira.',
+    'guests.possible_duplicate' => 'Dogoggora danda\'ama: :name (:no) duraan bilbila kana fayyadamaa jira.',
     'guests.create_failed'      => 'Keessummeessaa olkaa\'uu hin dandeenye. Maaloo irra deebi\'ii yaali.',
-
-        'guests.search_placeholder' => 'Maqaa, bilbila, imeelii yookaan lakkoofsa keessummeessaatiin barbaadi',
+    'guests.search_placeholder' => 'Maqaa, bilbila, imeelii yookaan lakkoofsa keessummeessaatiin barbaadi',
     'guests.delete_confirm'     => 'Keessummeessaa kana balleessuu barbaadda?',
     'guests.soft_delete_hint'   => 'Keessummeessaan dhokata garuu seenaa maallaqaaaf tura.',
-
-        'guests.save_new'            => 'Keessummeessaa galmeessi',
+    'guests.save_new'            => 'Keessummeessaa galmeessi',
     'guests.section_identity'    => 'Eenyummaa',
     'guests.section_contact'     => 'Quunnamtii',
     'guests.section_address'     => 'Teessoo',
@@ -320,15 +310,10 @@ return [
     'guests.family_name_hint'    => 'keessummoota biyya alaaf',
     'guests.address_line_hint'   => 'Mallattoo yookaan ibsa manaa',
     'guests.id_privacy_hint'     => 'Lakkoofsi eenyummaa nagaa qabuun kuufama, ogeeyyii hayyama qabaniif qofa guutuu isaa mul\'ata.',
-
-        'guests.full_address'         => 'Teessoo guutuu',
+    'guests.full_address'         => 'Teessoo guutuu',
     'guests.id_visible_hint'      => 'Waraqaan eenyummaa asitti mul\'ata sababni isaas hayyama ilaaluu qabda.',
     'guests.reservation_history'  => 'Seenaa bakka qabachuu',
     'guests.no_reservations'      => 'Keessummeessaa kanaaf bakki qabachuu hin jiru.',
-
-        'guests.created'               => 'Keessummeessaan :name milkaa\'inaan galmeeffame.',
-    'guests.updated'               => 'Odeeffannoon keessummeessaa :name milkaa\'inaan haaromfame.',
-    'guests.deleted'               => 'Keessummeessaan balleeffame.',
 
     // ---------- Reservations ----------
     'reservations.title'     => 'Bakka qabachuu',
@@ -359,9 +344,11 @@ return [
     'reservations.status.checked_out'=> 'Ba\'eera',
     'reservations.status.cancelled'  => 'Haqame',
     'reservations.status.no_show'    => 'Hin dhufne',
-    'reservations.created'   => 'Bakka qabachuun milkaa\'inaan uumame.',
-    'reservations.updated'   => 'Bakka qabachuun milkaa\'inaan haaromfame.',
-    'reservations.cancelled' => 'Bakka qabachuun haqame.',
+    'reservations.created'   => 'Bakki qabachuu :no milkaa\'inaan uumame.',
+    'reservations.updated'   => 'Bakki qabachuu :no milkaa\'inaan haaromfame.',
+    'reservations.cancelled' => 'Bakki qabachuu haqame.',
+    'reservations.confirmed' => 'Bakki qabachuu mirkanaa\'e.',
+    'reservations.no_show_marked' => 'Bakki qabachuu "hin dhufne" jedhii mallattoo godhame.',
     'reservations.checked_in'  => 'Keessummeessaan milkaa\'inaan seene.',
     'reservations.checked_out' => 'Keessummeessaan milkaa\'inaan ba\'e.',
     'reservations.not_found' => 'Bakka qabachuun hin argamne.',
@@ -369,21 +356,17 @@ return [
     'reservations.invalid_dates'  => 'Guyyaan ba\'iinsaa guyyaa seensaa booda ta\'uu qaba.',
     'reservations.checkout_before_checkin' => 'Ba\'iinsi seensa dura ta\'uu hin danda\'u.',
     'reservations.no_rooms_available' => 'Guyyoota filatamaniif kutaan banaa hin jiru.',
-
-        'reservations.room_inactive'              => 'Kutaan kun amma bakka qabachuuf hin jiru.',
+    'reservations.room_inactive'              => 'Kutaan kun amma bakka qabachuuf hin jiru.',
     'reservations.room_type_inactive'         => 'Gosni kutaa kun amma hin jiru.',
     'reservations.exceeds_capacity'           => 'Baay\'inni keessummootaa dandeettii gosa kanaa darba.',
     'reservations.create_failed'              => 'Bakka qabachuu uumuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
     'reservations.cannot_cancel_after_checkin'=> 'Erga seenanii booda bakka qabachuu haquu hin danda\'u.',
     'reservations.invalid_transition'         => 'Haalli kun bakka qabachuu kanaaf hin hayyamamu.',
-
-        'reservations.find_availability' => 'Bakka Barbaadi',
+    'reservations.find_availability' => 'Bakka Barbaadi',
     'reservations.search_placeholder'=> 'Lakkoofsa bakka qabachuu, maqaa keessummeessaa, yookaan bilbilaan barbaadi',
     'reservations.no_reservations'   => 'Bakki qabachuu hin argamne.',
     'reservations.cancel'            => 'Bakka qabachuu Haqi',
     'reservations.cancel_hint'       => 'Bakki qabachuu haqameera jedhii mallattoo godhama garuu galmeef tura.',
-
-        'reservations.edit'                      => 'Bakka qabachuu Gulaali',
     'reservations.select_guest'              => 'Keessummeessaa filadhu',
     'reservations.select_room'               => 'Kutaa filadhu',
     'reservations.room_hint'                 => 'Kutaalee socho\'aa ta\'anii fi suphaa jalatti hin jiran qofa agarsiifamu.',
@@ -395,20 +378,12 @@ return [
     'reservations.pricing_hint'              => 'Hammi sirveesa irratti irra deebi\'amee shallagama.',
     'reservations.save_new'                  => 'Bakka Qabachuu Uumi',
     'reservations.locked_hint'               => 'Bakki qabachuu kun duraan seenee jira. Dirreenwwan ijoo cufamanii jiru; yaadannoo fi hir\'isaa qofa jijjiiramuu danda\'a.',
-
-        'reservations.availability_prompt'       => 'Kutaalee banaa barbaadi',
+    'reservations.availability_prompt'       => 'Kutaalee banaa barbaadi',
     'reservations.availability_prompt_hint'  => 'Guyyaa seensaa fi ba\'iinsaa filadhu, sana booda "Barbaadi" tuqi.',
     'reservations.available_summary'         => ':count kutaa :from hanga :to jiru',
-    'reservations.no_rooms_available'        => 'Kutaan banaa hin jiru',
     'reservations.try_different_dates'       => 'Guyyoota adda addaa yookaan gosa kutaa adda addaa yaali.',
     'reservations.book_this'                 => 'Kutaa kana qabadhu',
-
-        'reservations.created'                => 'Bakki qabachuu :no milkaa\'inaan uumame.',
-    'reservations.updated'                => 'Bakki qabachuu :no milkaa\'inaan haaromfame.',
-    'reservations.cancelled'              => 'Bakki qabachuu haqame.',
-    'reservations.confirmed'              => 'Bakki qabachuu mirkanaa\'e.',
-    'reservations.no_show_marked'         => 'Bakki qabachuu "hin dhufne" jedhii mallattoo godhame.',
-        'reservations.update_failed'          => 'Bakka qabachuu haaromsuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
+    'reservations.update_failed'          => 'Bakka qabachuu haaromsuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
 
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'Seensa',
@@ -416,8 +391,15 @@ return [
     'checkin.guest_arrived'  => 'Keessummeessaan dhufeera',
     'checkin.verify_id'      => 'Waraqaa eenyummaa mirkaneessi',
     'checkin.record_payment' => 'Kaffaltii duraa galmeessi (filannoo)',
-    'checkin.success'        => 'Keessummeessaan sa\'aatii :time seenee jira.',
+    'checkin.success'        => 'Keessummeessaan :name gara kutaa :room seenee jira.',
     'checkin.already_checked_in' => 'Keessummeessaan kun duraan seenee jira.',
+    'checkin.already_checked_out'   => 'Bakki qabachuu kun duraan ba\'eera.',
+    'checkin.room_not_ready'        => 'Kutaan seenaaf qophii miti.',
+    'checkin.room_dirty'            => 'Kutaan hin qulqullaa\'u. Dursa qulqulleessitoota gaafadhu.',
+    'checkin.room_not_found'        => 'Kutaan hin jiru.',
+    'checkin.too_early'             => 'Seenaaf baay\'ee dura — keessummeessaan hin dhufne.',
+    'checkin.too_late'              => 'Yeroon seenaa bakka qabachuu kanaaf xumurameera.',
+    'checkin.invalid_status'        => 'Bakki qabachuu kun haala seenaa hayyamu keessa hin jiru.',
 
     'checkout.title'         => 'Ba\'iinsa',
     'checkout.confirm'       => 'Ba\'iinsa mirkaneessi',
@@ -431,28 +413,14 @@ return [
     'checkout.amount_paid'   => 'Hamma kaffalame',
     'checkout.remaining'     => 'Hafte',
     'checkout.record_payment' => 'Kaffaltii dhumaa galmeessi',
-    'checkout.success'       => 'Keessummeessaan ba\'e. Nagaheen :invoice_no uumame.',
-    'checkout.not_checked_in' => 'Keessummeessaan kun amma hin seenne.',
-
-        'checkin.already_checked_out'   => 'Bakki qabachuu kun duraan ba\'eera.',
-    'checkin.room_not_ready'        => 'Kutaan seenaaf qophii miti.',
-    'checkin.room_dirty'            => 'Kutaan hin qulqullaa\'u. Dursa qulqulleessitoota gaafadhu.',
-    'checkin.room_not_found'        => 'Kutaan hin jiru.',
-    'checkin.too_early'             => 'Seenaaf baay\'ee dura — keessummeessaan hin dhufne.',
-    'checkin.too_late'              => 'Yeroon seenaa bakka qabachuu kanaaf xumurameera.',
-    'checkin.invalid_status'        => 'Bakki qabachuu kun haala seenaa hayyamu keessa hin jiru.',
-    'checkin.success'               => 'Keessummeessaan :name gara kutaa :room seenee jira.',
-
-        'checkout.not_checked_in'      => 'Bakki qabachuu kun amma hin seenne.',
+    'checkout.not_checked_in'      => 'Bakki qabachuu kun amma hin seenne.',
     'checkout.already_checked_out' => 'Bakki qabachuu kun duraan ba\'eera.',
     'checkout.cancelled'           => 'Bakki qabachuu kun haqameera.',
     'checkout.no_show'             => 'Bakki qabachuu kun "hin dhufne" jedhii mallattoo godhameera.',
     'checkout.invoice_failed'      => 'Nagahee uumuu hin dandeenye. Maaloo irra deebi\'ii yaali.',
     'checkout.success'             => 'Keessummeessaan :name ba\'e. Nagaheen :invoice uumame.',
     'checkout.with_balance'        => 'Keessummeessaan ba\'e. Hafte kaffaltii: ETB :amount.',
-    'checkout.balance_warning' => 'Keessummeessa maallaqa hafe :amount qaba. Maaloo kaffaltii dura xumuri.',
-
-    'checkout.balance_warning' => 'Keessummeessa maallaqa hafe :amount qaba. Maaloo kaffaltii dura xumuri.',
+    'checkout.balance_warning'     => 'Keessummeessa maallaqa hafe :amount qaba. Maaloo kaffaltii dura xumuri.',
 
     // ---------- Services ----------
     'services.title'         => 'Tajaajila Hoteelaa',
@@ -464,8 +432,7 @@ return [
     'services.attached'      => 'Tajaajilli milkaa\'inaan ida\'ame.',
     'services.detached'      => 'Tajaajilli haqame.',
     'services.attached_list' => 'Tajaajila ida\'aman',
-
-        'services.service_date'    => 'Guyyaa',
+    'services.service_date'    => 'Guyyaa',
     'services.added_by'        => 'Kan dabalame',
     'services.empty'           => 'Ammaaf tajaajilli hin dabalamne.',
     'services.no_available'    => 'Tajaajilli socho\'aa hin jiru.',
@@ -475,7 +442,6 @@ return [
     'services.err_qty'         => 'Maaloo baay\'ina sirrii galchi.',
     'services.err_line_missing'=> 'Sararri tajaajila sun qabannaa kana irratti hin argamne.',
     'services.err_generic'     => 'Tajaajila haaromsuun hin danda\'amne. Maaloo irra deebi\'ii yaali.',
-
 
     // ---------- Payments ----------
     'payments.title'         => 'Kaffaltii',
@@ -494,13 +460,11 @@ return [
     'payments.recorded'      => 'Kaffaltiin milkaa\'inaan galmeeffame.',
     'payments.amount_exceeds_balance' => 'Hammi kaffaltii haftee caalaa.',
     'payments.invalid_amount' => 'Maaloo hamma sirrii fi poozatiivii galchi.',
-
-        'payments.invalid_method'  => 'Maaloo mala kaffaltii sirrii filadhu.',
+    'payments.invalid_method'  => 'Maaloo mala kaffaltii sirrii filadhu.',
     'payments.already_settled' => 'Nagahee kana irratti hafe hin jiru.',
     'payments.settled'         => 'Nagahee guutummaatti kaffalame.',
+    'payments.not_found'        => 'Kaffaltiin hin argamne.',
 
-
-        'payments.not_found'        => 'Kaffaltiin hin argamne.',
     'refund.title'              => 'Kaffaltii Deebisi',
     'refund.button'             => 'Deebisi',
     'refund.reason'             => 'Sababa deebisuu',
@@ -514,7 +478,7 @@ return [
     'refund.payments_title'     => 'Kaffaltiiwwan',
     'refund.no_payments'        => 'Ammaaf kaffaltiin hin galmeeffamne.',
 
-        'transfer.title'              => 'Kutaa Jijjiiruu',
+    'transfer.title'              => 'Kutaa Jijjiiruu',
     'transfer.select_new_room'    => 'Kutaa Haaraa Filadhu',
     'transfer.reason'             => 'Sababa jijjiiruu',
     'transfer.reason_placeholder' => 'Fkn: qilleensi hin hojjetu, keessummeessi ol-guddina gaafate…',
@@ -529,8 +493,7 @@ return [
     'transfer.same_room'          => 'Kutaan haaraan kan ammaa irraa adda ta\'uu qaba.',
     'transfer.overlap'            => 'Kutaan kun guyyoota kana keessatti qabannaa biraa qaba.',
     'transfer.no_rooms'           => 'Ammaaf kutaawwan jijjiiruu hin jiran.',
-
-        'transfer.history'            => 'Seenaa Jijjiiruu',
+    'transfer.history'            => 'Seenaa Jijjiiruu',
     'transfer.when'               => 'Yoom',
     'transfer.from'               => 'Irraa',
     'transfer.to'                 => 'Gara',
@@ -546,23 +509,7 @@ return [
     'invoices.download_pdf'  => 'PDF buusi',
     'invoices.generated'     => 'Nagaheen :invoice_no uumame.',
     'invoices.not_found'     => 'Nagaheen hin argamne.',
-
-        'invoices.col_status'          => 'Haala',
-    'invoices.status_paid'         => 'Kaffalame',
-    'invoices.status_partial'      => 'Gartokkeen kaffalame',
-    'invoices.status_unpaid'       => 'Hin kaffalamne',
-    'invoices.stat_total'          => 'Waliigala nagahee',
-    'invoices.stat_paid'           => 'Guutummaatti kaffalame',
-    'invoices.stat_partial'        => 'Gartokkeen kaffalame',
-    'invoices.stat_outstanding'    => 'Waliigala hafe',
-    'invoices.empty'               => 'Nagahee hin argamne.',
-    'invoices.search_placeholder'  => 'Lakkoofsa nagahee, lakkoofsa qabannaa, maqaa keessummeessaa, bilbila',
-    'invoices.date_from'           => 'Irraa',
-    'invoices.date_to'             => 'Hanga',
-
-        'invoices.thank_you'           => 'Nu waliin waaree keessaniif galatoomaa.',
-
-        'invoices.col_no'              => 'Lakkoofsa nagahee',
+    'invoices.col_no'              => 'Lakkoofsa nagahee',
     'invoices.col_issued'          => 'Guyyaa kenname',
     'invoices.col_guest'           => 'Keessummeessa',
     'invoices.col_room'            => 'Kutaa',
@@ -578,6 +525,10 @@ return [
     'invoices.stat_partial'        => 'Gartokkeen kaffalame',
     'invoices.stat_outstanding'    => 'Waliigala hafe',
     'invoices.empty'               => 'Nagahee hin argamne.',
+    'invoices.search_placeholder'  => 'Lakkoofsa nagahee, lakkoofsa qabannaa, maqaa keessummeessaa, bilbila',
+    'invoices.date_from'           => 'Irraa',
+    'invoices.date_to'             => 'Hanga',
+    'invoices.thank_you'           => 'Nu waliin waaree keessaniif galatoomaa.',
     'invoices.view'                => 'Ilaali',
     'invoices.back_to_reservations' => 'Gara qabannaatti deebi\'i',
 
@@ -585,6 +536,9 @@ return [
     'housekeeping.title'     => 'Qulqullina Kutaa',
     'housekeeping.board'     => 'Gabatee qulqullinaa',
     'housekeeping.assigned'  => 'Kan ramadame',
+    'housekeeping.assigned_ok' => 'Ramaddiin olkaa\'ame.',
+    'housekeeping.status_updated' => 'Haalli kutaa :room haaromfame.',
+    'housekeeping.unassigned' => 'Ramaddiin haqame.',
     'housekeeping.task.cleaning'   => 'Qulqulleessuu',
     'housekeeping.task.inspection' => 'Sakatta\'uu',
     'housekeeping.task.turndown'   => 'Qophii hirribaa',
@@ -596,6 +550,37 @@ return [
     'housekeeping.mark_dirty'    => 'Xuraa\'aa jedhii mallattoo godhi',
     'housekeeping.mark_cleaning' => 'Qulqulleeffamaa jira jedhii mallattoo godhi',
     'housekeeping.mark_inspected'=> 'Mirkanaa\'e jedhii mallattoo godhi',
+
+    // Phase 22 — workflow
+    'housekeeping.my_tasks'           => 'Hojii Koo',
+    'housekeeping.room_history'       => 'Seenaa Kutaa',
+    'housekeeping.active_task'        => 'Hojii Socho\'aa',
+    'housekeeping.task_type'          => 'Gosa Hojii',
+    'housekeeping.assigned_to'        => 'Kan Ramadame',
+    'housekeeping.created'            => 'Yeroo Uumame',
+    'housekeeping.completed'          => 'Yeroo Xumurame',
+    'housekeeping.no_tasks'           => 'Hojii banaa hin qabdan. Hojii gaarii!',
+    'housekeeping.no_active_task'     => 'Kutaaf kun hojii socho\'aa hin qabu.',
+    'housekeeping.no_history'         => 'Amma ammaatti kutaaf kun seenaa hojii hin qabu.',
+    'housekeeping.reject_room'        => 'Kutaa',
+    'housekeeping.reject_reason'      => 'Sababa diddaa',
+    'housekeeping.reject_reason_help' => 'Xiqqaatee qubee 5. Hojjettuu manaa ni mul\'ata.',
+    'housekeeping.action.start'       => 'Jalqabi',
+    'housekeeping.action.complete'    => 'Xumuri',
+    'housekeeping.action.inspect'     => 'To\'adhu',
+    'housekeeping.action.reject'      => 'Didi',
+    'housekeeping.action.started'     => 'Hojiin jalqabame.',
+    'housekeeping.action.completed'   => 'Qulqullinni xumurame. Hojii to\'annaa uumame.',
+    'housekeeping.action.inspected'   => 'To\'annaan mirkanaa\'e. Kutaan qophiidha.',
+    'housekeeping.action.rejected'    => 'To\'annaan dide. Kutaan qulqullinaaf deebi\'e.',
+    'housekeeping.err_not_found'      => 'Hojiin hin argamne.',
+    'housekeeping.err_room_not_found' => 'Kutaan hin argamne.',
+    'housekeeping.err_invalid_type'   => 'Gochi kun gosa hojii kanaaf hin ta\'u.',
+    'housekeeping.err_invalid_status' => 'Hojiin haala barbaachisu keessa hin jiru.',
+    'housekeeping.err_not_assigned'   => 'Ati hojii kanaaf hin ramadamne.',
+    'housekeeping.err_invalid_room_state' => 'Kutaan haala qulqullinaa eegamu keessa hin jiru.',
+    'housekeeping.err_reason_required' => 'Sababni xiqqaatee qubee 5 barbaachisa.',
+    'housekeeping.err_already_active' => 'Kutaaf kun hojii qulqullinaa socho\'aa duraan qaba.',
 
     // ---------- Maintenance ----------
     'maintenance.title'      => 'Gabaasa Suphaa',
@@ -612,8 +597,7 @@ return [
     'maintenance.status.cancelled'   => 'Haqame',
     'maintenance.reported'   => 'Rakkoon galmeeffame.',
     'maintenance.resolved'   => 'Rakkoon furame.',
-
-        'maintenance.not_found'              => 'Gabaasni suphaa hin argamne.',
+    'maintenance.not_found'              => 'Gabaasni suphaa hin argamne.',
     'maintenance.invalid_transition'     => 'Gochaan kun haala gabaasaa ammaatiif hin hayyamamu.',
     'maintenance.cancel_reason_required' => 'Maaloo sababa haqaa dhiyeessi.',
     'maintenance.created'                => 'Gabaasni suphaa milkaa\'inaan galmeeffame.',
@@ -640,7 +624,7 @@ return [
     'reports.date_to'        => 'Guyyaa xumuraa',
     'reports.generate'       => 'Gabaasa uumi',
     'reports.no_data'        => 'Yeroo filatame keessatti odeeffannoon hin jiru.',
-        'reports.preset_today'           => 'Har\'a',
+    'reports.preset_today'           => 'Har\'a',
     'reports.preset_week'            => 'Torban Kana',
     'reports.preset_month'           => 'Ji\'a Kana',
     'reports.preset_ytd'             => 'Jalqaba Waggaa',
@@ -691,7 +675,7 @@ return [
     'users.updated'          => 'Fayyadamaan milkaa\'inaan haaromfame.',
     'users.deleted'          => 'Fayyadamaan milkaa\'inaan balleeffame.',
     'users.username_exists'  => 'Maqaan fayyadamaa kun duraan qabameera.',
-        'users.new_title'              => 'Fayyadamaa Uumi',
+    'users.new_title'              => 'Fayyadamaa Uumi',
     'users.edit_title'             => 'Fayyadamaa Gulaali',
     'users.password'               => 'Jecha Darbii',
     'users.password_help'          => 'Jecha darbii ammaa eeguuf duwwaa dhiisi.',
@@ -721,6 +705,10 @@ return [
     'users.err_last_admin'         => 'Bulchaa socho\'aa dhumaa jijjiiruu hin danda\'amu. Duraan bulchaa biraa muudi.',
     'users.err_self_demote'        => 'Gahee mataa keetii jijjiiruu hin dandeessu.',
     'users.err_self_disable'       => 'Herrega mataa keetii hojii irraa dhaabuu hin dandeessu.',
+    'roles.title'            => 'Gahee fi Hayyama',
+    'roles.name'             => 'Maqaa gahee',
+    'roles.code'             => 'Koodii',
+    'roles.permissions'      => 'Hayyamoota',
     'roles.edit_title'             => 'Hayyama Gahee Gulaali',
     'roles.matrix_title'           => 'Gabatee Hayyama',
     'roles.col_permission_count'   => 'Hayyamoota',
@@ -738,11 +726,6 @@ return [
     'roles.legend_note'            => 'Bulchoonni yeroo hunda hayyamoota hunda qabu.',
     'roles.select_all'             => 'Hunda filadhu',
     'roles.select_none'            => 'Homaa filachuu dhiisi',
-
-    'roles.title'            => 'Gahee fi Hayyama',
-    'roles.name'             => 'Maqaa gahee',
-    'roles.code'             => 'Koodii',
-    'roles.permissions'      => 'Hayyamoota',
 
     // ---------- Settings ----------
     'settings.title'         => 'Qindaa\'ina',

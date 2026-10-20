@@ -47,6 +47,7 @@ return [
     'nav.payments'           => 'Payments',
     'nav.invoices'           => 'Invoices',
     'nav.housekeeping'       => 'Housekeeping',
+    'nav.my_tasks'           => 'My Tasks',
     'nav.maintenance'        => 'Maintenance',
     'nav.reports'            => 'Reports',
     'nav.staff'              => 'Staff',
@@ -81,7 +82,7 @@ return [
     'auth.unauthorized'      => 'You are not authorized to access this page.',
     'auth.required'          => 'You must be signed in to view this page.',
 
-        // ---------- Time Ago ----------
+    // ---------- Time Ago ----------
     'time.seconds_ago' => ':n seconds ago',
     'time.minutes_ago' => ':n minutes ago',
     'time.hours_ago'   => ':n hours ago',
@@ -154,8 +155,7 @@ return [
     'validation.unique'      => 'This value is already in use.',
     'validation.password_weak' => 'Password is too weak. Use at least 8 characters with letters and numbers.',
     'validation.password_mismatch' => 'Passwords do not match.',
-
-        'validation.invalid'     => 'This value is not valid.',
+    'validation.invalid'     => 'This value is not valid.',
     'validation.in'          => 'This value is not allowed.',
     'validation.exists'      => 'This value does not exist.',
     'validation.min_value'   => 'Value must be at least :min.',
@@ -196,6 +196,7 @@ return [
     'rooms.room_type'        => 'Room Type',
     'rooms.status'           => 'Room Status',
     'rooms.housekeeping_status' => 'Housekeeping Status',
+    'rooms.hk.label'         => 'Housekeeping',
     'rooms.status.available' => 'Available',
     'rooms.status.reserved'  => 'Reserved',
     'rooms.status.occupied'  => 'Occupied',
@@ -211,13 +212,9 @@ return [
     'rooms.created'          => 'Room created successfully.',
     'rooms.updated'          => 'Room updated successfully.',
     'rooms.deleted'          => 'Room deleted successfully.',
+    'rooms.deactivated'      => 'Room deactivated (has active reservations).',
     'rooms.not_found'        => 'Room not found.',
     'rooms.number_exists'    => 'A room with this number already exists.',
-
-        'rooms.delete_confirm'         => 'Are you sure you want to delete this room?',
-
-            'rooms.delete_confirm'         => 'Are you sure you want to delete this room?',
-    'rooms.deactivated'            => 'Room deactivated (has active reservations).',
 
     // ---------- Room Types ----------
     'room_types.title'       => 'Room Types',
@@ -231,8 +228,7 @@ return [
     'room_types.add'         => 'Add Room Type',
     'room_types.edit'        => 'Edit Room Type',
     'room_types.delete_confirm' => 'Delete this room type?',
-
-        'room_types.not_found'                => 'Room type not found.',
+    'room_types.not_found'                => 'Room type not found.',
     'room_types.cannot_delete_has_rooms'  => 'Cannot delete this room type — rooms are still assigned to it.',
     'room_types.created'                  => 'Room type created successfully.',
     'room_types.updated'                  => 'Room type updated successfully.',
@@ -241,19 +237,15 @@ return [
     'room_types.active'                   => 'Active',
     'room_types.inactive'                 => 'Inactive',
 
-        'room_types.delete_confirm'           => 'Are you sure you want to deactivate this room type?',
-
     // ---------- Floors ----------
     'floors.title'           => 'Floors',
     'floors.number'          => 'Floor Number',
     'floors.name'            => 'Floor Name',
     'floors.add'             => 'Add Floor',
     'floors.edit'            => 'Edit Floor',
-
-        'floors.not_found'                => 'Floor not found.',
+    'floors.not_found'                => 'Floor not found.',
     'floors.cannot_delete_has_rooms'  => 'Cannot delete this floor — it still has rooms assigned.',
-
-        'floors.delete_confirm'           => 'Are you sure you want to delete this floor?',
+    'floors.delete_confirm'           => 'Are you sure you want to delete this floor?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'Amenities',
@@ -299,20 +291,17 @@ return [
     'guests.id_type.other'   => 'Other',
     'guests.emergency_name'  => 'Emergency Contact Name',
     'guests.emergency_phone' => 'Emergency Contact Phone',
-    'guests.created'         => 'Guest registered successfully.',
-    'guests.updated'         => 'Guest updated successfully.',
-    'guests.deleted'         => 'Guest deleted successfully.',
+    'guests.created'         => 'Guest :name registered successfully.',
+    'guests.updated'         => 'Guest :name updated successfully.',
+    'guests.deleted'         => 'Guest deleted.',
     'guests.not_found'       => 'Guest not found.',
     'guests.phone_exists'    => 'A guest with this phone number already exists.',
-
-        'guests.possible_duplicate' => 'Possible duplicate: :name (:no) already uses this phone number.',
+    'guests.possible_duplicate' => 'Possible duplicate: :name (:no) already uses this phone number.',
     'guests.create_failed'      => 'Could not save the guest. Please try again.',
-
-        'guests.search_placeholder' => 'Search by name, phone, email, or guest number',
+    'guests.search_placeholder' => 'Search by name, phone, email, or guest number',
     'guests.delete_confirm'     => 'Delete this guest?',
     'guests.soft_delete_hint'   => 'The guest is hidden but kept for financial history.',
-
-        'guests.save_new'            => 'Register Guest',
+    'guests.save_new'            => 'Register Guest',
     'guests.section_identity'    => 'Identity',
     'guests.section_contact'     => 'Contact',
     'guests.section_address'     => 'Address',
@@ -321,15 +310,10 @@ return [
     'guests.family_name_hint'    => 'for foreign guests',
     'guests.address_line_hint'   => 'Landmark or house description',
     'guests.id_privacy_hint'     => 'ID numbers are stored securely and only shown in full to authorized staff.',
-
-        'guests.full_address'         => 'Full address',
+    'guests.full_address'         => 'Full address',
     'guests.id_visible_hint'      => 'ID is visible here because you have permission to view guest details.',
     'guests.reservation_history'  => 'Reservation history',
     'guests.no_reservations'      => 'No reservations yet for this guest.',
-
-        'guests.created'               => 'Guest :name registered successfully.',
-    'guests.updated'               => 'Guest :name updated successfully.',
-    'guests.deleted'               => 'Guest deleted.',
 
     // ---------- Reservations ----------
     'reservations.title'     => 'Reservations',
@@ -360,9 +344,11 @@ return [
     'reservations.status.checked_out'=> 'Checked Out',
     'reservations.status.cancelled'  => 'Cancelled',
     'reservations.status.no_show'    => 'No-show',
-    'reservations.created'   => 'Reservation created successfully.',
-    'reservations.updated'   => 'Reservation updated successfully.',
+    'reservations.created'   => 'Reservation :no created successfully.',
+    'reservations.updated'   => 'Reservation :no updated successfully.',
     'reservations.cancelled' => 'Reservation cancelled.',
+    'reservations.confirmed' => 'Reservation confirmed.',
+    'reservations.no_show_marked' => 'Reservation marked as no-show.',
     'reservations.checked_in'  => 'Guest checked in successfully.',
     'reservations.checked_out' => 'Guest checked out successfully.',
     'reservations.not_found' => 'Reservation not found.',
@@ -370,21 +356,17 @@ return [
     'reservations.invalid_dates'  => 'Check-out date must be after check-in date.',
     'reservations.checkout_before_checkin' => 'Check-out cannot be before check-in.',
     'reservations.no_rooms_available' => 'No rooms available for the selected dates.',
-
-        'reservations.room_inactive'              => 'This room is not currently available for booking.',
+    'reservations.room_inactive'              => 'This room is not currently available for booking.',
     'reservations.room_type_inactive'         => 'This room type is not currently available.',
     'reservations.exceeds_capacity'           => 'Guest count exceeds this room type\'s capacity.',
     'reservations.create_failed'              => 'Could not create the reservation. Please try again.',
     'reservations.cannot_cancel_after_checkin'=> 'Cannot cancel a reservation after check-in.',
     'reservations.invalid_transition'         => 'That status change is not allowed for this reservation.',
-
-        'reservations.find_availability' => 'Find Availability',
+    'reservations.find_availability' => 'Find Availability',
     'reservations.search_placeholder'=> 'Search by reservation no, guest name, or phone',
     'reservations.no_reservations'   => 'No reservations found.',
     'reservations.cancel'            => 'Cancel Reservation',
     'reservations.cancel_hint'       => 'The reservation will be marked as cancelled but kept for records.',
-
-        'reservations.edit'                      => 'Edit Reservation',
     'reservations.select_guest'              => 'Select a guest',
     'reservations.select_room'               => 'Select a room',
     'reservations.room_hint'                 => 'Only rooms that are active and not under maintenance are shown.',
@@ -396,21 +378,12 @@ return [
     'reservations.pricing_hint'              => 'Amounts are recalculated server-side on save.',
     'reservations.save_new'                  => 'Create Reservation',
     'reservations.locked_hint'               => 'This reservation has already been checked in. Core fields are locked; only notes and discount can be updated.',
-
-        'reservations.availability_prompt'       => 'Search for available rooms',
+    'reservations.availability_prompt'       => 'Search for available rooms',
     'reservations.availability_prompt_hint'  => 'Choose check-in and check-out dates, then click Search.',
     'reservations.available_summary'         => ':count room(s) available from :from to :to',
-    'reservations.no_rooms_available'        => 'No rooms available',
     'reservations.try_different_dates'       => 'Try different dates or a different room type.',
     'reservations.book_this'                 => 'Book this room',
-
-        'reservations.created'                => 'Reservation :no created successfully.',
-    'reservations.updated'                => 'Reservation :no updated successfully.',
-    'reservations.cancelled'              => 'Reservation cancelled.',
-    'reservations.confirmed'              => 'Reservation confirmed.',
-    'reservations.no_show_marked'         => 'Reservation marked as no-show.',
-
-        'reservations.update_failed'          => 'Could not update the reservation. Please try again.',
+    'reservations.update_failed'          => 'Could not update the reservation. Please try again.',
 
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'Check-in',
@@ -418,8 +391,15 @@ return [
     'checkin.guest_arrived'  => 'Guest has arrived',
     'checkin.verify_id'      => 'Verify identification document',
     'checkin.record_payment' => 'Record advance payment (optional)',
-    'checkin.success'        => 'Guest checked in at :time.',
     'checkin.already_checked_in' => 'This guest is already checked in.',
+    'checkin.already_checked_out'   => 'This reservation has already been checked out.',
+    'checkin.room_not_ready'        => 'The room is not ready for check-in.',
+    'checkin.room_dirty'            => 'The room is not clean yet. Ask housekeeping to finish first.',
+    'checkin.room_not_found'        => 'The room does not exist.',
+    'checkin.too_early'             => 'Too early to check in — the guest has not arrived for this booking yet.',
+    'checkin.too_late'              => 'The check-in window has closed for this reservation.',
+    'checkin.invalid_status'        => 'This reservation is not in a state that allows check-in.',
+    'checkin.success'               => 'Guest :name checked in to room :room.',
 
     'checkout.title'         => 'Check-out',
     'checkout.confirm'       => 'Confirm Check-out',
@@ -433,33 +413,14 @@ return [
     'checkout.amount_paid'   => 'Amount Paid',
     'checkout.remaining'     => 'Remaining Balance',
     'checkout.record_payment' => 'Record Final Payment',
-    'checkout.success'       => 'Guest checked out. Invoice :invoice_no generated.',
-    'checkout.not_checked_in' => 'This guest is not currently checked in.',
-
-        'checkin.already_checked_out'   => 'This reservation has already been checked out.',
-    'checkin.room_not_ready'        => 'The room is not ready for check-in.',
-    'checkin.room_dirty'            => 'The room is not clean yet. Ask housekeeping to finish first.',
-    'checkin.room_not_found'        => 'The room does not exist.',
-    'checkin.too_early'             => 'Too early to check in — the guest has not arrived for this booking yet.',
-    'checkin.too_late'              => 'The check-in window has closed for this reservation.',
-    'checkin.invalid_status'        => 'This reservation is not in a state that allows check-in.',
-    'checkin.success'               => 'Guest :name checked in to room :room.',
-
-        'checkout.not_checked_in'      => 'This reservation is not currently checked in.',
+    'checkout.not_checked_in'      => 'This reservation is not currently checked in.',
     'checkout.already_checked_out' => 'This reservation has already been checked out.',
     'checkout.cancelled'           => 'This reservation was cancelled.',
     'checkout.no_show'             => 'This reservation was marked as no-show.',
     'checkout.invoice_failed'      => 'Could not generate the invoice. Please try again.',
     'checkout.success'             => 'Guest :name checked out. Invoice :invoice generated.',
     'checkout.with_balance'        => 'Guest checked out. Outstanding balance: ETB :amount.',
-
-    'checkout.balance_warning' => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
-
-    'checkout.success'          => 'Check-out completed successfully.',
-'checkout.balance_warning'  => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
-'checkout.not_checked_in'   => 'Reservation is not currently checked in.',
-
-
+    'checkout.balance_warning'     => 'Guest has an outstanding balance of :amount. Please collect payment before completing check-out.',
 
     // ---------- Services ----------
     'services.title'         => 'Hotel Services',
@@ -471,8 +432,7 @@ return [
     'services.attached'      => 'Service added successfully.',
     'services.detached'      => 'Service removed.',
     'services.attached_list' => 'Attached Services',
-
-        'services.service_date'    => 'Date',
+    'services.service_date'    => 'Date',
     'services.added_by'        => 'Added by',
     'services.empty'           => 'No services attached yet.',
     'services.no_available'    => 'No active services available.',
@@ -482,7 +442,6 @@ return [
     'services.err_qty'         => 'Please enter a valid quantity.',
     'services.err_line_missing'=> 'That service line was not found on this reservation.',
     'services.err_generic'     => 'Could not update services. Please try again.',
-
 
     // ---------- Payments ----------
     'payments.title'         => 'Payments',
@@ -501,12 +460,11 @@ return [
     'payments.recorded'      => 'Payment recorded successfully.',
     'payments.amount_exceeds_balance' => 'Payment amount exceeds remaining balance.',
     'payments.invalid_amount' => 'Please enter a valid positive amount.',
-
-        'payments.invalid_method'  => 'Please choose a valid payment method.',
+    'payments.invalid_method'  => 'Please choose a valid payment method.',
     'payments.already_settled' => 'This invoice has no outstanding balance.',
     'payments.settled'         => 'Invoice fully settled.',
+    'payments.not_found'        => 'Payment not found.',
 
-        'payments.not_found'        => 'Payment not found.',
     'refund.title'              => 'Refund Payment',
     'refund.button'             => 'Refund',
     'refund.reason'             => 'Reason for refund',
@@ -520,7 +478,7 @@ return [
     'refund.payments_title'     => 'Payments',
     'refund.no_payments'        => 'No payments recorded yet.',
 
-        'transfer.title'              => 'Transfer Room',
+    'transfer.title'              => 'Transfer Room',
     'transfer.select_new_room'    => 'Select New Room',
     'transfer.reason'             => 'Reason for transfer',
     'transfer.reason_placeholder' => 'e.g. AC not working, guest upgrade request…',
@@ -551,21 +509,7 @@ return [
     'invoices.download_pdf'  => 'Download PDF',
     'invoices.generated'     => 'Invoice :invoice_no generated.',
     'invoices.not_found'     => 'Invoice not found.',
-
-        'invoices.col_status'          => 'Status',
-    'invoices.status_paid'         => 'Paid',
-    'invoices.status_partial'      => 'Partially Paid',
-    'invoices.status_unpaid'       => 'Unpaid',
-    'invoices.stat_total'          => 'Total invoices',
-    'invoices.stat_paid'           => 'Fully paid',
-    'invoices.stat_partial'        => 'Partially paid',
-    'invoices.stat_outstanding'    => 'Outstanding total',
-    'invoices.empty'               => 'No invoices found.',
-    'invoices.search_placeholder'  => 'Invoice #, reservation #, guest name, phone',
-    'invoices.date_from'           => 'From',
-    'invoices.date_to'             => 'To',
-
-        'invoices.col_no'              => 'Invoice #',
+    'invoices.col_no'              => 'Invoice #',
     'invoices.col_issued'          => 'Issued',
     'invoices.col_guest'           => 'Guest',
     'invoices.col_room'            => 'Room',
@@ -581,14 +525,20 @@ return [
     'invoices.stat_partial'        => 'Partially paid',
     'invoices.stat_outstanding'    => 'Outstanding total',
     'invoices.empty'               => 'No invoices found.',
+    'invoices.search_placeholder'  => 'Invoice #, reservation #, guest name, phone',
+    'invoices.date_from'           => 'From',
+    'invoices.date_to'             => 'To',
     'invoices.view'                => 'View',
     'invoices.back_to_reservations' => 'Back to reservations',
-        'invoices.thank_you'           => 'Thank you for staying with us.',
+    'invoices.thank_you'           => 'Thank you for staying with us.',
 
     // ---------- Housekeeping ----------
     'housekeeping.title'     => 'Housekeeping',
     'housekeeping.board'     => 'Housekeeping Board',
     'housekeeping.assigned'  => 'Assigned to',
+    'housekeeping.assigned_ok' => 'Assignment saved.',
+    'housekeeping.status_updated' => 'Room :room status updated.',
+    'housekeeping.unassigned' => 'Assignment cleared.',
     'housekeeping.task.cleaning'   => 'Cleaning',
     'housekeeping.task.inspection' => 'Inspection',
     'housekeeping.task.turndown'   => 'Turndown',
@@ -600,6 +550,37 @@ return [
     'housekeeping.mark_dirty'    => 'Mark as Dirty',
     'housekeeping.mark_cleaning' => 'Mark as Cleaning',
     'housekeeping.mark_inspected'=> 'Mark as Inspected',
+
+    // Phase 22 — workflow
+    'housekeeping.my_tasks'           => 'My Tasks',
+    'housekeeping.room_history'       => 'Room History',
+    'housekeeping.active_task'        => 'Active Task',
+    'housekeeping.task_type'          => 'Task Type',
+    'housekeeping.assigned_to'        => 'Assigned To',
+    'housekeeping.created'            => 'Created',
+    'housekeeping.completed'          => 'Completed',
+    'housekeeping.no_tasks'           => 'You have no open tasks. Great work!',
+    'housekeeping.no_active_task'     => 'No active task for this room.',
+    'housekeeping.no_history'         => 'No task history for this room yet.',
+    'housekeeping.reject_room'        => 'Room',
+    'housekeeping.reject_reason'      => 'Reason for rejection',
+    'housekeeping.reject_reason_help' => 'Minimum 5 characters. Visible to the housekeeper.',
+    'housekeeping.action.start'       => 'Start',
+    'housekeeping.action.complete'    => 'Complete',
+    'housekeeping.action.inspect'     => 'Inspect',
+    'housekeeping.action.reject'      => 'Reject',
+    'housekeeping.action.started'     => 'Task started.',
+    'housekeeping.action.completed'   => 'Cleaning completed. Inspection task created.',
+    'housekeeping.action.inspected'   => 'Inspection approved. Room is ready.',
+    'housekeeping.action.rejected'    => 'Inspection rejected. Room sent back for re-cleaning.',
+    'housekeeping.err_not_found'      => 'Task not found.',
+    'housekeeping.err_room_not_found' => 'Room not found.',
+    'housekeeping.err_invalid_type'   => 'This action does not apply to this task type.',
+    'housekeeping.err_invalid_status' => 'Task is not in the right state for this action.',
+    'housekeeping.err_not_assigned'   => 'You are not assigned to this task.',
+    'housekeeping.err_invalid_room_state' => 'Room is not in the expected cleaning state.',
+    'housekeeping.err_reason_required' => 'A reason of at least 5 characters is required.',
+    'housekeeping.err_already_active' => 'A cleaning task is already active for this room.',
 
     // ---------- Maintenance ----------
     'maintenance.title'      => 'Maintenance Reports',
@@ -616,8 +597,7 @@ return [
     'maintenance.status.cancelled'   => 'Cancelled',
     'maintenance.reported'   => 'Issue reported.',
     'maintenance.resolved'   => 'Issue resolved.',
-
-        'maintenance.not_found'              => 'Maintenance report not found.',
+    'maintenance.not_found'              => 'Maintenance report not found.',
     'maintenance.invalid_transition'     => 'That action is not allowed for this report\'s current status.',
     'maintenance.cancel_reason_required' => 'Please provide a reason for cancelling.',
     'maintenance.created'                => 'Maintenance report filed successfully.',
@@ -644,8 +624,7 @@ return [
     'reports.date_to'        => 'To Date',
     'reports.generate'       => 'Generate Report',
     'reports.no_data'        => 'No data available for the selected period.',
-
-        'reports.preset_today'           => 'Today',
+    'reports.preset_today'           => 'Today',
     'reports.preset_week'            => 'This Week',
     'reports.preset_month'           => 'This Month',
     'reports.preset_ytd'             => 'YTD',
@@ -696,7 +675,7 @@ return [
     'users.updated'          => 'User updated successfully.',
     'users.deleted'          => 'User deleted successfully.',
     'users.username_exists'  => 'This username is already taken.',
-        'users.new_title'              => 'Create User',
+    'users.new_title'              => 'Create User',
     'users.edit_title'             => 'Edit User',
     'users.password'               => 'Password',
     'users.password_help'          => 'Leave blank to keep the current password.',
@@ -726,6 +705,10 @@ return [
     'users.err_last_admin'         => 'Cannot change the last active administrator. Promote another admin first.',
     'users.err_self_demote'        => 'You cannot change your own role.',
     'users.err_self_disable'       => 'You cannot disable your own account.',
+    'roles.title'            => 'Roles & Permissions',
+    'roles.name'             => 'Role Name',
+    'roles.code'             => 'Code',
+    'roles.permissions'      => 'Permissions',
     'roles.edit_title'             => 'Edit Role Permissions',
     'roles.matrix_title'           => 'Permission Matrix',
     'roles.col_permission_count'   => 'Permissions',
@@ -743,11 +726,6 @@ return [
     'roles.legend_note'            => 'Administrators always have all permissions.',
     'roles.select_all'             => 'Select all',
     'roles.select_none'            => 'Select none',
-
-    'roles.title'            => 'Roles & Permissions',
-    'roles.name'             => 'Role Name',
-    'roles.code'             => 'Code',
-    'roles.permissions'      => 'Permissions',
 
     // ---------- Settings ----------
     'settings.title'         => 'Settings',
