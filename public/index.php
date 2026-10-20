@@ -2352,6 +2352,64 @@ try {
         }
     }
 
+        // ---------------------------------------------------------
+    // 10o. Settings (Phase 23)
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/settings') {
+        require_permission('settings.view');
+
+        $svc         = new \App\Services\SettingsService();
+        $groups      = $svc->grouped();
+        $canUpdate   = \App\Core\Auth::can('settings.update');
+
+        $errors = $_SESSION['_form_errors'] ?? [];
+        unset($_SESSION['_form_errors']);
+
+        $errorGlobal = $_SESSION['_form_error_global'] ?? null;
+        unset($_SESSION['_form_error_global']);
+
+        require BASE_PATH . '/views/settings/index.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/settings') {
+        require_permission('settings.update');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $svc     = new \App\Services\SettingsService();
+
+        // Strip CSRF token from the payload we hand to the service
+        $input = $_POST;
+        unset($input['_token']);
+
+        try {
+            $svc->save($input, $actorId);
+            clear_old();
+            unset($_SESSION['_form_errors'], $_SESSION['_form_error_global']);
+            flash('success', t('settings.saved'));
+            redirect('/settings');
+        } catch (\App\Exceptions\SettingsException $e) {
+            store_old($_POST);
+
+            // Translate every per-field error key into a message
+            $translated = [];
+            foreach ($e->fieldErrors as $field => $msgKey) {
+                $translated[$field] = t($msgKey);
+            }
+
+            $_SESSION['_form_errors'] = $translated;
+            $_SESSION['_form_error_global'] = t('settings.err_invalid_input');
+            flash('error', t('settings.err_invalid_input'));
+            redirect('/settings');
+        }
+    }
+
     // ---------------------------------------------------------
     // 10l. Language routes
     // ---------------------------------------------------------

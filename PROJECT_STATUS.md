@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, ~520 keys each)
+- Translations: en / am / om (flat dot-keys, ~560 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -67,14 +67,22 @@ C:\xampp\htdocs\hotel_management
 - Phase 22 — translations (en/am/om) for housekeeping workflow + nav.my_tasks  07d8651
 - Phase 22 — QA regression test (housekeeping workflow)          8ed1a19
 - Phase 22 — QA: pre-clean residual tasks on r1                   f1ad322
+- Phase 22 — update PROJECT_STATUS (phase complete)              fd4a2a8
+- Phase 23 — SettingsException                                  ffd184d
+- Phase 23 — SettingsRepository                                 a00a5c4
+- Phase 23 — SettingsService                                    f3eb494
+- Phase 23 — views/settings/index.php                           5bb3b34
+- Phase 23 — public/index.php routes 10o (settings)             b3f1b8f
+- Phase 23 — translations (en/am/om) for settings               35cd9b8
+- Phase 23 — QA regression test (settings)                      a919d75
 
-## Current Phase: 23 — TBD
+## Current Phase: 24 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 23 feature
+1. Decide Phase 24 feature
 2. Update this file
-3. Run tests/phase19_qa.php, phase20_qa.php, phase21_qa.php, phase22_qa.php to confirm baseline (105 / 140 / 43 / 34)
+3. Run all 5 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -111,31 +119,32 @@ Status: not started
   granted to admin + manager
 - Explicit task lifecycle in HousekeepingService:
   requestCleaning → startTask → completeCleaning → inspect / rejectInspection
-- completeCleaning auto-creates a pending `inspection` task (cannot skip inspection)
+- completeCleaning auto-creates a pending `inspection` task
 - rejectInspection requires reason ≥5 chars; reopens/creates `cleaning` task; room → dirty
-- startTask / completeCleaning require actor to be assigned OR have housekeeping.inspect
+- startTask / completeCleaning require actor assigned OR housekeeping.inspect
 - inspect / rejectInspection require housekeeping.inspect permission
-- HousekeepingService::actorCanInspect() = Rbac::userCan($id, 'housekeeping.inspect')
 - CheckOutService::checkOut() and RoomTransferService::transfer() call requestCleaning()
-  AFTER setting rooms.hk='dirty'; wrapped in try/catch — HK failure never blocks the
-  money/state transaction; only logs to storage/logs/php-errors.log
-- requestCleaning() is idempotent: if an active `cleaning` task exists for the room,
-  returns it unchanged
-- Routes in public/index.php section 10n:
-  GET  /housekeeping/my
-  GET  /housekeeping/room/{id}
-  POST /housekeeping/task/{id}/start
-  POST /housekeeping/task/{id}/complete
-  POST /housekeeping/task/{id}/inspect
-  POST /housekeeping/task/{id}/reject
-- Views: views/housekeeping/my_tasks.php, views/housekeeping/room_detail.php
-- Board partial (views/housekeeping/partials/room_card.php) now shows workflow buttons
-  driven by $room['active_task']; gated on $canUpdate + $canInspect
-- Nav entry "My Tasks" under Hotel group, gated on housekeeping.view
-- Post-actions redirect to $_SERVER['HTTP_REFERER'] ?? '/housekeeping'
-- QA: tests/phase22_qa.php (34 assertions, transaction-wrapped)
-  Note: pre-clean UPDATE at start of QA — closes residual tasks on the test room
-  so A1 (created=true) is stable when run AFTER phase19 (which commits a transfer)
+  after setting rooms.hk='dirty'; wrapped in try/catch — HK failure never blocks money
+- requestCleaning() is idempotent
+- Routes in public/index.php section 10n
+- Views: views/housekeeping/my_tasks.php, room_detail.php
+- QA: tests/phase22_qa.php (34 assertions, transaction-wrapped, pre-cleans residual tasks)
+
+## Phase 23 additions (settings)
+- No DDL, no nav change — settings table + nav entry + permissions all pre-existed
+- SettingsRepository: allTyped / allGrouped / findByKey / setMany (atomic, unknown keys rejected)
+- SettingsService: save() validates per-key + writes atomically; returns SettingsException
+  with per-field error keys when invalid
+- 19 existing setting keys covered by UI; no new keys can be added via form
+- Routes in public/index.php section 10o: GET /settings (settings.view), POST /settings (settings.update)
+- View: views/settings/index.php — 5 sections (hotel / currency / tax / booking / prefixes)
+  Read-only for settings.view-only holders (fields disabled, no Save button)
+- Validation rules: percent 0-100, currency.code = 3 uppercase A-Z, time HH:MM,
+  prefix = uppercase-first + A-Z0-9- up to 10 chars, hotel.name non-empty, hotel.email valid
+- Cache note: setting() caches per-request; routes redirect after save so the next
+  request reads fresh values. Never call setting() inside the POST handler after save.
+- QA: tests/phase23_qa.php (32 assertions, transaction-wrapped, includes synthetic
+  bool/json/int keys for type round-trip — rolled back)
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
@@ -159,12 +168,17 @@ Paste the contents of this file + say "continue from here".
 - For date-range queries: default to current month, cap at 366 days
 - Money comparisons: use `abs(a - b) < 0.01`, never `==`
 - Base Repository method for INSERT is `insert()`, not `create()`
-- Repository::findById(int|string $id): ?array — used as `$this->roles->findById()`
+- Repository::findById(int|string $id): ?array
 - Database::transaction(callable): uses a callback, not begin/commit pairs
 - Translator placeholder syntax is `:name` (e.g. `:n`, `:count`), not `{name}`
 - QA scripts that write data MUST wrap everything in START TRANSACTION / ROLLBACK
-- But OTHER suites that run BEFORE may leave COMMITTED state (phase19 commits a transfer).
+- Other suites that run BEFORE may leave COMMITTED state (phase19 commits a transfer).
   When asserting "created=true" on an idempotent service, either pre-clean the residue
   inside your own transaction, or assert on the id rather than the created-flag.
 - Checkout/transfer money transactions must NEVER fail because of a side-channel write
   (like creating an HK task); wrap side effects in try/catch, log to php-errors.log
+- `setting()` caches per-request in a static. NEVER call `setting()` in the same request
+  after writing to the settings table — the cache is stale until the next request.
+  Route handlers after save must `redirect()` to force a fresh read.
+- Settings table has fixed keys — validate against DB, not against a hard-coded list.
+  Unknown keys in POST are silently ignored (never inserted).
