@@ -23,12 +23,13 @@ use App\Repositories\RoomRepository;
  *   4. Compute final pricing from stored snapshots:
  *        - reservation.room_rate, nights
  *        - reservation.tax_percent, service_percent, discount_amount
- *        - SUM(reservation_services.amount)   (0 until Phase 16)
+ *        - SUM(reservation_services.amount)
  *        - SUM(payments.amount WHERE status IN paid/partially_paid)
  *   5. Insert invoice (INV-YYYY-NNNN)
  *   6. Update reservation: status=checked_out, actual_check_out_at,
  *      checked_out_by, and money fields
  *   7. Update room: status=available, housekeeping_status=dirty
+ *   8. Auto-create a pending cleaning task (Phase 22)
  *
  * Result:
  *   ['ok' => true,  'reservation' => array, 'room' => array, 'invoice' => array]
@@ -120,7 +121,6 @@ final class CheckOutService
                 $existingInvoice = $this->invoices->findByReservationId($reservationId);
 
                 if ($existingInvoice !== null) {
-                    // Regenerate in place — don't lose the invoice number
                     $invoiceNo = (string) $existingInvoice['invoice_no'];
                     $invoiceId = (int) $existingInvoice['id'];
                     $this->invoices->update($invoiceId, [
@@ -175,7 +175,10 @@ final class CheckOutService
                     'housekeeping_status' => 'dirty',
                 ]);
 
-                // --- 7. Return fresh state ---
+                // --- 7. Auto-create a cleaning task (Phase 22) ---
+                $this->requestHousekeepingCleaning($roomId, $actorUserId);
+
+                // --- 8. Return fresh state ---
                 $updatedReservation = $this->reservations->findByIdWithMeta($reservationId);
                 $updatedRoom        = $this->rooms->findByIdWithRelations($roomId);
                 $invoice            = $this->invoices->findByIdWithMeta($invoiceId);
@@ -250,11 +253,6 @@ final class CheckOutService
         }
     }
 
-    /**
-     * Sum the amount of services attached to this reservation.
-     * Returns 0.00 when the reservation_services table has no
-     * rows for it (which is the case until Phase 16).
-     */
     private function sumServicesForReservation(int $reservationId): float
     {
         return (float) $this->db->fetchValue(
@@ -266,10 +264,6 @@ final class CheckOutService
         );
     }
 
-    /**
-     * Sum all payments recorded against this reservation whose
-     * status counts as money received.
-     */
     private function sumPaidForReservation(int $reservationId): float
     {
         return (float) $this->db->fetchValue(
@@ -280,5 +274,31 @@ final class CheckOutService
             [$reservationId],
             0.0
         );
+    }
+
+    /**
+     * Phase 22 — auto-create a cleaning task after checkout.
+     *
+     * Best-effort: a housekeeping failure must never fail the checkout.
+     * The room is already marked dirty above, which is the state that
+     * matters operationally; the task row is audit.
+     */
+    private function requestHousekeepingCleaning(int $roomId, int $actorUserId): void
+    {
+        try {
+            (new HousekeepingService())->requestCleaning(
+                $roomId,
+                $actorUserId,
+                null,
+                'checkout'
+            );
+        } catch (\Throwable $e) {
+            @file_put_contents(
+                LOG_PATH . '/php-errors.log',
+                '[' . date('Y-m-d H:i:s') . '] HK task creation after checkout failed: '
+                    . $e->getMessage() . PHP_EOL,
+                FILE_APPEND | LOCK_EX
+            );
+        }
     }
 }
