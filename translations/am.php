@@ -6,7 +6,7 @@ declare(strict_types=1);
  * translations/am.php
  * =========================================================
  * Amharic (አማርኛ) translation file.
- * Same keys as translations/en.php — 431 keys total.
+ * Same keys as translations/en.php
  * =========================================================
  */
 
@@ -44,6 +44,7 @@ return [
     'nav.payments'           => 'ክፍያዎች',
     'nav.invoices'           => 'ደረሰኞች',
     'nav.housekeeping'       => 'የክፍል ጽዳት',
+    'nav.my_tasks'           => 'የእኔ ተግባሮች',
     'nav.maintenance'        => 'ጥገና',
     'nav.reports'            => 'ሪፖርቶች',
     'nav.staff'              => 'ሠራተኞች',
@@ -78,7 +79,7 @@ return [
     'auth.unauthorized'      => 'ይህን ገጽ ለማግኘት ፈቃድ የለዎትም።',
     'auth.required'          => 'ይህን ገጽ ለማየት መግባት ያስፈልጋል።',
 
-        // ---------- Time Ago ----------
+    // ---------- Time Ago ----------
     'time.seconds_ago' => ':n ሰከንድ በፊት',
     'time.minutes_ago' => ':n ደቂቃ በፊት',
     'time.hours_ago'   => ':n ሰዓት በፊት',
@@ -151,8 +152,7 @@ return [
     'validation.unique'      => 'ይህ እሴት አስቀድሞ ጥቅም ላይ ውሏል።',
     'validation.password_weak' => 'የይለፍ ቃል በጣም ደካማ ነው። ቢያንስ 8 ፊደሎችን ከፊደልና ቁጥር ጋር ይጠቀሙ።',
     'validation.password_mismatch' => 'የይለፍ ቃሎች አይመሳሰሉም።',
-
-        'validation.invalid'     => 'ይህ እሴት ትክክል አይደለም።',
+    'validation.invalid'     => 'ይህ እሴት ትክክል አይደለም።',
     'validation.in'          => 'ይህ እሴት አይፈቀድም።',
     'validation.exists'      => 'ይህ እሴት አይገኝም።',
     'validation.min_value'   => 'እሴቱ ቢያንስ :min መሆን አለበት።',
@@ -193,6 +193,7 @@ return [
     'rooms.room_type'        => 'የክፍል ዓይነት',
     'rooms.status'           => 'የክፍል ሁኔታ',
     'rooms.housekeeping_status' => 'የጽዳት ሁኔታ',
+    'rooms.hk.label'         => 'የክፍል ጽዳት',
     'rooms.status.available' => 'ነጻ',
     'rooms.status.reserved'  => 'የተያዘ',
     'rooms.status.occupied'  => 'የተያዘ በእንግዳ',
@@ -208,12 +209,9 @@ return [
     'rooms.created'          => 'ክፍል በተሳካ ሁኔታ ተፈጥሯል።',
     'rooms.updated'          => 'ክፍል በተሳካ ሁኔታ ተስተካክሏል።',
     'rooms.deleted'          => 'ክፍል በተሳካ ሁኔታ ጠፍቷል።',
+    'rooms.deactivated'      => 'ክፍል ተሰናክሏል (ንቁ ቦታ ማስያዞች አሉት)።',
     'rooms.not_found'        => 'ክፍል አልተገኘም።',
     'rooms.number_exists'    => 'በዚህ ቁጥር ያለ ክፍል አስቀድሞ አለ።',
-
-        'rooms.delete_confirm'         => 'ይህን ክፍል ማጥፋት ይፈልጋሉ?',
-            'rooms.delete_confirm'         => 'ይህን ክፍል ማጥፋት ይፈልጋሉ?',
-    'rooms.deactivated'            => 'ክፍል ተሰናክሏል (ንቁ ቦታ ማስያዞች አሉት)።',
 
     // ---------- Room Types ----------
     'room_types.title'       => 'የክፍል ዓይነቶች',
@@ -227,8 +225,7 @@ return [
     'room_types.add'         => 'የክፍል ዓይነት ጨምር',
     'room_types.edit'        => 'የክፍል ዓይነት አስተካክል',
     'room_types.delete_confirm' => 'ይህን የክፍል ዓይነት ማጥፋት ይፈልጋሉ?',
-
-        'room_types.not_found'                => 'የክፍል ዓይነት አልተገኘም።',
+    'room_types.not_found'                => 'የክፍል ዓይነት አልተገኘም።',
     'room_types.cannot_delete_has_rooms'  => 'ይህን የክፍል ዓይነት ማጥፋት አይቻልም — አሁንም ክፍሎች ተመድበዋል።',
     'room_types.created'                  => 'የክፍል ዓይነት በተሳካ ሁኔታ ተፈጥሯል።',
     'room_types.updated'                  => 'የክፍል ዓይነት በተሳካ ሁኔታ ተስተካክሏል።',
@@ -237,19 +234,15 @@ return [
     'room_types.active'                   => 'ንቁ',
     'room_types.inactive'                 => 'የተሰናከለ',
 
-        'room_types.delete_confirm'           => 'ይህን የክፍል ዓይነት ማሰናከል ይፈልጋሉ?',
-
     // ---------- Floors ----------
     'floors.title'           => 'ፎቆች',
     'floors.number'          => 'የፎቅ ቁጥር',
     'floors.name'            => 'የፎቅ ስም',
     'floors.add'             => 'ፎቅ ጨምር',
     'floors.edit'            => 'ፎቅ አስተካክል',
-
-        'floors.not_found'                => 'ፎቅ አልተገኘም።',
+    'floors.not_found'                => 'ፎቅ አልተገኘም።',
     'floors.cannot_delete_has_rooms'  => 'ይህን ፎቅ ማጥፋት አይቻልም — አሁንም ክፍሎች አሉበት።',
-
-        'floors.delete_confirm'           => 'ይህን ፎቅ ማጥፋት ይፈልጋሉ?',
+    'floors.delete_confirm'           => 'ይህን ፎቅ ማጥፋት ይፈልጋሉ?',
 
     // ---------- Amenities ----------
     'amenities.title'        => 'አገልግሎቶች',
@@ -295,20 +288,17 @@ return [
     'guests.id_type.other'   => 'ሌላ',
     'guests.emergency_name'  => 'የአደጋ ጊዜ ተጠሪ ስም',
     'guests.emergency_phone' => 'የአደጋ ጊዜ ተጠሪ ስልክ',
-    'guests.created'         => 'እንግዳ በተሳካ ሁኔታ ተመዝግቧል።',
-    'guests.updated'         => 'የእንግዳ መረጃ በተሳካ ሁኔታ ተስተካክሏል።',
-    'guests.deleted'         => 'እንግዳ በተሳካ ሁኔታ ጠፍቷል።',
+    'guests.created'         => 'እንግዳ :name በተሳካ ሁኔታ ተመዝግቧል።',
+    'guests.updated'         => 'የእንግዳ :name መረጃ በተሳካ ሁኔታ ተስተካክሏል።',
+    'guests.deleted'         => 'እንግዳ ጠፍቷል።',
     'guests.not_found'       => 'እንግዳ አልተገኘም።',
     'guests.phone_exists'    => 'በዚህ ስልክ ቁጥር ያለ እንግዳ አስቀድሞ አለ።',
-
-        'guests.possible_duplicate' => 'ሊሆን የሚችል ተደጋጋሚ፡ :name (:no) ቀድሞውኑ ይህን ስልክ ቁጥር ይጠቀማል።',
+    'guests.possible_duplicate' => 'ሊሆን የሚችል ተደጋጋሚ፡ :name (:no) ቀድሞውኑ ይህን ስልክ ቁጥር ይጠቀማል።',
     'guests.create_failed'      => 'እንግዳውን ማስቀመጥ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
-
-        'guests.search_placeholder' => 'በስም፣ በስልክ፣ በኢሜይል ወይም በእንግዳ ቁጥር ይፈልጉ',
+    'guests.search_placeholder' => 'በስም፣ በስልክ፣ በኢሜይል ወይም በእንግዳ ቁጥር ይፈልጉ',
     'guests.delete_confirm'     => 'ይህን እንግዳ ማጥፋት ይፈልጋሉ?',
     'guests.soft_delete_hint'   => 'እንግዳው ይደበቃል ግን ለፋይናንስ ታሪክ ይቀመጣል።',
-
-        'guests.save_new'            => 'እንግዳ መዝግብ',
+    'guests.save_new'            => 'እንግዳ መዝግብ',
     'guests.section_identity'    => 'መለያ',
     'guests.section_contact'     => 'የመገኛ መረጃ',
     'guests.section_address'     => 'አድራሻ',
@@ -317,15 +307,10 @@ return [
     'guests.family_name_hint'    => 'ለውጭ እንግዶች',
     'guests.address_line_hint'   => 'መለያ ወይም የቤት መግለጫ',
     'guests.id_privacy_hint'     => 'የመታወቂያ ቁጥሮች በደህንነት ተቀምጠው ለተፈቀደላቸው ሰራተኞች ብቻ ሙሉ በሙሉ ይታያሉ።',
-
-        'guests.full_address'         => 'ሙሉ አድራሻ',
+    'guests.full_address'         => 'ሙሉ አድራሻ',
     'guests.id_visible_hint'      => 'የእንግዳ ዝርዝርን ለማየት ፈቃድ ስላለዎት መታወቂያው እዚህ ይታያል።',
     'guests.reservation_history'  => 'የቦታ ማስያዝ ታሪክ',
     'guests.no_reservations'      => 'ለዚህ እንግዳ እስካሁን ቦታ ማስያዝ የለም።',
-
-        'guests.created'               => 'እንግዳ :name በተሳካ ሁኔታ ተመዝግቧል።',
-    'guests.updated'               => 'የእንግዳ :name መረጃ በተሳካ ሁኔታ ተስተካክሏል።',
-    'guests.deleted'               => 'እንግዳ ጠፍቷል።',
 
     // ---------- Reservations ----------
     'reservations.title'     => 'ቦታ ማስያዝ',
@@ -356,9 +341,11 @@ return [
     'reservations.status.checked_out'=> 'ወጥቷል',
     'reservations.status.cancelled'  => 'ተሰርዟል',
     'reservations.status.no_show'    => 'አልመጣም',
-    'reservations.created'   => 'ቦታ ማስያዝ በተሳካ ሁኔታ ተፈጥሯል።',
-    'reservations.updated'   => 'ቦታ ማስያዝ በተሳካ ሁኔታ ተስተካክሏል።',
+    'reservations.created'   => 'ቦታ ማስያዝ :no በተሳካ ሁኔታ ተፈጥሯል።',
+    'reservations.updated'   => 'ቦታ ማስያዝ :no በተሳካ ሁኔታ ተስተካክሏል።',
     'reservations.cancelled' => 'ቦታ ማስያዝ ተሰርዟል።',
+    'reservations.confirmed' => 'ቦታ ማስያዝ ተረጋግጧል።',
+    'reservations.no_show_marked' => 'ቦታ ማስያዝ "አልመጣም" ተብሎ ምልክት ተደርጓል።',
     'reservations.checked_in'  => 'እንግዳ በተሳካ ሁኔታ ገብቷል።',
     'reservations.checked_out' => 'እንግዳ በተሳካ ሁኔታ ወጥቷል።',
     'reservations.not_found' => 'ቦታ ማስያዝ አልተገኘም።',
@@ -366,21 +353,17 @@ return [
     'reservations.invalid_dates'  => 'የመውጫ ቀን ከመግቢያ ቀን በኋላ መሆን አለበት።',
     'reservations.checkout_before_checkin' => 'መውጫ ከመግቢያ በፊት ሊሆን አይችልም።',
     'reservations.no_rooms_available' => 'በተመረጡት ቀናት ነጻ ክፍል የለም።',
-
-        'reservations.room_inactive'              => 'ይህ ክፍል በአሁኑ ጊዜ ለቦታ ማስያዝ አይገኝም።',
+    'reservations.room_inactive'              => 'ይህ ክፍል በአሁኑ ጊዜ ለቦታ ማስያዝ አይገኝም።',
     'reservations.room_type_inactive'         => 'ይህ የክፍል ዓይነት በአሁኑ ጊዜ አይገኝም።',
     'reservations.exceeds_capacity'           => 'የእንግዶች ቁጥር ከዚህ የክፍል ዓይነት አቅም ይበልጣል።',
     'reservations.create_failed'              => 'ቦታ ማስያዝ ማድረግ አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
     'reservations.cannot_cancel_after_checkin'=> 'ከመግቢያ በኋላ ቦታ ማስያዝን ማሰረዝ አይቻልም።',
     'reservations.invalid_transition'         => 'ይህ የሁኔታ ለውጥ ለዚህ ቦታ ማስያዝ አይፈቀድም።',
-
-        'reservations.find_availability' => 'ቦታ ፈልግ',
+    'reservations.find_availability' => 'ቦታ ፈልግ',
     'reservations.search_placeholder'=> 'በቦታ ማስያዝ ቁጥር፣ በእንግዳ ስም ወይም በስልክ ይፈልጉ',
     'reservations.no_reservations'   => 'ቦታ ማስያዞች አልተገኙም።',
     'reservations.cancel'            => 'ቦታ ማስያዝ ሰርዝ',
     'reservations.cancel_hint'       => 'ቦታ ማስያዙ እንደተሰረዘ ምልክት ይደረጋል ግን ለመዝገብ ይቀመጣል።',
-
-        'reservations.edit'                      => 'ቦታ ማስያዝን አስተካክል',
     'reservations.select_guest'              => 'እንግዳ ይምረጡ',
     'reservations.select_room'               => 'ክፍል ይምረጡ',
     'reservations.room_hint'                 => 'ንቁ የሆኑ እና በጥገና ላይ ያልሆኑ ክፍሎች ብቻ ይታያሉ።',
@@ -392,20 +375,12 @@ return [
     'reservations.pricing_hint'              => 'መጠኖች በሰርቨር በኩል በሚቀመጡበት ጊዜ እንደገና ይሰላሉ።',
     'reservations.save_new'                  => 'ቦታ ማስያዝ ፍጠር',
     'reservations.locked_hint'               => 'ይህ ቦታ ማስያዝ አስቀድሞ ገብቷል። ዋና መስኮች ተቆልፈዋል፤ ማስታወሻ እና ቅናሽ ብቻ ማስተካከል ይቻላል።',
-
-        'reservations.availability_prompt'       => 'ነጻ ክፍሎችን ይፈልጉ',
+    'reservations.availability_prompt'       => 'ነጻ ክፍሎችን ይፈልጉ',
     'reservations.availability_prompt_hint'  => 'የመግቢያ እና የመውጫ ቀናት ይምረጡ ከዚያ "ፈልግ" ን ይጫኑ።',
     'reservations.available_summary'         => ':count ክፍል(ዎች) ከ :from እስከ :to ነጻ ናቸው',
-    'reservations.no_rooms_available'        => 'ነጻ ክፍሎች የሉም',
     'reservations.try_different_dates'       => 'የተለያዩ ቀናት ወይም የተለያየ የክፍል ዓይነት ይሞክሩ።',
     'reservations.book_this'                 => 'ይህን ክፍል ያስይዙ',
-
-        'reservations.created'                => 'ቦታ ማስያዝ :no በተሳካ ሁኔታ ተፈጥሯል።',
-    'reservations.updated'                => 'ቦታ ማስያዝ :no በተሳካ ሁኔታ ተስተካክሏል።',
-    'reservations.cancelled'              => 'ቦታ ማስያዝ ተሰርዟል።',
-    'reservations.confirmed'              => 'ቦታ ማስያዝ ተረጋግጧል።',
-    'reservations.no_show_marked'         => 'ቦታ ማስያዝ "አልመጣም" ተብሎ ምልክት ተደርጓል።',
-        'reservations.update_failed'          => 'ቦታ ማስያዙን ማስተካከል አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
+    'reservations.update_failed'          => 'ቦታ ማስያዙን ማስተካከል አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
 
     // ---------- Check-in / Check-out ----------
     'checkin.title'          => 'መግቢያ',
@@ -413,8 +388,15 @@ return [
     'checkin.guest_arrived'  => 'እንግዳ ደርሷል',
     'checkin.verify_id'      => 'የመታወቂያ ሰነድ ያረጋግጡ',
     'checkin.record_payment' => 'የመግቢያ ክፍያ ይመዝግቡ (አማራጭ)',
-    'checkin.success'        => 'እንግዳ በ :time ገብቷል።',
+    'checkin.success'        => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
     'checkin.already_checked_in' => 'ይህ እንግዳ አስቀድሞ ገብቷል።',
+    'checkin.already_checked_out'   => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
+    'checkin.room_not_ready'        => 'ክፍሉ ለመግቢያ ዝግጁ አይደለም።',
+    'checkin.room_dirty'            => 'ክፍሉ አልጸዳም። በመጀመሪያ የጽዳት ሰራተኞች እንዲጨርሱ ይጠይቁ።',
+    'checkin.room_not_found'        => 'ክፍሉ የለም።',
+    'checkin.too_early'             => 'ለመግቢያ በጣም ቀደም ነው — እንግዳው ገና አልደረሰም።',
+    'checkin.too_late'              => 'የዚህ ቦታ ማስያዝ የመግቢያ ጊዜ አልፏል።',
+    'checkin.invalid_status'        => 'ይህ ቦታ ማስያዝ ለመግቢያ በሚፈቅድ ሁኔታ አይደለም።',
 
     'checkout.title'         => 'መውጫ',
     'checkout.confirm'       => 'መውጫን አረጋግጥ',
@@ -428,29 +410,14 @@ return [
     'checkout.amount_paid'   => 'የተከፈለ መጠን',
     'checkout.remaining'     => 'ቀሪ ሂሳብ',
     'checkout.record_payment' => 'የመጨረሻ ክፍያ ይመዝግቡ',
-    'checkout.success'       => 'እንግዳ ወጥቷል። ደረሰኝ :invoice_no ተፈጥሯል።',
-    'checkout.not_checked_in' => 'ይህ እንግዳ አሁን አልገባም።',
-
-        'checkin.already_checked_out'   => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
-    'checkin.room_not_ready'        => 'ክፍሉ ለመግቢያ ዝግጁ አይደለም።',
-    'checkin.room_dirty'            => 'ክፍሉ አልጸዳም። በመጀመሪያ የጽዳት ሰራተኞች እንዲጨርሱ ይጠይቁ።',
-    'checkin.room_not_found'        => 'ክፍሉ የለም።',
-    'checkin.too_early'             => 'ለመግቢያ በጣም ቀደም ነው — እንግዳው ገና አልደረሰም።',
-    'checkin.too_late'              => 'የዚህ ቦታ ማስያዝ የመግቢያ ጊዜ አልፏል።',
-    'checkin.invalid_status'        => 'ይህ ቦታ ማስያዝ ለመግቢያ በሚፈቅድ ሁኔታ አይደለም።',
-    'checkin.success'               => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
-
-        'checkout.not_checked_in'      => 'ይህ ቦታ ማስያዝ አሁን አልገባም።',
+    'checkout.not_checked_in'      => 'ይህ ቦታ ማስያዝ አሁን አልገባም።',
     'checkout.already_checked_out' => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
     'checkout.cancelled'           => 'ይህ ቦታ ማስያዝ ተሰርዟል።',
     'checkout.no_show'             => 'ይህ ቦታ ማስያዝ "አልመጣም" ተብሎ ምልክት ተደርጓል።',
     'checkout.invoice_failed'      => 'ደረሰኝ ማዘጋጀት አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
     'checkout.success'             => 'እንግዳ :name ወጥቷል። ደረሰኝ :invoice ተፈጥሯል።',
     'checkout.with_balance'        => 'እንግዳ ወጥቷል። ያልተከፈለ ቀሪ ሂሳብ፡ ETB :amount።',
-
-    'checkout.balance_warning' => 'እንግዳው ያልተከፈለ ቀሪ ሂሳብ :amount አለው። እባክዎ ከመውጣቱ በፊት ክፍያውን ይሰብስቡ።',
-
-    'checkout.balance_warning' => 'እንግዳው ያልተከፈለ ቀሪ ሂሳብ :amount አለው። እባክዎ ከመውጣቱ በፊት ክፍያውን ይሰብስቡ።',
+    'checkout.balance_warning'     => 'እንግዳው ያልተከፈለ ቀሪ ሂሳብ :amount አለው። እባክዎ ከመውጣቱ በፊት ክፍያውን ይሰብስቡ።',
 
     // ---------- Services ----------
     'services.title'         => 'የሆቴል አገልግሎቶች',
@@ -462,8 +429,7 @@ return [
     'services.attached'      => 'አገልግሎት በተሳካ ሁኔታ ተጨምሯል።',
     'services.detached'      => 'አገልግሎት ተወግዷል።',
     'services.attached_list' => 'የተያያዙ አገልግሎቶች',
-
-        'services.service_date'    => 'ቀን',
+    'services.service_date'    => 'ቀን',
     'services.added_by'        => 'ያከለው',
     'services.empty'           => 'እስካሁን ምንም አገልግሎት አልተጨመረም።',
     'services.no_available'    => 'ምንም ንቁ አገልግሎቶች የሉም።',
@@ -491,12 +457,11 @@ return [
     'payments.recorded'      => 'ክፍያ በተሳካ ሁኔታ ተመዝግቧል።',
     'payments.amount_exceeds_balance' => 'የክፍያ መጠን ከቀሪ ሂሳብ ይበልጣል።',
     'payments.invalid_amount' => 'ትክክለኛ አዎንታዊ መጠን ያስገቡ።',
-
-        'payments.invalid_method'  => 'እባክዎ ትክክለኛ የክፍያ ዘዴ ይምረጡ።',
+    'payments.invalid_method'  => 'እባክዎ ትክክለኛ የክፍያ ዘዴ ይምረጡ።',
     'payments.already_settled' => 'ይህ ደረሰኝ ምንም ያልተከፈለ ቀሪ የለውም።',
     'payments.settled'         => 'ደረሰኙ ሙሉ በሙሉ ተከፍሏል።',
+    'payments.not_found'        => 'ክፍያ አልተገኘም።',
 
-        'payments.not_found'        => 'ክፍያ አልተገኘም።',
     'refund.title'              => 'ክፍያ መመለስ',
     'refund.button'             => 'መልስ',
     'refund.reason'             => 'የመመለሻ ምክንያት',
@@ -510,7 +475,7 @@ return [
     'refund.payments_title'     => 'ክፍያዎች',
     'refund.no_payments'        => 'እስካሁን ምንም ክፍያ አልተመዘገበም።',
 
-        'transfer.title'              => 'ክፍል ለውጥ',
+    'transfer.title'              => 'ክፍል ለውጥ',
     'transfer.select_new_room'    => 'አዲስ ክፍል ይምረጡ',
     'transfer.reason'             => 'የለውጥ ምክንያት',
     'transfer.reason_placeholder' => 'ለምሳሌ፦ ኤሲ አይሰራም፣ እንግዳ ማሻሻያ ጠይቋል…',
@@ -541,22 +506,7 @@ return [
     'invoices.download_pdf'  => 'PDF አውርድ',
     'invoices.generated'     => 'ደረሰኝ :invoice_no ተፈጥሯል።',
     'invoices.not_found'     => 'ደረሰኝ አልተገኘም።',
-
-        'invoices.col_status'          => 'ሁኔታ',
-    'invoices.status_paid'         => 'ተከፍሏል',
-    'invoices.status_partial'      => 'በከፊል ተከፍሏል',
-    'invoices.status_unpaid'       => 'አልተከፈለም',
-    'invoices.stat_total'          => 'ጠቅላላ ደረሰኞች',
-    'invoices.stat_paid'           => 'ሙሉ በሙሉ የተከፈሉ',
-    'invoices.stat_partial'        => 'በከፊል የተከፈሉ',
-    'invoices.stat_outstanding'    => 'ያልተከፈለ ጠቅላላ',
-    'invoices.empty'               => 'ደረሰኞች አልተገኙም።',
-    'invoices.search_placeholder'  => 'ደረሰኝ ቁጥር፣ የቦታ ማስያዣ ቁጥር፣ የእንግዳ ስም፣ ስልክ',
-    'invoices.date_from'           => 'ከ',
-    'invoices.date_to'             => 'እስከ',
-        'invoices.thank_you'           => 'እኛ ጋር ስለቆዩ እናመሰግናለን።',
-
-        'invoices.col_no'              => 'ደረሰኝ ቁጥር',
+    'invoices.col_no'              => 'ደረሰኝ ቁጥር',
     'invoices.col_issued'          => 'የተሰጠበት ቀን',
     'invoices.col_guest'           => 'እንግዳ',
     'invoices.col_room'            => 'ክፍል',
@@ -572,6 +522,10 @@ return [
     'invoices.stat_partial'        => 'በከፊል የተከፈሉ',
     'invoices.stat_outstanding'    => 'ያልተከፈለ ጠቅላላ',
     'invoices.empty'               => 'ደረሰኞች አልተገኙም።',
+    'invoices.search_placeholder'  => 'ደረሰኝ ቁጥር፣ የቦታ ማስያዣ ቁጥር፣ የእንግዳ ስም፣ ስልክ',
+    'invoices.date_from'           => 'ከ',
+    'invoices.date_to'             => 'እስከ',
+    'invoices.thank_you'           => 'እኛ ጋር ስለቆዩ እናመሰግናለን።',
     'invoices.view'                => 'እይ',
     'invoices.back_to_reservations' => 'ወደ ቦታ ማስያዣዎች ተመለስ',
 
@@ -579,6 +533,9 @@ return [
     'housekeeping.title'     => 'የክፍል ጽዳት',
     'housekeeping.board'     => 'የጽዳት ሰሌዳ',
     'housekeeping.assigned'  => 'የተመደበው',
+    'housekeeping.assigned_ok' => 'ምደባ ተቀምጧል።',
+    'housekeeping.status_updated' => 'የክፍል :room ሁኔታ ተስተካክሏል።',
+    'housekeeping.unassigned' => 'ምደባ ተሰርዟል።',
     'housekeeping.task.cleaning'   => 'ጽዳት',
     'housekeeping.task.inspection' => 'ምርመራ',
     'housekeeping.task.turndown'   => 'የማደሪያ ዝግጅት',
@@ -590,6 +547,37 @@ return [
     'housekeeping.mark_dirty'    => 'የቆሸሸ ብለህ ምልክት አድርግ',
     'housekeeping.mark_cleaning' => 'በመጽዳት ላይ ብለህ ምልክት አድርግ',
     'housekeeping.mark_inspected'=> 'የተመረመረ ብለህ ምልክት አድርግ',
+
+    // Phase 22 — workflow
+    'housekeeping.my_tasks'           => 'የእኔ ተግባሮች',
+    'housekeeping.room_history'       => 'የክፍል ታሪክ',
+    'housekeeping.active_task'        => 'ንቁ ተግባር',
+    'housekeeping.task_type'          => 'የተግባር አይነት',
+    'housekeeping.assigned_to'        => 'የተመደበው',
+    'housekeeping.created'            => 'የተፈጠረበት',
+    'housekeeping.completed'          => 'የተጠናቀቀበት',
+    'housekeeping.no_tasks'           => 'ክፍት ተግባሮች የሉዎትም። ጥሩ ሥራ!',
+    'housekeeping.no_active_task'     => 'ለዚህ ክፍል ንቁ ተግባር የለም።',
+    'housekeeping.no_history'         => 'እስካሁን ለዚህ ክፍል የተግባር ታሪክ የለም።',
+    'housekeeping.reject_room'        => 'ክፍል',
+    'housekeeping.reject_reason'      => 'የውድቅ ምክንያት',
+    'housekeeping.reject_reason_help' => 'ቢያንስ 5 ፊደሎች። ለቤት ውስጥ ሠራተኛው ይታያል።',
+    'housekeeping.action.start'       => 'ጀምር',
+    'housekeeping.action.complete'    => 'ጨርስ',
+    'housekeeping.action.inspect'     => 'ተቆጣጣሪ',
+    'housekeeping.action.reject'      => 'ውድቅ አድርግ',
+    'housekeeping.action.started'     => 'ተግባር ተጀምሯል።',
+    'housekeeping.action.completed'   => 'ጽዳት ተጠናቀቀ። የቁጥጥር ተግባር ተፈጥሯል።',
+    'housekeeping.action.inspected'   => 'ቁጥጥር ጸድቋል። ክፍሉ ዝግጁ ነው።',
+    'housekeeping.action.rejected'    => 'ቁጥጥር ውድቅ ተደርጓል። ክፍሉ ለዳግም ጽዳት ተመላሽ ሆኗል።',
+    'housekeeping.err_not_found'      => 'ተግባሩ አልተገኘም።',
+    'housekeeping.err_room_not_found' => 'ክፍሉ አልተገኘም።',
+    'housekeeping.err_invalid_type'   => 'ይህ እርምጃ ለዚህ የተግባር አይነት አይተገበርም።',
+    'housekeeping.err_invalid_status' => 'ተግባሩ ለዚህ እርምጃ በትክክለኛ ሁኔታ አይደለም።',
+    'housekeeping.err_not_assigned'   => 'እርስዎ ለዚህ ተግባር አልተመደቡም።',
+    'housekeeping.err_invalid_room_state' => 'ክፍሉ በሚጠበቀው የጽዳት ሁኔታ አይደለም።',
+    'housekeeping.err_reason_required' => 'ቢያንስ 5 ፊደሎች ያለው ምክንያት ያስፈልጋል።',
+    'housekeeping.err_already_active' => 'ለዚህ ክፍል ንቁ የጽዳት ተግባር አስቀድሞ አለ።',
 
     // ---------- Maintenance ----------
     'maintenance.title'      => 'የጥገና ሪፖርቶች',
@@ -606,8 +594,7 @@ return [
     'maintenance.status.cancelled'   => 'ተሰርዟል',
     'maintenance.reported'   => 'ችግር ተመዝግቧል።',
     'maintenance.resolved'   => 'ችግር ተፈትቷል።',
-
-        'maintenance.not_found'              => 'የጥገና ሪፖርት አልተገኘም።',
+    'maintenance.not_found'              => 'የጥገና ሪፖርት አልተገኘም።',
     'maintenance.invalid_transition'     => 'ይህ እርምጃ ለዚህ ሪፖርት ሁኔታ አይፈቀድም።',
     'maintenance.cancel_reason_required' => 'እባክዎ የመሰረዝ ምክንያት ይስጡ።',
     'maintenance.created'                => 'የጥገና ሪፖርት በተሳካ ሁኔታ ተመዝግቧል።',
@@ -634,7 +621,7 @@ return [
     'reports.date_to'        => 'እስከ ቀን',
     'reports.generate'       => 'ሪፖርት አውጣ',
     'reports.no_data'        => 'በተመረጠው ጊዜ ውስጥ መረጃ የለም።',
-        'reports.preset_today'           => 'ዛሬ',
+    'reports.preset_today'           => 'ዛሬ',
     'reports.preset_week'            => 'ይህ ሳምንት',
     'reports.preset_month'           => 'ይህ ወር',
     'reports.preset_ytd'             => 'ከዓመት መጀመሪያ',
@@ -685,7 +672,7 @@ return [
     'users.updated'          => 'ተጠቃሚ በተሳካ ሁኔታ ተስተካክሏል።',
     'users.deleted'          => 'ተጠቃሚ በተሳካ ሁኔታ ጠፍቷል።',
     'users.username_exists'  => 'ይህ የተጠቃሚ ስም አስቀድሞ ተይዟል።',
-        'users.new_title'              => 'ተጠቃሚ ፍጠር',
+    'users.new_title'              => 'ተጠቃሚ ፍጠር',
     'users.edit_title'             => 'ተጠቃሚ አስተካክል',
     'users.password'               => 'የይለፍ ቃል',
     'users.password_help'          => 'የአሁኑን የይለፍ ቃል ለማቆየት ባዶ ይተዉት።',
@@ -715,6 +702,10 @@ return [
     'users.err_last_admin'         => 'የመጨረሻውን ንቁ አስተዳዳሪ መለወጥ አይቻልም። በመጀመሪያ ሌላ አስተዳዳሪ ይሹሙ።',
     'users.err_self_demote'        => 'የራስዎን ሚና መለወጥ አይችሉም።',
     'users.err_self_disable'       => 'የራስዎን መለያ ማሰናከል አይችሉም።',
+    'roles.title'            => 'ሚናዎች እና ፈቃዶች',
+    'roles.name'             => 'የሚና ስም',
+    'roles.code'             => 'ኮድ',
+    'roles.permissions'      => 'ፈቃዶች',
     'roles.edit_title'             => 'የሚና ፈቃዶችን አስተካክል',
     'roles.matrix_title'           => 'የፈቃድ ማትሪክስ',
     'roles.col_permission_count'   => 'ፈቃዶች',
@@ -732,11 +723,6 @@ return [
     'roles.legend_note'            => 'አስተዳዳሪዎች ሁልጊዜ ሁሉንም ፈቃዶች አላቸው።',
     'roles.select_all'             => 'ሁሉንም ምረጥ',
     'roles.select_none'            => 'ሁሉንም አትምረጥ',
-
-    'roles.title'            => 'ሚናዎች እና ፈቃዶች',
-    'roles.name'             => 'የሚና ስም',
-    'roles.code'             => 'ኮድ',
-    'roles.permissions'      => 'ፈቃዶች',
 
     // ---------- Settings ----------
     'settings.title'         => 'ቅንብሮች',

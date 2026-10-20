@@ -1730,9 +1730,10 @@ try {
         $staff    = $svc->staffOptions();
         $activity = $svc->recentActivity(15);
 
-        $canUpdate = \App\Core\Auth::can('housekeeping.update');
-        $canAssign = \App\Core\Auth::can('housekeeping.update');
-        $canReport = \App\Core\Auth::can('maintenance.create');
+        $canUpdate  = \App\Core\Auth::can('housekeeping.update');
+        $canAssign  = \App\Core\Auth::can('housekeeping.update');
+        $canReport  = \App\Core\Auth::can('maintenance.create');
+        $canInspect = \App\Core\Auth::can('housekeeping.inspect');
 
         require BASE_PATH . '/views/housekeeping/board.php';
         exit;
@@ -2207,6 +2208,147 @@ try {
                 flash('error', t('roles.err_' . $e->reason));
             }
             redirect('/roles/' . $id);
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10n. Housekeeping workflow (Phase 22)
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/housekeeping/my') {
+        require_permission('housekeeping.view');
+
+        $currentUserId = (int) (\App\Core\Auth::id() ?? 0);
+        $svc           = new \App\Services\HousekeepingService();
+        $tasks         = $svc->myTasks($currentUserId);
+
+        $canUpdate  = \App\Core\Auth::can('housekeeping.update');
+        $canInspect = \App\Core\Auth::can('housekeeping.inspect');
+
+        require BASE_PATH . '/views/housekeeping/my_tasks.php';
+        exit;
+    }
+
+    if ($method === 'GET') {
+        $params = match_route('/housekeeping/room/{id}', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.view');
+
+            $roomId = (int) $params['id'];
+            $rooms  = new \App\Repositories\RoomRepository(db());
+            $room   = $rooms->findByIdWithRelations($roomId);
+
+            if ($room === null) { error_page(404); }
+
+            $svc        = new \App\Services\HousekeepingService();
+            $history    = $svc->roomHistory($roomId);
+            $taskRepo   = new \App\Repositories\HousekeepingTaskRepository(db());
+            $activeTask = $taskRepo->activeForRoom($roomId);
+
+            $canUpdate  = \App\Core\Auth::can('housekeeping.update');
+            $canInspect = \App\Core\Auth::can('housekeeping.inspect');
+
+            require BASE_PATH . '/views/housekeeping/room_detail.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/task/{id}/start', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $taskId  = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc = new \App\Services\HousekeepingService();
+            try {
+                $svc->startTask($taskId, $actorId);
+                flash('success', t('housekeeping.action.started'));
+            } catch (\App\Exceptions\HousekeepingException $e) {
+                flash('error', t('housekeeping.err_' . $e->reason));
+            }
+            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/task/{id}/complete', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $taskId  = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $notes   = trim((string) ($_POST['notes'] ?? ''));
+
+            $svc = new \App\Services\HousekeepingService();
+            try {
+                $svc->completeCleaning($taskId, $actorId, $notes !== '' ? $notes : null);
+                flash('success', t('housekeeping.action.completed'));
+            } catch (\App\Exceptions\HousekeepingException $e) {
+                flash('error', t('housekeeping.err_' . $e->reason));
+            }
+            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/task/{id}/inspect', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.inspect');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $taskId  = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $notes   = trim((string) ($_POST['notes'] ?? ''));
+
+            $svc = new \App\Services\HousekeepingService();
+            try {
+                $svc->inspect($taskId, $actorId, $notes !== '' ? $notes : null);
+                flash('success', t('housekeeping.action.inspected'));
+            } catch (\App\Exceptions\HousekeepingException $e) {
+                flash('error', t('housekeeping.err_' . $e->reason));
+            }
+            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/housekeeping/task/{id}/reject', $path);
+        if ($params !== null) {
+            require_permission('housekeeping.inspect');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $taskId  = (int) $params['id'];
+            $reason  = trim((string) ($_POST['reason'] ?? ''));
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc = new \App\Services\HousekeepingService();
+            try {
+                $svc->rejectInspection($taskId, $actorId, $reason);
+                flash('success', t('housekeeping.action.rejected'));
+            } catch (\App\Exceptions\HousekeepingException $e) {
+                flash('error', t('housekeeping.err_' . $e->reason));
+            }
+            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
         }
     }
 

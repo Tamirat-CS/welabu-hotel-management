@@ -202,4 +202,130 @@ final class HousekeepingTaskRepository extends Repository
             0
         );
     }
+
+    // -----------------------------------------------------------------
+    // Phase 22 — workflow helpers
+    // -----------------------------------------------------------------
+
+    /**
+     * Find a task by id, joined with room + assignee + creator.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findByIdWithMeta(int $taskId): ?array
+    {
+        return $this->db->fetchOne(
+            'SELECT t.*,
+                    r.room_number,
+                    r.housekeeping_status,
+                    r.status AS room_status,
+                    u.full_name  AS assigned_to_name,
+                    c.full_name  AS created_by_name
+               FROM housekeeping_tasks t
+               JOIN rooms r       ON r.id = t.room_id
+               LEFT JOIN users u  ON u.id = t.assigned_to
+               LEFT JOIN users c  ON c.id = t.created_by
+              WHERE t.id = ?
+              LIMIT 1',
+            [$taskId]
+        );
+    }
+
+    /**
+     * The most recent inspection task for a room, if any.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function pendingInspectionForRoom(int $roomId): ?array
+    {
+        return $this->db->fetchOne(
+            "SELECT t.*,
+                    u.full_name AS assigned_to_name
+               FROM housekeeping_tasks t
+               LEFT JOIN users u ON u.id = t.assigned_to
+              WHERE t.room_id = ?
+                AND t.task_type = 'inspection'
+              ORDER BY t.created_at DESC, t.id DESC
+              LIMIT 1",
+            [$roomId]
+        );
+    }
+
+    /**
+     * Mark an inspection task done, optionally appending a note.
+     */
+    public function completeInspection(int $taskId, ?string $notes = null): void
+    {
+        if ($notes !== null && $notes !== '') {
+            $this->db->execute(
+                "UPDATE housekeeping_tasks
+                    SET status = 'done',
+                        completed_at = ?,
+                        notes = CONCAT(COALESCE(notes, ''), IF(notes IS NULL OR notes = '', '', ' | '), ?)
+                  WHERE id = ?",
+                [date('Y-m-d H:i:s'), $notes, $taskId]
+            );
+            return;
+        }
+
+        $this->db->execute(
+            "UPDATE housekeeping_tasks
+                SET status = 'done',
+                    completed_at = ?
+              WHERE id = ?",
+            [date('Y-m-d H:i:s'), $taskId]
+        );
+    }
+
+    /**
+     * Reopen a finished task (used when an inspection is rejected).
+     * Sets status back to 'pending', clears completed_at, appends note.
+     */
+    public function reopen(int $taskId, ?string $notes = null): void
+    {
+        if ($notes !== null && $notes !== '') {
+            $this->db->execute(
+                "UPDATE housekeeping_tasks
+                    SET status = 'pending',
+                        completed_at = NULL,
+                        notes = CONCAT(COALESCE(notes, ''), IF(notes IS NULL OR notes = '', '', ' | '), ?)
+                  WHERE id = ?",
+                [$notes, $taskId]
+            );
+            return;
+        }
+
+        $this->db->execute(
+            "UPDATE housekeeping_tasks
+                SET status = 'pending',
+                    completed_at = NULL
+              WHERE id = ?",
+            [$taskId]
+        );
+    }
+
+    /**
+     * Open tasks (pending/in_progress) assigned to a specific user.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function myOpenTasks(int $userId, int $limit = 100): array
+    {
+        return $this->db->fetchAll(
+            "SELECT t.*,
+                    r.room_number,
+                    r.housekeeping_status,
+                    u.full_name AS assigned_to_name
+               FROM housekeeping_tasks t
+               JOIN rooms r      ON r.id = t.room_id
+               LEFT JOIN users u ON u.id = t.assigned_to
+              WHERE t.assigned_to = ?
+                AND t.status IN ('pending', 'in_progress')
+              ORDER BY
+                FIELD(t.status, 'in_progress', 'pending'),
+                t.created_at ASC
+              LIMIT " . (int) $limit,
+            [$userId]
+        );
+    }
 }

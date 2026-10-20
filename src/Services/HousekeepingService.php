@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services;
 
 use App\Core\Database;
+use App\Exceptions\HousekeepingException;
 use App\Repositories\HousekeepingTaskRepository;
 use App\Repositories\MaintenanceRepository;
 use App\Repositories\RoomRepository;
@@ -21,6 +22,12 @@ use App\Repositories\RoomRepository;
  *
  * Result shape:
  *   ['ok' => bool, 'errors' => array<string,string>, ...extra]
+ *
+ * Phase 22 adds an explicit task lifecycle:
+ *   requestCleaning → startTask → completeCleaning → inspect / rejectInspection
+ *
+ * Mutating methods wrap their DB writes in $this->db->transaction(...)
+ * so room + task state stays consistent.
  * =========================================================
  */
 final class HousekeepingService
@@ -61,14 +68,10 @@ final class HousekeepingService
      */
     public function getBoard(): array
     {
-        // Fetch all active rooms with joined room-type/floor
         $rooms = $this->rooms->findAllWithRelations(['is_active' => 1]);
 
-        // Rooms that currently have open maintenance reports
         $openMaint = array_flip($this->maintenance->roomsWithOpenReports());
 
-        // Pre-fetch all currently-active tasks for these rooms in one query
-        // (simple N+1 mitigation: one query, group in PHP)
         $activeTasks = [];
         if ($rooms !== []) {
             $rows = $this->db->fetchAll(
@@ -79,7 +82,6 @@ final class HousekeepingService
             );
             foreach ($rows as $row) {
                 $rid = (int) $row['room_id'];
-                // Keep the most recent per room (query returns all)
                 if (!isset($activeTasks[$rid])) {
                     $activeTasks[$rid] = $row;
                 }
@@ -97,7 +99,7 @@ final class HousekeepingService
             $rid  = (int) $room['id'];
             $hk   = (string) $room['housekeeping_status'];
 
-            $room['active_task']         = $activeTasks[$rid] ?? null;
+            $room['active_task']          = $activeTasks[$rid] ?? null;
             $room['has_open_maintenance'] = isset($openMaint[$rid]);
 
             if (!isset($grouped[$hk])) {
@@ -145,7 +147,6 @@ final class HousekeepingService
      */
     public function stats(): array
     {
-        $counts = $this->rooms->statusCounts();
         $hkCounts = $this->db->fetchAll(
             "SELECT housekeeping_status, COUNT(*) AS cnt
                FROM rooms
@@ -193,7 +194,7 @@ final class HousekeepingService
     }
 
     // =================================================================
-    // Writes
+    // Writes (existing — unchanged)
     // =================================================================
 
     /**
@@ -224,14 +225,9 @@ final class HousekeepingService
             ];
         }
 
-        $oldStatus = (string) $room['housekeeping_status'];
-
-        // Update the room's HK status
         $this->rooms->update($roomId, ['housekeeping_status' => $newStatus]);
 
-        // Log the transition
         if ($newStatus === 'clean' || $newStatus === 'inspected') {
-            // Complete active task if any, else log a done task
             $active = $this->tasks->activeForRoom($roomId);
             if ($active !== null) {
                 $this->tasks->markDone((int) $active['id']);
@@ -247,7 +243,6 @@ final class HousekeepingService
                 );
             }
         } elseif ($newStatus === 'dirty' || $newStatus === 'cleaning') {
-            // Only create a new task if none is active
             $active = $this->tasks->activeForRoom($roomId);
             if ($active === null) {
                 $this->tasks->logTask(
@@ -259,7 +254,6 @@ final class HousekeepingService
                     $notes
                 );
             } else {
-                // Update the existing active task's status accordingly
                 $this->db->execute(
                     'UPDATE housekeeping_tasks SET status = ? WHERE id = ?',
                     [$newStatus === 'cleaning' ? 'in_progress' : 'pending', (int) $active['id']]
@@ -276,7 +270,6 @@ final class HousekeepingService
 
     /**
      * Assign one or more rooms to a housekeeping staff member.
-     * Creates or updates the active task per room.
      *
      * @param array<int,int> $roomIds
      * @return array{ok:bool,errors:array<string,string>,assigned:int}
@@ -291,7 +284,6 @@ final class HousekeepingService
             ];
         }
 
-        // Validate the target staff member
         $staff = $this->db->fetchOne(
             "SELECT u.id
                FROM users u
@@ -322,7 +314,6 @@ final class HousekeepingService
             if ($active !== null) {
                 $this->tasks->assign((int) $active['id'], $assignedTo);
             } else {
-                // Open a new task with the assignment
                 $this->tasks->logTask(
                     $rid,
                     'cleaning',
@@ -353,5 +344,301 @@ final class HousekeepingService
 
         $this->tasks->assign((int) $active['id'], null);
         return ['ok' => true, 'errors' => []];
+    }
+
+    // =================================================================
+    // Phase 22 — explicit task lifecycle
+    // =================================================================
+
+    /**
+     * Idempotent: ensure a pending cleaning task exists for the room.
+     *
+     * Called by CheckOutService / RoomTransferService after they set
+     * rooms.housekeeping_status = 'dirty'.
+     *
+     * If an active cleaning task already exists, returns it unchanged.
+     *
+     * @param string $source  'checkout' | 'transfer' | 'manual' (for notes)
+     * @return array{ok:bool, task_id:int, created:bool}
+     * @throws HousekeepingException
+     */
+    public function requestCleaning(int $roomId, int $actorId, ?string $reason = null, string $source = 'manual'): array
+    {
+        $room = $this->rooms->findById($roomId);
+        if ($room === null) {
+            throw new HousekeepingException('room_not_found', null, $roomId);
+        }
+
+        $active = $this->tasks->activeForRoom($roomId);
+        if ($active !== null && (string) $active['task_type'] === 'cleaning') {
+            return ['ok' => true, 'task_id' => (int) $active['id'], 'created' => false];
+        }
+
+        $note = trim((string) $reason);
+        if ($note === '') {
+            $note = match ($source) {
+                'checkout' => 'Auto-created on checkout',
+                'transfer' => 'Auto-created on room transfer',
+                default    => 'Manual cleaning request',
+            };
+        }
+
+        $taskId = $this->tasks->logTask(
+            $roomId,
+            'cleaning',
+            'pending',
+            $actorId,
+            null,
+            $note
+        );
+
+        return ['ok' => true, 'task_id' => (int) $taskId, 'created' => true];
+    }
+
+    /**
+     * Start a cleaning task: pending → in_progress.
+     *
+     * Also sets the room's housekeeping_status to 'cleaning'.
+     *
+     * @throws HousekeepingException
+     */
+    public function startTask(int $taskId, int $actorId): array
+    {
+        $task = $this->tasks->findByIdWithMeta($taskId);
+        if ($task === null) {
+            throw new HousekeepingException('not_found', $taskId);
+        }
+
+        if ((string) $task['task_type'] !== 'cleaning') {
+            throw new HousekeepingException('invalid_type', $taskId, (int) $task['room_id']);
+        }
+
+        if ((string) $task['status'] !== 'pending') {
+            throw new HousekeepingException('invalid_status', $taskId, (int) $task['room_id']);
+        }
+
+        // Assignment check: actor must be assigned, OR have inspect permission (manager override).
+        $isAssigned = ((int) ($task['assigned_to'] ?? 0) === $actorId);
+        $isManager  = $this->actorCanInspect($actorId);
+        if (!$isAssigned && !$isManager) {
+            throw new HousekeepingException('not_assigned', $taskId, (int) $task['room_id']);
+        }
+
+        $roomId = (int) $task['room_id'];
+
+        $this->db->transaction(function () use ($taskId, $roomId): void {
+            $this->db->execute(
+                "UPDATE housekeeping_tasks SET status = 'in_progress' WHERE id = ?",
+                [$taskId]
+            );
+            $this->rooms->update($roomId, ['housekeeping_status' => 'cleaning']);
+        });
+
+        return ['ok' => true, 'task_id' => $taskId, 'room_id' => $roomId];
+    }
+
+    /**
+     * Complete a cleaning task: in_progress → done.
+     *
+     * Sets room housekeeping_status = 'clean' and AUTO-CREATES a
+     * pending inspection task for the room.
+     *
+     * @throws HousekeepingException
+     */
+    public function completeCleaning(int $taskId, int $actorId, ?string $notes = null): array
+    {
+        $task = $this->tasks->findByIdWithMeta($taskId);
+        if ($task === null) {
+            throw new HousekeepingException('not_found', $taskId);
+        }
+
+        if ((string) $task['task_type'] !== 'cleaning') {
+            throw new HousekeepingException('invalid_type', $taskId, (int) $task['room_id']);
+        }
+
+        if ((string) $task['status'] !== 'in_progress') {
+            throw new HousekeepingException('invalid_status', $taskId, (int) $task['room_id']);
+        }
+
+        $isAssigned = ((int) ($task['assigned_to'] ?? 0) === $actorId);
+        $isManager  = $this->actorCanInspect($actorId);
+        if (!$isAssigned && !$isManager) {
+            throw new HousekeepingException('not_assigned', $taskId, (int) $task['room_id']);
+        }
+
+        $roomId = (int) $task['room_id'];
+
+        // Room must be in 'cleaning' state to allow completion.
+        if ((string) $task['housekeeping_status'] !== 'cleaning') {
+            throw new HousekeepingException('invalid_room_state', $taskId, $roomId);
+        }
+
+        $inspectionId = 0;
+
+        $this->db->transaction(function () use ($taskId, $roomId, $actorId, $notes, &$inspectionId): void {
+            // 1. Close the cleaning task
+            $this->tasks->markDone($taskId);
+
+            // 2. Set room to clean
+            $this->rooms->update($roomId, ['housekeeping_status' => 'clean']);
+
+            // 3. Create the inspection task
+            $inspectionId = $this->tasks->logTask(
+                $roomId,
+                'inspection',
+                'pending',
+                $actorId,
+                null,
+                $notes
+            );
+        });
+
+        return [
+            'ok'            => true,
+            'task_id'       => $taskId,
+            'room_id'       => $roomId,
+            'inspection_id' => $inspectionId,
+        ];
+    }
+
+    /**
+     * Approve an inspection task: → done. Room becomes 'inspected'.
+     *
+     * @throws HousekeepingException
+     */
+    public function inspect(int $taskId, int $actorId, ?string $notes = null): array
+    {
+        $task = $this->tasks->findByIdWithMeta($taskId);
+        if ($task === null) {
+            throw new HousekeepingException('not_found', $taskId);
+        }
+
+        if ((string) $task['task_type'] !== 'inspection') {
+            throw new HousekeepingException('invalid_type', $taskId, (int) $task['room_id']);
+        }
+
+        if (!in_array((string) $task['status'], ['pending', 'in_progress'], true)) {
+            throw new HousekeepingException('invalid_status', $taskId, (int) $task['room_id']);
+        }
+
+        if (!$this->actorCanInspect($actorId)) {
+            throw new HousekeepingException('not_assigned', $taskId, (int) $task['room_id']);
+        }
+
+        $roomId = (int) $task['room_id'];
+
+        if ((string) $task['housekeeping_status'] !== 'clean') {
+            throw new HousekeepingException('invalid_room_state', $taskId, $roomId);
+        }
+
+        $this->db->transaction(function () use ($taskId, $roomId, $notes): void {
+            $this->tasks->completeInspection($taskId, $notes);
+            $this->rooms->update($roomId, ['housekeeping_status' => 'inspected']);
+        });
+
+        return ['ok' => true, 'task_id' => $taskId, 'room_id' => $roomId];
+    }
+
+    /**
+     * Reject an inspection: closes the inspection task, reopens a
+     * cleaning task, and sends the room back to 'dirty'.
+     *
+     * @throws HousekeepingException
+     */
+    public function rejectInspection(int $taskId, int $actorId, string $reason): array
+    {
+        $reason = trim($reason);
+        if (mb_strlen($reason) < 5) {
+            throw new HousekeepingException('reason_required', $taskId);
+        }
+
+        $task = $this->tasks->findByIdWithMeta($taskId);
+        if ($task === null) {
+            throw new HousekeepingException('not_found', $taskId);
+        }
+
+        if ((string) $task['task_type'] !== 'inspection') {
+            throw new HousekeepingException('invalid_type', $taskId, (int) $task['room_id']);
+        }
+
+        if (!in_array((string) $task['status'], ['pending', 'in_progress'], true)) {
+            throw new HousekeepingException('invalid_status', $taskId, (int) $task['room_id']);
+        }
+
+        if (!$this->actorCanInspect($actorId)) {
+            throw new HousekeepingException('not_assigned', $taskId, (int) $task['room_id']);
+        }
+
+        $roomId = (int) $task['room_id'];
+
+        if (!in_array((string) $task['housekeeping_status'], ['clean', 'inspected'], true)) {
+            throw new HousekeepingException('invalid_room_state', $taskId, $roomId);
+        }
+
+        $cleaningId = 0;
+
+        $this->db->transaction(function () use ($taskId, $roomId, $actorId, $reason, &$cleaningId): void {
+            // 1. Close inspection task with rejection note
+            $this->tasks->completeInspection($taskId, 'REJECTED: ' . $reason);
+
+            // 2. Reopen (or create) a cleaning task
+            $existing = $this->tasks->activeForRoom($roomId);
+            if ($existing !== null && (string) $existing['task_type'] === 'cleaning') {
+                $this->tasks->reopen((int) $existing['id'], 'Re-clean: ' . $reason);
+                $cleaningId = (int) $existing['id'];
+            } else {
+                $cleaningId = $this->tasks->logTask(
+                    $roomId,
+                    'cleaning',
+                    'pending',
+                    $actorId,
+                    null,
+                    'Re-clean after reject: ' . $reason
+                );
+            }
+
+            // 3. Room back to dirty
+            $this->rooms->update($roomId, ['housekeeping_status' => 'dirty']);
+        });
+
+        return [
+            'ok'          => true,
+            'task_id'     => $taskId,
+            'room_id'     => $roomId,
+            'cleaning_id' => $cleaningId,
+        ];
+    }
+
+    /**
+     * Open tasks assigned to a specific user.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function myTasks(int $userId): array
+    {
+        return $this->tasks->myOpenTasks($userId);
+    }
+
+    /**
+     * Full task history for one room.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function roomHistory(int $roomId): array
+    {
+        return $this->tasks->recentForRoom($roomId, 50);
+    }
+
+    // =================================================================
+    // Internal
+    // =================================================================
+
+    /**
+     * Is the actor allowed to approve/reject inspections?
+     * Uses Rbac::userCan with the housekeeping.inspect permission.
+     */
+    private function actorCanInspect(int $actorId): bool
+    {
+        return \App\Core\Rbac::userCan($actorId, 'housekeeping.inspect');
     }
 }

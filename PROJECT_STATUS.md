@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, 700+ keys each)
+- Translations: en / am / om (flat dot-keys, ~520 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -54,13 +54,27 @@ C:\xampp\htdocs\hotel_management
 - Phase 21 — nav entry for Roles under admin group              7e48f99
 - Phase 21 — translations (en/am/om) for users and roles        673ad2f
 - Phase 21 — QA: last_admin precedence; document guard order     f50f9f8
-## Current Phase: 22 — TBD
+- Phase 21 — update PROJECT_STATUS (phase complete)             21b4763
+- Phase 22 — DDL for housekeeping.inspect permission            9db647b
+- Phase 22 — HousekeepingException                              cb5a8e9
+- Phase 22 — HousekeepingTaskRepository: workflow helpers       80b048a
+- Phase 22 — HousekeepingService: full task lifecycle           8ec836c
+- Phase 22 — checkout & transfer auto-create cleaning tasks     73b4be5
+- Phase 22 — views: my_tasks, room_detail                       d75c27e
+- Phase 22 — room_card workflow buttons + reject modal in board  24f8b54
+- Phase 22 — nav entry for My Tasks                              5a23b68
+- Phase 22 — public/index.php routes 10n (housekeeping workflow) 8ecaa5b
+- Phase 22 — translations (en/am/om) for housekeeping workflow + nav.my_tasks  07d8651
+- Phase 22 — QA regression test (housekeeping workflow)          8ed1a19
+- Phase 22 — QA: pre-clean residual tasks on r1                   f1ad322
+
+## Current Phase: 23 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 22 feature
+1. Decide Phase 23 feature
 2. Update this file
-3. Run tests/phase19_qa.php, tests/phase20_qa.php, tests/phase21_qa.php to confirm baseline (105/105, 140/140, 43/43)
+3. Run tests/phase19_qa.php, phase20_qa.php, phase21_qa.php, phase22_qa.php to confirm baseline (105 / 140 / 43 / 34)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -86,11 +100,42 @@ Status: not started
 - Permissions roles.view / roles.manage added via database/phase21_permissions.sql (idempotent)
 - UserService::create/update/toggleActive/delete — all state changes go through it
 - Guard order: guardNotLastActiveAdmin() runs BEFORE guardSelfChange() so 'last_admin'
-  wins over 'self_demote' / 'self_disable' when actor == last admin (intentional — last-admin is strongest)
-- Repository base method is insert(), not create() — do not "fix" UserService to call create()
+  wins over 'self_demote' / 'self_disable' when actor == last admin
+- Repository base method is insert(), not create()
 - RoleService::matrix() groups permissions into Operations / Hotel / Finance / Administration
 - Views: views/users/{index,form}.php, views/roles/{index,matrix}.php
-- Routes in public/index.php section 10m (users), and /roles block just after it, before 10l Language
+- Routes in public/index.php section 10m (users), and /roles block just after it
+
+## Phase 22 additions (housekeeping workflow)
+- Permission housekeeping.inspect added via database/phase22_permissions.sql (idempotent)
+  granted to admin + manager
+- Explicit task lifecycle in HousekeepingService:
+  requestCleaning → startTask → completeCleaning → inspect / rejectInspection
+- completeCleaning auto-creates a pending `inspection` task (cannot skip inspection)
+- rejectInspection requires reason ≥5 chars; reopens/creates `cleaning` task; room → dirty
+- startTask / completeCleaning require actor to be assigned OR have housekeeping.inspect
+- inspect / rejectInspection require housekeeping.inspect permission
+- HousekeepingService::actorCanInspect() = Rbac::userCan($id, 'housekeeping.inspect')
+- CheckOutService::checkOut() and RoomTransferService::transfer() call requestCleaning()
+  AFTER setting rooms.hk='dirty'; wrapped in try/catch — HK failure never blocks the
+  money/state transaction; only logs to storage/logs/php-errors.log
+- requestCleaning() is idempotent: if an active `cleaning` task exists for the room,
+  returns it unchanged
+- Routes in public/index.php section 10n:
+  GET  /housekeeping/my
+  GET  /housekeeping/room/{id}
+  POST /housekeeping/task/{id}/start
+  POST /housekeeping/task/{id}/complete
+  POST /housekeeping/task/{id}/inspect
+  POST /housekeeping/task/{id}/reject
+- Views: views/housekeeping/my_tasks.php, views/housekeeping/room_detail.php
+- Board partial (views/housekeeping/partials/room_card.php) now shows workflow buttons
+  driven by $room['active_task']; gated on $canUpdate + $canInspect
+- Nav entry "My Tasks" under Hotel group, gated on housekeeping.view
+- Post-actions redirect to $_SERVER['HTTP_REFERER'] ?? '/housekeeping'
+- QA: tests/phase22_qa.php (34 assertions, transaction-wrapped)
+  Note: pre-clean UPDATE at start of QA — closes residual tasks on the test room
+  so A1 (created=true) is stable when run AFTER phase19 (which commits a transfer)
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
@@ -113,7 +158,13 @@ Paste the contents of this file + say "continue from here".
 - Reuse existing DashboardRepository where possible instead of duplicating queries
 - For date-range queries: default to current month, cap at 366 days
 - Money comparisons: use `abs(a - b) < 0.01`, never `==`
-- Base Repository method for INSERT is `insert()`, not `create()`. Update is `update()`, delete is `delete()`.
+- Base Repository method for INSERT is `insert()`, not `create()`
 - Repository::findById(int|string $id): ?array — used as `$this->roles->findById()`
 - Database::transaction(callable): uses a callback, not begin/commit pairs
 - Translator placeholder syntax is `:name` (e.g. `:n`, `:count`), not `{name}`
+- QA scripts that write data MUST wrap everything in START TRANSACTION / ROLLBACK
+- But OTHER suites that run BEFORE may leave COMMITTED state (phase19 commits a transfer).
+  When asserting "created=true" on an idempotent service, either pre-clean the residue
+  inside your own transaction, or assert on the id rather than the created-flag.
+- Checkout/transfer money transactions must NEVER fail because of a side-channel write
+  (like creating an HK task); wrap side effects in try/catch, log to php-errors.log

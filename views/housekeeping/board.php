@@ -15,12 +15,16 @@ declare(strict_types=1);
  *   $canUpdate   (bool)
  *   $canAssign   (bool)
  *   $canReport   (bool)
+ *   $canInspect  (bool)
  * =========================================================
  */
 
 $pageTitle = t('housekeeping.board');
 $activeNav = 'housekeeping';
 $bodyClass = 'page-housekeeping';
+
+// Propagate $canInspect into the partial scope.
+if (!isset($canInspect)) { $canInspect = false; }
 
 $columns = [
     'dirty'     => ['label' => t('rooms.hk.dirty'),     'color' => 'danger',  'icon' => 'bi-exclamation-circle'],
@@ -46,9 +50,14 @@ ob_start();
             </ol>
         </nav>
     </div>
-    <div class="text-end small text-muted">
-        <i class="bi bi-clock-history me-1"></i>
-        <?= e(date('Y-m-d H:i')) ?>
+    <div class="d-flex align-items-center gap-2">
+        <a href="<?= e(url('/housekeeping/my')) ?>" class="btn btn-sm btn-outline-primary">
+            <i class="bi bi-person-check me-1"></i><?= e(t('housekeeping.my_tasks')) ?>
+        </a>
+        <div class="text-end small text-muted">
+            <i class="bi bi-clock-history me-1"></i>
+            <?= e(date('Y-m-d H:i')) ?>
+        </div>
     </div>
 </div>
 
@@ -160,6 +169,54 @@ ob_start();
 
 <?php if ($canAssign && $staff !== []): ?>
     <?php require __DIR__ . '/partials/assign_modal.php'; ?>
+<?php endif; ?>
+
+<?php if ($canInspect): ?>
+    <!-- Reject inspection modal — triggered from any inspection card -->
+    <div class="modal fade" id="rejectModal" tabindex="-1" aria-hidden="true">
+        <div class="modal-dialog">
+            <form method="post" id="rejectForm" action="">
+                <?= csrf_field() ?>
+                <div class="modal-content">
+                    <div class="modal-header">
+                        <h5 class="modal-title"><?= e(t('housekeeping.action.reject')) ?></h5>
+                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                    </div>
+                    <div class="modal-body">
+                        <p class="small text-muted mb-2">
+                            <?= e(t('housekeeping.reject_room')) ?>:
+                            <strong id="rejectRoomNumber">—</strong>
+                        </p>
+                        <label for="reject-reason" class="form-label">
+                            <?= e(t('housekeeping.reject_reason')) ?> <span class="text-danger">*</span>
+                        </label>
+                        <textarea name="reason" id="reject-reason" class="form-control" rows="3" required minlength="5" maxlength="255"></textarea>
+                        <div class="form-text"><?= e(t('housekeeping.reject_reason_help')) ?></div>
+                    </div>
+                    <div class="modal-footer">
+                        <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
+                            <?= e(t('common.cancel')) ?>
+                        </button>
+                        <button type="submit" class="btn btn-danger">
+                            <?= e(t('housekeeping.action.reject')) ?>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <script>
+    document.getElementById('rejectModal').addEventListener('show.bs.modal', function (ev) {
+        var btn = ev.relatedTarget;
+        if (!btn) return;
+        var tid  = btn.getAttribute('data-task-id');
+        var room = btn.getAttribute('data-room-number');
+        document.getElementById('rejectForm').action = '<?= e(url('/housekeeping/task')) ?>/' + tid + '/reject';
+        document.getElementById('rejectRoomNumber').textContent = room;
+        document.getElementById('reject-reason').value = '';
+    });
+    </script>
 <?php endif; ?>
 
 <?php

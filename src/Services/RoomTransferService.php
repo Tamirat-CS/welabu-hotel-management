@@ -25,6 +25,7 @@ use App\Repositories\RoomTransferRepository;
  *   3. Validate new room: active, available, clean, different
  *   4. Overlap check on new room
  *   5. Update old room → available/dirty
+ *     5b. Auto-create a cleaning task for the old room (Phase 22)
  *   6. Update new room → occupied
  *   7. Update reservation room + rate
  *   8. Recompute money via ReservationService::computePricing()
@@ -155,6 +156,9 @@ final class RoomTransferService
                     'housekeeping_status' => 'dirty',
                 ]);
 
+                // --- 6b. Auto-create a cleaning task for the old room (Phase 22) ---
+                $this->requestHousekeepingCleaning($oldRoomId, $actorUserId);
+
                 // --- 7. Update new room ---
                 $this->rooms->update($newRoomId, [
                     'status' => 'occupied',
@@ -284,5 +288,33 @@ final class RoomTransferService
             }
         }
         return $available;
+    }
+
+    // =================================================================
+    // Phase 22 — housekeeping hook
+    // =================================================================
+
+    /**
+     * Auto-create a cleaning task for the vacated room.
+     *
+     * Best-effort: a housekeeping failure must never fail the transfer.
+     */
+    private function requestHousekeepingCleaning(int $roomId, int $actorUserId): void
+    {
+        try {
+            (new HousekeepingService())->requestCleaning(
+                $roomId,
+                $actorUserId,
+                null,
+                'transfer'
+            );
+        } catch (\Throwable $e) {
+            @file_put_contents(
+                LOG_PATH . '/php-errors.log',
+                '[' . date('Y-m-d H:i:s') . '] HK task creation after transfer failed: '
+                    . $e->getMessage() . PHP_EOL,
+                FILE_APPEND | LOCK_EX
+            );
+        }
     }
 }

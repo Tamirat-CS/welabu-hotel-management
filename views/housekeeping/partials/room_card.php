@@ -12,6 +12,7 @@ declare(strict_types=1);
  *   $canUpdate  (bool)                 HK status update permission
  *   $canAssign  (bool)                 assignment permission
  *   $canReport  (bool)                 maintenance report permission
+ *   $canInspect (bool)                 inspection/rejection permission (Phase 22)
  * =========================================================
  */
 
@@ -30,6 +31,22 @@ $opColor  = $statusBadge[$opStatus] ?? 'secondary';
 $activeTask       = $room['active_task'] ?? null;
 $assignedTo       = $activeTask['assigned_to_name'] ?? null;
 $hasOpenMaint     = !empty($room['has_open_maintenance']);
+
+// Phase 22 — workflow action availability
+$activeTaskType   = $activeTask !== null ? (string) $activeTask['task_type']   : '';
+$activeTaskStatus = $activeTask !== null ? (string) $activeTask['status']      : '';
+$activeTaskId     = $activeTask !== null ? (int)    $activeTask['id']          : 0;
+$activeAssignedId = $activeTask !== null ? (int) ($activeTask['assigned_to'] ?? 0) : 0;
+$currentUserId    = (int) (\App\Core\Auth::id() ?? 0);
+$isMine           = ($activeAssignedId === $currentUserId && $currentUserId > 0);
+
+$canStart    = $canUpdate && $activeTaskType === 'cleaning'   && $activeTaskStatus === 'pending'
+               && ($isMine || $canInspect);
+$canComplete = $canUpdate && $activeTaskType === 'cleaning'   && $activeTaskStatus === 'in_progress'
+               && ($isMine || $canInspect);
+$canInspectThis  = $canInspect && $activeTaskType === 'inspection'
+               && in_array($activeTaskStatus, ['pending', 'in_progress'], true);
+$showWorkflow    = ($canStart || $canComplete || $canInspectThis);
 ?>
 
 <div class="hk-card <?= $hasOpenMaint ? 'has-maintenance' : '' ?>">
@@ -66,7 +83,62 @@ $hasOpenMaint     = !empty($room['has_open_maintenance']);
             </div>
         <?php endif; ?>
 
+        <?php if ($activeTask !== null): ?>
+            <div class="small text-muted mt-1">
+                <i class="bi bi-clipboard-check me-1"></i>
+                <?= e(t('housekeeping.task.' . $activeTaskType)) ?>
+                —
+                <?= e(t('housekeeping.status.' . $activeTaskStatus)) ?>
+            </div>
+        <?php endif; ?>
+
     </div>
+
+    <?php if ($showWorkflow): ?>
+        <div class="hk-card-actions">
+            <?php if ($canStart): ?>
+                <form method="post" action="<?= e(url('/housekeeping/task/' . $activeTaskId . '/start')) ?>" class="d-inline">
+                    <?= csrf_field() ?>
+                    <button type="submit"
+                            class="btn btn-sm btn-warning"
+                            title="<?= e(t('housekeeping.action.start')) ?>">
+                        <i class="bi bi-play-fill"></i>
+                    </button>
+                </form>
+            <?php endif; ?>
+
+            <?php if ($canComplete): ?>
+                <form method="post" action="<?= e(url('/housekeeping/task/' . $activeTaskId . '/complete')) ?>" class="d-inline">
+                    <?= csrf_field() ?>
+                    <button type="submit"
+                            class="btn btn-sm btn-success"
+                            title="<?= e(t('housekeeping.action.complete')) ?>">
+                        <i class="bi bi-check2-circle"></i>
+                    </button>
+                </form>
+            <?php endif; ?>
+
+            <?php if ($canInspectThis): ?>
+                <form method="post" action="<?= e(url('/housekeeping/task/' . $activeTaskId . '/inspect')) ?>" class="d-inline">
+                    <?= csrf_field() ?>
+                    <button type="submit"
+                            class="btn btn-sm btn-success"
+                            title="<?= e(t('housekeeping.action.inspect')) ?>">
+                        <i class="bi bi-shield-check"></i>
+                    </button>
+                </form>
+                <button type="button"
+                        class="btn btn-sm btn-outline-danger"
+                        data-bs-toggle="modal"
+                        data-bs-target="#rejectModal"
+                        data-task-id="<?= $activeTaskId ?>"
+                        data-room-number="<?= e((string) $room['room_number']) ?>"
+                        title="<?= e(t('housekeeping.action.reject')) ?>">
+                    <i class="bi bi-x-lg"></i>
+                </button>
+            <?php endif; ?>
+        </div>
+    <?php endif; ?>
 
     <?php if ($canUpdate): ?>
         <div class="hk-card-actions">
