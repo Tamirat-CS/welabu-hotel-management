@@ -283,10 +283,10 @@ final class HousekeepingReportRepository
             [$from, $to]
         );
 
-        return array_map(static function (array $r): array {
+                return array_map(static function (array $r): array {
             return [
                 'reason' => (string) $r['reason'],
-                'count'  => (int) $r['count'] ?? 0,
+                'count'  => (int) ($r['cnt'] ?? 0),
             ];
         }, $rows);
     }
