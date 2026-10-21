@@ -16,24 +16,9 @@ use App\Repositories\RoomRepository;
  * Ends an active stay, computes the final bill, generates
  * an invoice, and frees the room.
  *
- * All work happens in one transaction:
- *   1. Lock reservation (FOR UPDATE)
- *   2. Lock room (FOR UPDATE)
- *   3. Validate state (must be 'checked_in')
- *   4. Compute final pricing from stored snapshots:
- *        - reservation.room_rate, nights
- *        - reservation.tax_percent, service_percent, discount_amount
- *        - SUM(reservation_services.amount)
- *        - SUM(payments.amount WHERE status IN paid/partially_paid)
- *   5. Insert invoice (INV-YYYY-NNNN)
- *   6. Update reservation: status=checked_out, actual_check_out_at,
- *      checked_out_by, and money fields
- *   7. Update room: status=available, housekeeping_status=dirty
- *   8. Auto-create a pending cleaning task (Phase 22)
- *
- * Result:
- *   ['ok' => true,  'reservation' => array, 'room' => array, 'invoice' => array]
- *   ['ok' => false, 'reason' => string, 'message' => string]
+ * Audited since Phase 26: after the transaction commits, a
+ * reservation.checkout audit row is written (best-effort,
+ * outside the transaction).
  * =========================================================
  */
 final class CheckOutService
@@ -42,34 +27,28 @@ final class CheckOutService
     private ReservationRepository $reservations;
     private RoomRepository $rooms;
     private InvoiceRepository $invoices;
+    private AuditService $audit;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
         ?RoomRepository $rooms = null,
-        ?InvoiceRepository $invoices = null
+        ?InvoiceRepository $invoices = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
         $this->rooms        = $rooms        ?? new RoomRepository($this->db);
         $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     /**
-     * Perform a check-out.
-     *
-     * @return array{
-     *   ok: bool,
-     *   reason?: string,
-     *   message?: string,
-     *   reservation?: array<string,mixed>,
-     *   room?: array<string,mixed>,
-     *   invoice?: array<string,mixed>
-     * }
+     * @return array{ok:bool,reason?:string,message?:string,reservation?:array<string,mixed>,room?:array<string,mixed>,invoice?:array<string,mixed>}
      */
     public function checkOut(int $reservationId, int $actorUserId): array
     {
         try {
-            return $this->db->transaction(function (Database $db) use ($reservationId, $actorUserId): array {
+            $result = $this->db->transaction(function (Database $db) use ($reservationId, $actorUserId): array {
                 // --- 1. Lock reservation ---
                 $reservation = $this->lockReservation($reservationId);
                 if ($reservation === null) {
@@ -92,7 +71,6 @@ final class CheckOutService
 
                 $roomId = (int) $reservation['room_id'];
 
-                // --- 2. Lock room ---
                 $this->lockRoom($roomId);
 
                 // --- 3. Compute final pricing from snapshots ---
@@ -155,7 +133,6 @@ final class CheckOutService
                     throw new CheckOutException('invoice_failed', $reservationId);
                 }
 
-                // --- 5. Update reservation ---
                 $now = date('Y-m-d H:i:s');
                 $this->reservations->update($reservationId, [
                     'status'              => 'checked_out',
@@ -169,16 +146,13 @@ final class CheckOutService
                     'balance_amount'      => $balanceAmount,
                 ]);
 
-                // --- 6. Free the room ---
                 $this->rooms->update($roomId, [
                     'status'              => 'available',
                     'housekeeping_status' => 'dirty',
                 ]);
 
-                // --- 7. Auto-create a cleaning task (Phase 22) ---
                 $this->requestHousekeepingCleaning($roomId, $actorUserId);
 
-                // --- 8. Return fresh state ---
                 $updatedReservation = $this->reservations->findByIdWithMeta($reservationId);
                 $updatedRoom        = $this->rooms->findByIdWithRelations($roomId);
                 $invoice            = $this->invoices->findByIdWithMeta($invoiceId);
@@ -190,24 +164,33 @@ final class CheckOutService
                     'invoice'     => $invoice ?? [],
                 ];
             });
+
+            if (!empty($result['ok'])) {
+                $resNo   = (string) ($result['reservation']['reservation_no'] ?? '');
+                $invNo   = (string) ($result['invoice']['invoice_no'] ?? '');
+                $balance = (float) ($result['invoice']['balance_amount'] ?? 0);
+                $desc    = "Checked out {$resNo} (invoice {$invNo})";
+                if ($balance > 0.01) {
+                    $desc .= ' — outstanding ' . number_format($balance, 2) . ' ETB';
+                }
+                $this->audit->log(
+                    $actorUserId,
+                    'reservations',
+                    'reservation.checkout',
+                    $reservationId,
+                    $desc
+                );
+            }
+
+            return $result;
         } catch (CheckOutException $e) {
-            return [
-                'ok'      => false,
-                'reason'  => $e->reason,
-                'message' => $e->getMessage(),
-            ];
+            return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
-            return [
-                'ok'      => false,
-                'reason'  => 'exception',
-                'message' => $e->getMessage(),
-            ];
+            return ['ok' => false, 'reason' => 'exception', 'message' => $e->getMessage()];
         }
     }
 
     /**
-     * Preflight check: can this reservation be checked out?
-     *
      * @return array{ok:bool, reason:?string, message:?string}
      */
     public function canCheckOut(int $reservationId): array
@@ -227,13 +210,6 @@ final class CheckOutService
         };
     }
 
-    // =================================================================
-    // Internals
-    // =================================================================
-
-    /**
-     * @return array<string,mixed>|null
-     */
     private function lockReservation(int $reservationId): ?array
     {
         return $this->db->fetchOne(
@@ -276,13 +252,6 @@ final class CheckOutService
         );
     }
 
-    /**
-     * Phase 22 — auto-create a cleaning task after checkout.
-     *
-     * Best-effort: a housekeeping failure must never fail the checkout.
-     * The room is already marked dirty above, which is the state that
-     * matters operationally; the task row is audit.
-     */
     private function requestHousekeepingCleaning(int $roomId, int $actorUserId): void
     {
         try {

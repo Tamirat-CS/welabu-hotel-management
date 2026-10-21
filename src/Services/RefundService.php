@@ -28,6 +28,10 @@ use App\Repositories\ReservationRepository;
  * `sumPaidByReservation()` subtracts refunded rows, so the
  * invoice/reservation money fields automatically reflect the
  * refund once they are recalculated here.
+ *
+ * Audited since Phase 26: after the refund transaction commits,
+ * a payment.refund audit row is written (best-effort, outside
+ * the money transaction).
  * =========================================================
  */
 final class RefundService
@@ -36,16 +40,19 @@ final class RefundService
     private PaymentRepository $payments;
     private InvoiceRepository $invoices;
     private ReservationRepository $reservations;
+    private AuditService $audit;
 
     public function __construct(
         ?PaymentRepository $payments = null,
         ?InvoiceRepository $invoices = null,
-        ?ReservationRepository $reservations = null
+        ?ReservationRepository $reservations = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->payments     = $payments     ?? new PaymentRepository($this->db);
         $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     /**
@@ -61,7 +68,7 @@ final class RefundService
     public function refund(int $paymentId, string $reason, int $actorUserId): array
     {
         try {
-            return $this->db->transaction(function (Database $db) use ($paymentId, $reason, $actorUserId): array {
+            $result = $this->db->transaction(function (Database $db) use ($paymentId, $reason, $actorUserId): array {
 
                 // --- 1. Lock the original payment ---
                 $original = $db->fetchOne(
@@ -73,8 +80,6 @@ final class RefundService
                 }
 
                 // --- 2. Validate state ---
-                                // --- 2. Validate state ---
-                                // --- 2. Validate state ---
                 $status = (string) $original['status'];
                 if ($status !== 'paid') {
                     throw new RefundException('already_refunded', $paymentId);
@@ -83,21 +88,6 @@ final class RefundService
                 // The original payment row keeps status='paid' forever (audit trail),
                 // so a second refund on the same payment is caught by checking
                 // whether a 'refunded' row already references this payment_no.
-                $existingRefund = $db->fetchValue(
-                    "SELECT id FROM payments
-                      WHERE reference = ?
-                        AND status = 'refunded'
-                      LIMIT 1",
-                    [(string) $original['payment_no']],
-                    null
-                );
-                if ($existingRefund !== null) {
-                    throw new RefundException('already_refunded', $paymentId);
-                }
-
-                // A previous refund may already reference this payment_no.
-                // The original row stays 'paid' forever (audit trail), so we
-                // detect double-refunds by checking the reference chain.
                 $existingRefund = $db->fetchValue(
                     "SELECT id FROM payments
                       WHERE reference = ?
@@ -167,6 +157,24 @@ final class RefundService
                     'reservation' => $this->reservations->findByIdWithMeta($reservationId) ?? [],
                 ];
             });
+
+            // Audit OUTSIDE the transaction so audit failure can't roll back money
+            if (!empty($result['ok'])) {
+                $refundId   = (int) ($result['refund']['id'] ?? 0);
+                $refundNo   = (string) ($result['refund']['payment_no'] ?? '');
+                $originalNo = (string) ($result['refund']['reference'] ?? '');
+                $amt        = (float) ($result['refund']['amount'] ?? 0);
+                $this->audit->log(
+                    $actorUserId,
+                    'payments',
+                    'payment.refund',
+                    $refundId > 0 ? $refundId : null,
+                    "Refunded payment {$originalNo} → {$refundNo}: " . number_format($amt, 2) . ' ETB'
+                );
+            }
+
+            return $result;
+
         } catch (RefundException $e) {
             return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {

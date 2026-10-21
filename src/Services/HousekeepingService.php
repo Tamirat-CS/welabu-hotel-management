@@ -26,8 +26,10 @@ use App\Repositories\RoomRepository;
  * Phase 22 adds an explicit task lifecycle:
  *   requestCleaning → startTask → completeCleaning → inspect / rejectInspection
  *
- * Mutating methods wrap their DB writes in $this->db->transaction(...)
- * so room + task state stays consistent.
+ * Phase 26 audits 4 lifecycle transitions:
+ *   task.start / task.complete / task.inspect / task.reject
+ * (reads, requestCleaning, and legacy board methods are not audited —
+ *  requestCleaning is covered by the calling service's own audit row)
  * =========================================================
  */
 final class HousekeepingService
@@ -36,16 +38,19 @@ final class HousekeepingService
     private HousekeepingTaskRepository $tasks;
     private MaintenanceRepository $maintenance;
     private Database $db;
+    private AuditService $audit;
 
     public function __construct(
         ?RoomRepository $rooms = null,
         ?HousekeepingTaskRepository $tasks = null,
-        ?MaintenanceRepository $maintenance = null
+        ?MaintenanceRepository $maintenance = null,
+        ?AuditService $audit = null
     ) {
         $this->db          = Database::instance();
         $this->rooms       = $rooms       ?? new RoomRepository($this->db);
         $this->tasks       = $tasks       ?? new HousekeepingTaskRepository($this->db);
         $this->maintenance = $maintenance ?? new MaintenanceRepository($this->db);
+        $this->audit       = $audit       ?? new AuditService(null, $this->db);
     }
 
     // =================================================================
@@ -53,11 +58,6 @@ final class HousekeepingService
     // =================================================================
 
     /**
-     * Full HK board: rooms grouped by housekeeping_status,
-     * each decorated with:
-     *   - active_task (from housekeeping_tasks, or null)
-     *   - has_open_maintenance (bool)
-     *
      * @return array{
      *   dirty: array<int,array<string,mixed>>,
      *   cleaning: array<int,array<string,mixed>>,
@@ -117,8 +117,6 @@ final class HousekeepingService
     }
 
     /**
-     * Recent activity: last N HK tasks system-wide.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function recentActivity(int $limit = 15): array
@@ -138,8 +136,6 @@ final class HousekeepingService
     }
 
     /**
-     * KPI metrics for the HK dashboard.
-     *
      * @return array{
      *   total:int, dirty:int, cleaning:int, clean:int, inspected:int,
      *   open_tasks:int, completed_today:int
@@ -176,8 +172,6 @@ final class HousekeepingService
     }
 
     /**
-     * Housekeeping staff (role code = 'housekeeping') for dropdowns.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function staffOptions(): array
@@ -198,12 +192,6 @@ final class HousekeepingService
     // =================================================================
 
     /**
-     * Change a room's housekeeping status.
-     *
-     * Side effects:
-     *   - If new status is 'clean' or 'inspected', completes any active task.
-     *   - If new status is 'dirty' or 'cleaning', opens a new 'cleaning' task.
-     *
      * @return array{ok:bool,errors:array<string,string>,room:?array}
      */
     public function changeStatus(int $roomId, string $newStatus, int $actorId, ?string $notes = null): array
@@ -269,8 +257,6 @@ final class HousekeepingService
     }
 
     /**
-     * Assign one or more rooms to a housekeeping staff member.
-     *
      * @param array<int,int> $roomIds
      * @return array{ok:bool,errors:array<string,string>,assigned:int}
      */
@@ -330,7 +316,7 @@ final class HousekeepingService
     }
 
     /**
-     * Unassign a room's active task.
+     * @return array{ok:bool,errors:array<string,string>}
      */
     public function unassign(int $roomId): array
     {
@@ -347,17 +333,10 @@ final class HousekeepingService
     }
 
     // =================================================================
-    // Phase 22 — explicit task lifecycle
+    // Phase 22 — explicit task lifecycle (audited in Phase 26)
     // =================================================================
 
     /**
-     * Idempotent: ensure a pending cleaning task exists for the room.
-     *
-     * Called by CheckOutService / RoomTransferService after they set
-     * rooms.housekeeping_status = 'dirty'.
-     *
-     * If an active cleaning task already exists, returns it unchanged.
-     *
      * @param string $source  'checkout' | 'transfer' | 'manual' (for notes)
      * @return array{ok:bool, task_id:int, created:bool}
      * @throws HousekeepingException
@@ -396,10 +375,6 @@ final class HousekeepingService
     }
 
     /**
-     * Start a cleaning task: pending → in_progress.
-     *
-     * Also sets the room's housekeeping_status to 'cleaning'.
-     *
      * @throws HousekeepingException
      */
     public function startTask(int $taskId, int $actorId): array
@@ -417,7 +392,6 @@ final class HousekeepingService
             throw new HousekeepingException('invalid_status', $taskId, (int) $task['room_id']);
         }
 
-        // Assignment check: actor must be assigned, OR have inspect permission (manager override).
         $isAssigned = ((int) ($task['assigned_to'] ?? 0) === $actorId);
         $isManager  = $this->actorCanInspect($actorId);
         if (!$isAssigned && !$isManager) {
@@ -434,15 +408,18 @@ final class HousekeepingService
             $this->rooms->update($roomId, ['housekeeping_status' => 'cleaning']);
         });
 
+        $this->audit->log(
+            $actorId,
+            'housekeeping',
+            'task.start',
+            $taskId,
+            "Started cleaning task #{$taskId} for room {$roomId}"
+        );
+
         return ['ok' => true, 'task_id' => $taskId, 'room_id' => $roomId];
     }
 
     /**
-     * Complete a cleaning task: in_progress → done.
-     *
-     * Sets room housekeeping_status = 'clean' and AUTO-CREATES a
-     * pending inspection task for the room.
-     *
      * @throws HousekeepingException
      */
     public function completeCleaning(int $taskId, int $actorId, ?string $notes = null): array
@@ -468,7 +445,6 @@ final class HousekeepingService
 
         $roomId = (int) $task['room_id'];
 
-        // Room must be in 'cleaning' state to allow completion.
         if ((string) $task['housekeeping_status'] !== 'cleaning') {
             throw new HousekeepingException('invalid_room_state', $taskId, $roomId);
         }
@@ -476,13 +452,8 @@ final class HousekeepingService
         $inspectionId = 0;
 
         $this->db->transaction(function () use ($taskId, $roomId, $actorId, $notes, &$inspectionId): void {
-            // 1. Close the cleaning task
             $this->tasks->markDone($taskId);
-
-            // 2. Set room to clean
             $this->rooms->update($roomId, ['housekeeping_status' => 'clean']);
-
-            // 3. Create the inspection task
             $inspectionId = $this->tasks->logTask(
                 $roomId,
                 'inspection',
@@ -493,6 +464,14 @@ final class HousekeepingService
             );
         });
 
+        $this->audit->log(
+            $actorId,
+            'housekeeping',
+            'task.complete',
+            $taskId,
+            "Completed cleaning task #{$taskId} for room {$roomId} (inspection #{$inspectionId} created)"
+        );
+
         return [
             'ok'            => true,
             'task_id'       => $taskId,
@@ -502,8 +481,6 @@ final class HousekeepingService
     }
 
     /**
-     * Approve an inspection task: → done. Room becomes 'inspected'.
-     *
      * @throws HousekeepingException
      */
     public function inspect(int $taskId, int $actorId, ?string $notes = null): array
@@ -536,13 +513,18 @@ final class HousekeepingService
             $this->rooms->update($roomId, ['housekeeping_status' => 'inspected']);
         });
 
+        $this->audit->log(
+            $actorId,
+            'housekeeping',
+            'task.inspect',
+            $taskId,
+            "Approved inspection task #{$taskId} for room {$roomId}"
+        );
+
         return ['ok' => true, 'task_id' => $taskId, 'room_id' => $roomId];
     }
 
     /**
-     * Reject an inspection: closes the inspection task, reopens a
-     * cleaning task, and sends the room back to 'dirty'.
-     *
      * @throws HousekeepingException
      */
     public function rejectInspection(int $taskId, int $actorId, string $reason): array
@@ -578,10 +560,8 @@ final class HousekeepingService
         $cleaningId = 0;
 
         $this->db->transaction(function () use ($taskId, $roomId, $actorId, $reason, &$cleaningId): void {
-            // 1. Close inspection task with rejection note
             $this->tasks->completeInspection($taskId, 'REJECTED: ' . $reason);
 
-            // 2. Reopen (or create) a cleaning task
             $existing = $this->tasks->activeForRoom($roomId);
             if ($existing !== null && (string) $existing['task_type'] === 'cleaning') {
                 $this->tasks->reopen((int) $existing['id'], 'Re-clean: ' . $reason);
@@ -597,9 +577,16 @@ final class HousekeepingService
                 );
             }
 
-            // 3. Room back to dirty
             $this->rooms->update($roomId, ['housekeeping_status' => 'dirty']);
         });
+
+        $this->audit->log(
+            $actorId,
+            'housekeeping',
+            'task.reject',
+            $taskId,
+            "Rejected inspection task #{$taskId} for room {$roomId}: {$reason}"
+        );
 
         return [
             'ok'          => true,
@@ -610,8 +597,6 @@ final class HousekeepingService
     }
 
     /**
-     * Open tasks assigned to a specific user.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function myTasks(int $userId): array
@@ -620,8 +605,6 @@ final class HousekeepingService
     }
 
     /**
-     * Full task history for one room.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function roomHistory(int $roomId): array
@@ -633,10 +616,6 @@ final class HousekeepingService
     // Internal
     // =================================================================
 
-    /**
-     * Is the actor allowed to approve/reject inspections?
-     * Uses Rbac::userCan with the housekeeping.inspect permission.
-     */
     private function actorCanInspect(int $actorId): bool
     {
         return \App\Core\Rbac::userCan($actorId, 'housekeeping.inspect');

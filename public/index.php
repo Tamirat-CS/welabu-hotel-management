@@ -1211,6 +1211,52 @@ try {
         exit;
     }
 
+        // ---------------------------------------------------------
+    // 10q. Audit log (Phase 26)
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/audit') {
+        require_permission('audit.view');
+
+        $svc = new \App\Services\AuditService();
+
+        $page    = max(1, (int) ($_GET['page'] ?? 1));
+        $perPage = 50;
+
+        try {
+            $result = $svc->list($_GET, $page, $perPage);
+        } catch (\App\Exceptions\AuditException $e) {
+            $key = match ($e->reason) {
+                'invalid_date'  => 'audit.err_invalid_date',
+                'invalid_range' => 'audit.err_invalid_range',
+                default         => 'audit.err_invalid_date',
+            };
+            flash('error', t($key));
+            redirect('/audit');
+        }
+
+        $filters = [
+            'user_id'   => (int) ($_GET['user_id'] ?? 0) ?: null,
+            'module'    => trim((string) ($_GET['module'] ?? '')),
+            'action'    => trim((string) ($_GET['action'] ?? '')),
+            'q'         => trim((string) ($_GET['q'] ?? '')),
+            'date_from' => trim((string) ($_GET['date_from'] ?? '')),
+            'date_to'   => trim((string) ($_GET['date_to'] ?? '')),
+        ];
+
+        $users = db()->fetchAll(
+            'SELECT id, full_name, username
+               FROM users
+              WHERE deleted_at IS NULL
+              ORDER BY full_name ASC'
+        );
+
+        $modules = $svc->distinctModules();
+
+        require BASE_PATH . '/views/audit/index.php';
+        exit;
+    }
+
     // ---------------------------------------------------------
     // 10d. Floors CRUD
     // ---------------------------------------------------------

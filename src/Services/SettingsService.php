@@ -13,12 +13,8 @@ use App\Repositories\SettingsRepository;
  * =========================================================
  * Business logic for the settings page.
  *
- * Responsibilities:
- *   - Load + group settings for the form
- *   - Validate POST input against per-key rules
- *   - Convert form strings to DB raw values
- *   - Call repository to write atomically
- *   - Surface field-level errors via SettingsException::fieldErrors
+ * Audited since Phase 26: save() records a settings.update entry
+ * with the list of keys that actually changed.
  *
  * Cache note: setting() caches per-request. This service writes
  * to the DB and returns; the caller MUST redirect (flash + 302)
@@ -30,11 +26,16 @@ final class SettingsService
 {
     private SettingsRepository $repo;
     private Database $db;
+    private AuditService $audit;
 
-    public function __construct(?SettingsRepository $repo = null, ?Database $db = null)
-    {
-        $this->db   = $db ?? Database::instance();
-        $this->repo = $repo ?? new SettingsRepository($this->db);
+    public function __construct(
+        ?SettingsRepository $repo = null,
+        ?Database $db = null,
+        ?AuditService $audit = null
+    ) {
+        $this->db    = $db ?? Database::instance();
+        $this->repo  = $repo ?? new SettingsRepository($this->db);
+        $this->audit = $audit ?? new AuditService(null, $this->db);
     }
 
     // -----------------------------------------------------------------
@@ -42,8 +43,6 @@ final class SettingsService
     // -----------------------------------------------------------------
 
     /**
-     * Flat list of settings keyed by setting_key, typed.
-     *
      * @return array<string,array<string,mixed>>
      */
     public function all(): array
@@ -52,13 +51,7 @@ final class SettingsService
     }
 
     /**
-     * Settings grouped by section for the form view.
-     *
-     * @return array<int,array{
-     *   group_key:string,
-     *   label_key:string,
-     *   items:array<string,array<string,mixed>>
-     * }>
+     * @return array<int,array<string,mixed>>
      */
     public function grouped(): array
     {
@@ -72,26 +65,20 @@ final class SettingsService
     /**
      * Validate + persist settings from a POST payload.
      *
-     * Only keys present in $input AND in the DB will be written.
-     * Unknown keys in $input are silently ignored — the DB is the
-     * source of truth for what settings exist. Callers can't inject
-     * new keys via the form.
-     *
-     * @param array<string,mixed> $input    raw $_POST
-     * @param int                 $actorId  user performing the save
+     * @param array<string,mixed> $input
+     * @param int                 $actorId
      * @return array{ok:bool, changed:int}
-     * @throws SettingsException on validation failure
+     * @throws SettingsException
      */
     public function save(array $input, int $actorId): array
     {
-        // Known keys from the DB
         $known = $this->repo->allTyped();
 
         $fieldErrors = [];
         $pairs       = [];
+        $changedKeys = [];
 
         foreach ($known as $key => $row) {
-            // Only accept keys actually sent by the form
             if (!array_key_exists($key, $input)) {
                 continue;
             }
@@ -99,13 +86,18 @@ final class SettingsService
             $type  = (string) $row['type'];
             $raw   = $input[$key];
 
-            // Validate + normalize; on error, collect and continue
             $result = $this->validateAndNormalize($key, $raw, $type);
             if ($result['error'] !== null) {
                 $fieldErrors[$key] = $result['error'];
                 continue;
             }
-            $pairs[$key] = $result['value'];
+
+            $newValue = $result['value'];
+            $pairs[$key] = $newValue;
+
+            if ((string) $row['raw'] !== $newValue) {
+                $changedKeys[] = $key;
+            }
         }
 
         if ($fieldErrors !== []) {
@@ -121,6 +113,18 @@ final class SettingsService
         }
 
         $changed = $this->repo->setMany($pairs, $actorId);
+
+        if ($changed > 0) {
+            $list = $changedKeys !== [] ? implode(', ', $changedKeys) : '(unchanged)';
+            $this->audit->log(
+                $actorId,
+                'settings',
+                'settings.update',
+                null,
+                "Updated settings: {$list}"
+            );
+        }
+
         return ['ok' => true, 'changed' => $changed];
     }
 
@@ -129,15 +133,12 @@ final class SettingsService
     // -----------------------------------------------------------------
 
     /**
-     * Validate one field and return its normalized DB-string value.
-     *
      * @return array{error:?string, value:string}
      */
     private function validateAndNormalize(string $key, mixed $raw, string $type): array
     {
         $value = is_scalar($raw) ? trim((string) $raw) : '';
 
-        // Per-key rules (a superset of the generic type rules)
         switch ($key) {
             case 'hotel.name':
                 if ($value === '' || strlen($value) > 60) {
@@ -181,7 +182,6 @@ final class SettingsService
                 if ($n < 0.0 || $n > 100.0) {
                     return $this->err('settings.err_percent_range');
                 }
-                // Preserve 2 decimals as DB expects decimal(5,2)-ish
                 return $this->ok(number_format($n, 2, '.', ''));
 
             case 'checkin.time':
@@ -201,14 +201,10 @@ final class SettingsService
                 return $this->ok($value);
         }
 
-        // Generic per-type validation for any other keys
         return $this->validateGeneric($key, $value, $type);
     }
 
     /**
-     * Fallback validation for keys we haven't explicitly handled.
-     * Ensures the raw string can round-trip through the stored type.
-     *
      * @return array{error:?string, value:string}
      */
     private function validateGeneric(string $key, string $value, string $type): array
@@ -241,7 +237,7 @@ final class SettingsService
                 }
                 return $this->ok($value);
 
-            default: // string
+            default:
                 if (strlen($value) > 500) {
                     return $this->err($key);
                 }
@@ -254,8 +250,6 @@ final class SettingsService
      */
     private function err(string $key): array
     {
-        // If the "key" is already a translation key, use it as-is.
-        // Otherwise map to the generic invalid-input label.
         $msg = str_contains($key, '.')
             ? ('settings.err_' . str_replace('.', '_', $key))
             : $key;

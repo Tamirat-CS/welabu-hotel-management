@@ -14,7 +14,7 @@ use App\Repositories\RoomRepository;
  * =========================================================
  * Turns a confirmed reservation into an active stay.
  *
- * What happens (atomically inside one transaction):
+ * All work happens in one transaction:
  *   1. Lock the reservation row (FOR UPDATE)
  *   2. Lock the room row (FOR UPDATE)
  *   3. Validate status / dates / housekeeping readiness
@@ -24,16 +24,9 @@ use App\Repositories\RoomRepository;
  *   7. rooms.status                   → 'occupied'
  *   8. rooms.housekeeping_status      → 'dirty'
  *
- * Result shape:
- *   ['ok' => true,  'reservation' => array, 'room' => array]
- *   ['ok' => false, 'reason' => string, 'message' => string]
- *
- * Tolerances:
- *   - Check-in allowed from 24 hours before the booking's
- *     check-in date, up to 48 hours after.
- *   - A dirty / cleaning room blocks check-in unless the actor
- *     has permission 'housekeeping.update' AND passes
- *     $forceRoomReady = true.
+ * Audited since Phase 26: after the transaction commits, a
+ * reservation.checkin audit row is written (best-effort,
+ * outside the transaction).
  * =========================================================
  */
 final class CheckInService
@@ -41,46 +34,29 @@ final class CheckInService
     private Database $db;
     private ReservationRepository $reservations;
     private RoomRepository $rooms;
+    private AuditService $audit;
 
-    /** How early (seconds) a guest may check in before the booking date. */
-    private const EARLY_WINDOW = 24 * 3600; // 24 hours
-
-    /** How late (seconds) a guest may check in after the booking date. */
-    private const LATE_WINDOW = 48 * 3600;  // 48 hours
+    private const EARLY_WINDOW = 24 * 3600;
+    private const LATE_WINDOW  = 48 * 3600;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
-        ?RoomRepository $rooms = null
+        ?RoomRepository $rooms = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
         $this->rooms        = $rooms        ?? new RoomRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
-    // =================================================================
-    // Public API
-    // =================================================================
-
     /**
-     * Perform a check-in.
-     *
-     * @param int  $reservationId
-     * @param int  $actorUserId        who is performing the check-in
-     * @param bool $forceRoomReady     bypass dirty/cleaning guard (admin only)
-     *
-     * @return array{
-     *   ok: bool,
-     *   reason?: string,
-     *   message?: string,
-     *   reservation?: array<string,mixed>,
-     *   room?: array<string,mixed>
-     * }
+     * @return array{ok:bool,reason?:string,message?:string,reservation?:array<string,mixed>,room?:array<string,mixed>}
      */
     public function checkIn(int $reservationId, int $actorUserId, bool $forceRoomReady = false): array
     {
         try {
-            return $this->db->transaction(function (Database $db) use ($reservationId, $actorUserId, $forceRoomReady): array {
-                // --- 1. Lock reservation row ---
+            $result = $this->db->transaction(function (Database $db) use ($reservationId, $actorUserId, $forceRoomReady): array {
                 $reservation = $this->lockReservation($reservationId);
                 if ($reservation === null) {
                     throw new CheckInException('not_found', $reservationId);
@@ -88,7 +64,6 @@ final class CheckInService
 
                 $status = (string) $reservation['status'];
 
-                // --- 2. State validation ---
                 if ($status === 'checked_in') {
                     throw new CheckInException('already_checked_in', $reservationId);
                 }
@@ -107,17 +82,14 @@ final class CheckInService
 
                 $roomId = (int) $reservation['room_id'];
 
-                // --- 3. Lock room row ---
                 $this->lockRoom($roomId);
                 $room = $this->rooms->findByIdWithRelations($roomId);
                 if ($room === null) {
                     throw new CheckInException('room_not_found', $reservationId);
                 }
 
-                // --- 4. Date tolerance ---
                 $this->assertDateTolerance((string) $reservation['check_in_date'], $reservationId);
 
-                // --- 5. Room operational + housekeeping state ---
                 $roomStatus = (string) $room['status'];
                 if (in_array($roomStatus, ['maintenance', 'out_of_service'], true)) {
                     throw new CheckInException('room_not_ready', $reservationId);
@@ -133,7 +105,6 @@ final class CheckInService
                     );
                 }
 
-                // --- 6. Apply reservation updates ---
                 $now = date('Y-m-d H:i:s');
                 $this->reservations->update($reservationId, [
                     'status'             => 'checked_in',
@@ -141,13 +112,11 @@ final class CheckInService
                     'checked_in_by'      => $actorUserId,
                 ]);
 
-                // --- 7. Apply room updates ---
                 $this->rooms->update($roomId, [
                     'status'              => 'occupied',
                     'housekeeping_status' => 'dirty',
                 ]);
 
-                // --- 8. Return fresh state ---
                 $updatedReservation = $this->reservations->findByIdWithMeta($reservationId);
                 $updatedRoom        = $this->rooms->findByIdWithRelations($roomId);
 
@@ -157,26 +126,28 @@ final class CheckInService
                     'room'        => $updatedRoom ?? [],
                 ];
             });
+
+            if (!empty($result['ok'])) {
+                $resNo  = (string) ($result['reservation']['reservation_no'] ?? '');
+                $roomNo = (string) ($result['room']['room_number'] ?? '');
+                $this->audit->log(
+                    $actorUserId,
+                    'reservations',
+                    'reservation.checkin',
+                    $reservationId,
+                    "Checked in {$resNo} to room {$roomNo}"
+                );
+            }
+
+            return $result;
         } catch (CheckInException $e) {
-            return [
-                'ok'      => false,
-                'reason'  => $e->reason,
-                'message' => $e->getMessage(),
-            ];
+            return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
-            return [
-                'ok'      => false,
-                'reason'  => 'exception',
-                'message' => $e->getMessage(),
-            ];
+            return ['ok' => false, 'reason' => 'exception', 'message' => $e->getMessage()];
         }
     }
 
     /**
-     * Return whether a reservation is currently check-in-able,
-     * with a reason string if not. Useful for a pre-flight check
-     * on the detail page to show/hide the Check-in button.
-     *
      * @return array{ok:bool, reason:?string, message:?string}
      */
     public function canCheckIn(int $reservationId, bool $forceRoomReady = false): array
@@ -219,13 +190,7 @@ final class CheckInService
         return ['ok' => true, 'reason' => null, 'message' => null];
     }
 
-    // =================================================================
-    // Internals
-    // =================================================================
-
     /**
-     * Lock the reservation row and return it.
-     *
      * @return array<string,mixed>|null
      */
     private function lockReservation(int $reservationId): ?array
@@ -236,9 +201,6 @@ final class CheckInService
         );
     }
 
-    /**
-     * Lock the room row.
-     */
     private function lockRoom(int $roomId): void
     {
         $row = $this->db->fetchOne(
@@ -250,14 +212,11 @@ final class CheckInService
         }
     }
 
-    /**
-     * Ensure the current time is within the check-in window.
-     */
     private function assertDateTolerance(string $checkInDate, int $reservationId): void
     {
-        $checkInTs = strtotime($checkInDate . ' 14:00:00'); // nominal check-in 14:00 local
+        $checkInTs = strtotime($checkInDate . ' 14:00:00');
         if ($checkInTs === false) {
-            return; // bad data — don't block the operation on this
+            return;
         }
 
         $now = time();
