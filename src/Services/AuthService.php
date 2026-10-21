@@ -17,6 +17,7 @@ use App\Repositories\UserRepository;
  *   - Account state checks (disabled, locked)
  *   - Failed-attempt tracking and lockout
  *   - Login attempt audit logging
+ *   - Password change (Phase 24)
  *
  * The Auth class is a thin technical facade for session
  * management. AuthService holds the POLICY: who is allowed
@@ -150,6 +151,59 @@ final class AuthService
                 'logout'
             );
         }
+    }
+
+    /**
+     * Change the current user's password.
+     *
+     * Flow:
+     *   1. Reject empty inputs
+     *   2. Reject new password < 8 chars
+     *   3. Load user — reject if missing
+     *   4. Verify current password (constant-time) — reject if wrong
+     *   5. Reject if new === current (after verifying current, to avoid
+     *      a probe oracle for callers who don't know the current password)
+     *   6. Hash new + update
+     *   7. Refresh cached user
+     *
+     * @return array{ok:bool, reason:'ok'|'empty'|'too_short'|'not_found'|'wrong_password'|'same_password'}
+     */
+    public function changePassword(int $userId, string $currentPassword, string $newPassword): array
+    {
+        if ($userId <= 0 || $currentPassword === '' || $newPassword === '') {
+            return ['ok' => false, 'reason' => 'empty'];
+        }
+
+        if (strlen($newPassword) < 8) {
+            return ['ok' => false, 'reason' => 'too_short'];
+        }
+
+        $user = $this->users->findByIdWithRole($userId);
+        if ($user === null) {
+            return ['ok' => false, 'reason' => 'not_found'];
+        }
+
+        // Verify current password first (constant-time; avoids an oracle
+        // that would let an attacker probe "is new == current?" without
+        // knowing the current password).
+        if (!password_verify($currentPassword, (string) $user['password_hash'])) {
+            return ['ok' => false, 'reason' => 'wrong_password'];
+        }
+
+        if ($currentPassword === $newPassword) {
+            return ['ok' => false, 'reason' => 'same_password'];
+        }
+
+        $newHash = $this->users->hashPassword($newPassword);
+
+        $this->users->update($userId, ['password_hash' => $newHash]);
+
+        // Refresh cached user so any subsequent Auth::user() in this
+        // request reflects the write (harmless for password, but keeps
+        // the pattern consistent with profile/preferences handler).
+        Auth::refresh();
+
+        return ['ok' => true, 'reason' => 'ok'];
     }
 
     // -----------------------------------------------------------------
