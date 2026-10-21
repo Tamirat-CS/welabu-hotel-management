@@ -255,16 +255,21 @@ final class HousekeepingReportRepository
      * Strips the leading "REJECTED:" prefix and any trailing " | ..." suffix
      * that was appended when a task was reopened.
      *
+     * IMPORTANT: TRIM() wraps the WHOLE expression, not just the inner
+     * substring. Otherwise the space before the "|" survives the split,
+     * producing reasons like "Bed not made properly " (trailing space).
+     *
      * @return array<int,array{reason:string,count:int}>
      */
     public function topRejectionReasons(string $from, string $to): array
     {
         $rows = $this->db->fetchAll(
-            "SELECT SUBSTRING_INDEX(
-                        TRIM(
-                          SUBSTRING(notes, LOCATE('REJECTED:', notes) + 9)
-                        ),
-                        '|', 1
+            "SELECT TRIM(
+                        SUBSTRING_INDEX(
+                            SUBSTRING(notes, LOCATE('REJECTED:', notes) + 9),
+                            '|',
+                            1
+                        )
                     ) AS reason,
                     COUNT(*) AS cnt
                FROM housekeeping_tasks
@@ -281,7 +286,7 @@ final class HousekeepingReportRepository
         return array_map(static function (array $r): array {
             return [
                 'reason' => (string) $r['reason'],
-                'count'  => (int) $r['cnt'],
+                'count'  => (int) $r['count'] ?? 0,
             ];
         }, $rows);
     }
