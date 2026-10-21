@@ -54,6 +54,20 @@ return [
     'nav.audit_log'          => 'የክንውን መዝገብ',
     'nav.notifications'      => 'ማሳወቂያዎች',
     'nav.profile'            => 'የእኔ መገለጫ',
+
+        'profile.password.title'            => 'የይለፍ ቃል ይቀይሩ',
+    'profile.password.current'          => 'የአሁኑ የይለፍ ቃል',
+    'profile.password.new'              => 'አዲስ የይለፍ ቃል',
+    'profile.password.confirm'          => 'አዲሱን የይለፍ ቃል ያረጋግጡ',
+    'profile.password.new_help'         => 'ቢያንስ 8 ፊደሎች።',
+    'profile.password.submit'           => 'የይለፍ ቃል ቀይር',
+    'profile.password.changed'          => 'የይለፍ ቃል በተሳካ ሁኔታ ተቀይሯል።',
+    'profile.password.err_mismatch'     => 'አዲሱ የይለፍ ቃል እና ማረጋገጫው አይመሳሰሉም።',
+    'profile.password.err_wrong_current'=> 'የአሁኑ የይለፍ ቃል ትክክል አይደለም።',
+    'profile.password.err_too_short'    => 'አዲሱ የይለፍ ቃል ቢያንስ 8 ፊደሎች መሆን አለበት።',
+    'profile.password.err_same'         => 'አዲሱ የይለፍ ቃል ከአሁኑ የተለየ መሆን አለበት።',
+    'profile.password.err_empty'        => 'እባክዎ ሁሉንም የይለፍ ቃል መስኮች ይሙሉ።',
+    'profile.password.err_generic'      => 'የይለፍ ቃል መቀየር አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
     'nav.logout'             => 'ውጣ',
 
     // ---------- Authentication ----------

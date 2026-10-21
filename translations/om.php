@@ -57,6 +57,20 @@ return [
     'nav.audit_log'          => 'Galmee Hojii',
     'nav.notifications'      => 'Beeksisa',
     'nav.profile'            => 'Profaayilii koo',
+
+        'profile.password.title'            => 'Jecha Darbii Jijjiiri',
+    'profile.password.current'          => 'Jecha Darbii Ammaa',
+    'profile.password.new'              => 'Jecha Darbii Haaraa',
+    'profile.password.confirm'          => 'Jecha Darbii Haaraa Mirkaneessi',
+    'profile.password.new_help'         => 'Xiqqaatee qubee 8.',
+    'profile.password.submit'           => 'Jecha Darbii Jijjiiri',
+    'profile.password.changed'          => 'Jechi darbii milkaa\'inaan jijjiirame.',
+    'profile.password.err_mismatch'     => 'Jechi darbii haaraan fi mirkaneessaan wal hin fakkaatan.',
+    'profile.password.err_wrong_current'=> 'Jechi darbii ammaa sirrii miti.',
+    'profile.password.err_too_short'    => 'Jechi darbii haaraan yoo xiqqaate qubee 8 ta\'uu qaba.',
+    'profile.password.err_same'         => 'Jechi darbii haaraan kan ammaa irraa adda ta\'uu qaba.',
+    'profile.password.err_empty'        => 'Maaloo dirreewwan jecha darbii hunda guuti.',
+    'profile.password.err_generic'      => 'Jecha darbii jijjiiruu hin dandeenye. Maaloo irra deebi\'ii yaali.',
     'nav.logout'             => 'Ba\'i',
 
     // ---------- Authentication ----------
