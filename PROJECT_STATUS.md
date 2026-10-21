@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, ~575 keys each)
+- Translations: en / am / om (flat dot-keys, ~606 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -81,14 +81,24 @@ C:\xampp\htdocs\hotel_management
 - Phase 24 — profile: change-password form                      97d00b4
 - Phase 24 — translations (en/am/om) for change-password        49b357e
 - Phase 24 — QA regression test (change password)               6815368
+- Phase 24 — update PROJECT_STATUS (phase complete)              1363d7d
+- Phase 25 — HousekeepingReportRepository                        24e13d7
+- Phase 25 — HousekeepingReportService                           9cd86a9
+- Phase 25 — views/reports/housekeeping.php                      3cb45da
+- Phase 25 — reports index: link to housekeeping report          2acbe44
+- Phase 25 — public/index.php route 10p (housekeeping report)    596bde5
+- Phase 25 — translations (en/am/om) for housekeeping report     486e828
+- Phase 25 — QA regression test (housekeeping report)            <FILL QA HASH>
+- Phase 25 — HousekeepingReportRepository: fix trailing space    25537dd
+- Phase 25 — HousekeepingReportRepository: fix cnt alias         9d9e039
 
-## Current Phase: 25 — TBD
+## Current Phase: 26 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 25 feature
+1. Decide Phase 26 feature
 2. Update this file
-3. Run all 6 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32 / 20)
+3. Run all 7 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32 / 20 / 40)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -157,17 +167,35 @@ Status: not started
 - Reasons: 'ok' | 'empty' | 'too_short' | 'not_found' | 'wrong_password' | 'same_password'
 - Order of checks: empty → too_short → user exists → verify current → new != current → hash+save
 - Verifies current password BEFORE checking new===current to avoid a probe oracle
-  (attacker without the current password can't probe whether new equals current)
 - Reuses UserRepository::hashPassword (bcrypt cost 12) and verifyPassword
-- Calls Auth::refresh() after success so per-request cache reflects write
+- Calls Auth::refresh() after success
 - Route in public/index.php section 10b, right after /profile/preferences:
   POST /profile/password (require_auth — no extra permission needed)
-- Server-side confirm check (new === confirm) in the route handler — client-side
-  min-length/required are cosmetic; the server enforces
+- Server-side confirm check (new === confirm) in the route handler
 - View: views/auth/profile.php — password card replaces the old placeholder
-  (3 fields: current_password, new_password, confirm_password)
 - 13 translation keys per language under profile.password.*
 - QA: tests/phase24_qa.php (20 assertions, transaction-wrapped)
+
+## Phase 25 additions (housekeeping report)
+- No DDL. Uses existing reports.view + housekeeping.view (dual-gate, both required).
+- HousekeepingReportRepository: summary / byHousekeeper / cleaningTimeByRoom /
+  agingDirtyRooms / topRejectionReasons. Extends nothing — pure aggregates.
+- HousekeepingReportService::generate(from,to) delegates range validation to
+  ReportService::resolveRange(), so invalid_date / invalid_range / range_too_large
+  ReportExceptions carry through unchanged.
+- Sections on page:
+  1. KPI cards (total cleaning tasks, completed, avg time to clean, inspection pass rate)
+  2. Per housekeeper: cleanings_done / inspections_done / rejections_given
+  3. Cleaning time by room: task_count / avg_min / min / max (from created_at → completed_at,
+     so "Time to Clean (Total)" includes queue-wait — no started_at column in schema)
+  4. Aging dirty rooms: live list (not date-scoped), rooms in dirty/cleaning sorted by age
+  5. Top rejection reasons: parses 'REJECTED: <reason> | ...' → strips prefix + trailing pipe
+- Route in public/index.php section 10p, right after /reports (line ~1156):
+  GET /reports/housekeeping (require reports.view + housekeeping.view)
+- View: views/reports/housekeeping.php — single scroll, no tabs (page is short enough)
+- Reports index gets an "Housekeeping" link button in the filter bar
+- 31 translation keys per language
+- QA: tests/phase25_qa.php (40 assertions, transaction-wrapped)
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
@@ -205,9 +233,10 @@ Paste the contents of this file + say "continue from here".
   Route handlers after save must `redirect()` to force a fresh read.
 - Settings table has fixed keys — validate against DB, not against a hard-coded list.
   Unknown keys in POST are silently ignored (never inserted).
-- Before any commit that changes `main`, ALWAYS be on a feature branch
-  (`git checkout -b phaseNN-name`). If you forget, `git reset --soft HEAD~1` +
-  `git stash` + `git checkout -b` + `git stash pop` fixes it.
-- `git stash pop` shows untracked files as "modified" only if they were already
-  tracked — if a file you edited was untracked before stash, `git stash pop`
-  may silently fail to restore it. Always verify with `git status` after pop.
+- ALWAYS `git checkout -b phaseNN-name` before the FIRST commit of a new phase. If you
+  forget and the commit lands on main, `git reset --soft HEAD~1` + `git stash` +
+  `git checkout -b phaseNN-name` + `git stash pop` + recommit fixes it.
+- SQL `TRIM()` placement matters: wrap the OUTER expression, not the inner one, when
+  the goal is to strip whitespace after a `SUBSTRING_INDEX(...)` split (Phase 25 lesson).
+- When SQL aliases a column as `cnt`, PHP must read `$r['cnt']`, not `$r['count']`.
+  Mismatched alias → silent undefined-key warnings + `(int)null = 0` silent data loss.

@@ -51,7 +51,7 @@ ob_start();
                 <label class="form-label small mb-1"><?= e(t('reports.date_to')) ?></label>
                 <input type="date" name="to" class="form-control form-control-sm" value="<?= e($to) ?>">
             </div>
-            <div class="col-md-4">
+            <div class="col-md-3">
                 <label class="form-label small mb-1 d-block">&nbsp;</label>
                 <div class="btn-group btn-group-sm w-100" role="group">
                     <a href="?from=<?= e(date('Y-m-d')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_today')) ?></a>
@@ -60,10 +60,13 @@ ob_start();
                     <a href="?from=<?= e(date('Y-01-01')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_ytd')) ?></a>
                 </div>
             </div>
-            <div class="col-md-2 d-grid">
+            <div class="col-md-3 d-grid gap-1">
                 <button type="submit" class="btn btn-primary btn-sm">
                     <i class="bi bi-search me-1"></i><?= e(t('reports.generate')) ?>
                 </button>
+                <a href="<?= e(url('/reports/housekeeping')) ?>" class="btn btn-outline-secondary btn-sm">
+                    <i class="bi bi-brush me-1"></i><?= e(t('reports.housekeeping_link')) ?>
+                </a>
             </div>
         </div>
     </form>

@@ -1181,6 +1181,36 @@ try {
         exit;
     }
 
+        // ---------------------------------------------------------
+    // 10p. Housekeeping report (Phase 25)
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/reports/housekeeping') {
+        require_permission('reports.view');
+        require_permission('housekeeping.view');
+
+        $svc = new \App\Services\HousekeepingReportService();
+
+        try {
+            $report = $svc->generate(
+                $_GET['from'] ?? null,
+                $_GET['to']   ?? null
+            );
+        } catch (\App\Exceptions\ReportException $e) {
+            $key = match ($e->reason) {
+                'invalid_date'    => 'reports.invalid_date',
+                'invalid_range'   => 'reports.invalid_range',
+                'range_too_large' => 'reports.range_too_large',
+                default           => 'reports.invalid_range',
+            };
+            flash('error', t($key));
+            redirect('/reports/housekeeping?from=' . date('Y-m-01') . '&to=' . date('Y-m-d'));
+        }
+
+        require BASE_PATH . '/views/reports/housekeeping.php';
+        exit;
+    }
+
     // ---------------------------------------------------------
     // 10d. Floors CRUD
     // ---------------------------------------------------------
