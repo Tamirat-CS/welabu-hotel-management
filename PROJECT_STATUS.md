@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, ~644 keys each)
+- Translations: en / am / om (flat dot-keys, ~654 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -109,14 +109,21 @@ C:\xampp\htdocs\hotel_management
 - Phase 26 — AuthService: audit log wiring (login/logout/password_change)  083d48a
 - Phase 26 — translations (en/am/om) for audit log              c1210ca
 - Phase 26 — QA regression test (audit log)                      a155c5f
+- Phase 26 — update PROJECT_STATUS (phase complete)              e0efd4d
+- Phase 27 — RefundCancelException                              7a566be
+- Phase 27 — ReservationService::cancelWithRefunds + close cancel audit gap  768baac
+- Phase 27 — cancel modal: refund payments checkbox             0ba76eb
+- Phase 27 — route: cancel-with-refunds branch                   ca6e324
+- Phase 27 — translations (en/am/om) for cancel-with-refunds    81daff3
+- Phase 27 — QA regression test (cancel with refunds)            a3f4502
 
-## Current Phase: 27 — TBD
+## Current Phase: 28 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 27 feature
+1. Decide Phase 28 feature
 2. Update this file
-3. Run all 11 QA scripts to confirm baseline (37 / 72 / 74 / 105 / 140 / 43 / 34 / 32 / 20 / 40 / 35)
+3. Run all 12 QA scripts to confirm baseline (37 / 72 / 74 / 105 / 140 / 43 / 34 / 32 / 20 / 40 / 35 / 24)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -141,8 +148,7 @@ Status: not started
 ## Phase 21 additions (users & roles)
 - Permissions roles.view / roles.manage added via database/phase21_permissions.sql (idempotent)
 - UserService::create/update/toggleActive/delete — all state changes go through it
-- Guard order: guardNotLastActiveAdmin() runs BEFORE guardSelfChange() so 'last_admin'
-  wins over 'self_demote' / 'self_disable' when actor == last admin
+- Guard order: guardNotLastActiveAdmin() runs BEFORE guardSelfChange()
 - Repository base method is insert(), not create()
 - RoleService::matrix() groups permissions into Operations / Hotel / Finance / Administration
 - Views: views/users/{index,form}.php, views/roles/{index,matrix}.php
@@ -150,96 +156,60 @@ Status: not started
 
 ## Phase 22 additions (housekeeping workflow)
 - Permission housekeeping.inspect added via database/phase22_permissions.sql (idempotent)
-  granted to admin + manager
-- Explicit task lifecycle in HousekeepingService:
-  requestCleaning → startTask → completeCleaning → inspect / rejectInspection
-- completeCleaning auto-creates a pending `inspection` task
-- rejectInspection requires reason ≥5 chars; reopens/creates `cleaning` task; room → dirty
-- startTask / completeCleaning require actor assigned OR housekeeping.inspect
-- inspect / rejectInspection require housekeeping.inspect permission
-- CheckOutService::checkOut() and RoomTransferService::transfer() call requestCleaning()
-  after setting rooms.hk='dirty'; wrapped in try/catch — HK failure never blocks money
+- Explicit task lifecycle: requestCleaning → startTask → completeCleaning → inspect / rejectInspection
+- completeCleaning auto-creates inspection task; rejectInspection reopens cleaning task
+- CheckOutService and RoomTransferService auto-call requestCleaning() (best-effort)
 - requestCleaning() is idempotent
 - Routes in public/index.php section 10n
 - Views: views/housekeeping/my_tasks.php, room_detail.php
-- QA: tests/phase22_qa.php (34 assertions, transaction-wrapped, pre-cleans residual tasks)
 
 ## Phase 23 additions (settings)
-- No DDL, no nav change — settings table + nav entry + permissions all pre-existed
-- SettingsRepository: allTyped / allGrouped / findByKey / setMany (atomic, unknown keys rejected)
-- SettingsService: save() validates per-key + writes atomically; returns SettingsException
-  with per-field error keys when invalid
-- 19 existing setting keys covered by UI; no new keys can be added via form
-- Routes in public/index.php section 10o: GET /settings (settings.view), POST /settings (settings.update)
-- View: views/settings/index.php — 5 sections (hotel / currency / tax / booking / prefixes)
-  Read-only for settings.view-only holders (fields disabled, no Save button)
-- Validation rules: percent 0-100, currency.code = 3 uppercase A-Z, time HH:MM,
-  prefix = uppercase-first + A-Z0-9- up to 10 chars, hotel.name non-empty, hotel.email valid
-- Cache note: setting() caches per-request; routes redirect after save so the next
-  request reads fresh values. Never call setting() inside the POST handler after save.
-- QA: tests/phase23_qa.php (32 assertions, transaction-wrapped, includes synthetic
-  bool/json/int keys for type round-trip — rolled back)
+- SettingsRepository: allTyped / allGrouped / findByKey / setMany (atomic)
+- SettingsService: per-key validation + atomic save
+- Routes 10o: GET /settings, POST /settings
+- View: views/settings/index.php — 5 sections
+- Validation: percent 0-100, currency.code 3 uppercase, time HH:MM, prefix uppercase-first-10
+- Cache note: setting() caches per-request; never call after write in same request
 
 ## Phase 24 additions (change password)
-- AuthService::changePassword(userId, currentPassword, newPassword): array{ok,reason}
-- Reasons: 'ok' | 'empty' | 'too_short' | 'not_found' | 'wrong_password' | 'same_password'
-- Order of checks: empty → too_short → user exists → verify current → new != current → hash+save
-- Verifies current password BEFORE checking new===current to avoid a probe oracle
-- Reuses UserRepository::hashPassword (bcrypt cost 12) and verifyPassword
-- Calls Auth::refresh() after success
-- Route in public/index.php section 10b, right after /profile/preferences:
-  POST /profile/password (require_auth — no extra permission needed)
-- Server-side confirm check (new === confirm) in the route handler
-- View: views/auth/profile.php — password card replaces the old placeholder
-- 13 translation keys per language under profile.password.*
-- QA: tests/phase24_qa.php (20 assertions, transaction-wrapped)
+- AuthService::changePassword(userId, currentPassword, newPassword)
+- Reasons: ok / empty / too_short / not_found / wrong_password / same_password
+- Verifies current BEFORE checking new===current (oracle defense)
+- Route: POST /profile/password (section 10b)
+- View: views/auth/profile.php — password card
 
 ## Phase 25 additions (housekeeping report)
-- No DDL. Uses existing reports.view + housekeeping.view (dual-gate, both required).
-- HousekeepingReportRepository: summary / byHousekeeper / cleaningTimeByRoom /
-  agingDirtyRooms / topRejectionReasons. Extends nothing — pure aggregates.
-- HousekeepingReportService::generate(from,to) delegates range validation to
-  ReportService::resolveRange(), so invalid_date / invalid_range / range_too_large
-  ReportExceptions carry through unchanged.
-- Sections on page:
-  1. KPI cards (total cleaning tasks, completed, avg time to clean, inspection pass rate)
-  2. Per housekeeper: cleanings_done / inspections_done / rejections_given
-  3. Cleaning time by room: task_count / avg_min / min / max (from created_at → completed_at)
-  4. Aging dirty rooms: live list (not date-scoped), rooms in dirty/cleaning sorted by age
-  5. Top rejection reasons: parses 'REJECTED: <reason> | ...' → strips prefix + trailing pipe
-- Route in public/index.php section 10p: GET /reports/housekeeping
+- Dual-gate on reports.view + housekeeping.view
+- HousekeepingReportRepository: 5 aggregate queries
+- HousekeepingReportService::generate() delegates range validation to ReportService
+- Sections: KPI cards / per-housekeeper / cleaning time by room / aging rooms / rejection reasons
+- Route 10p: GET /reports/housekeeping
 - View: views/reports/housekeeping.php — single scroll, no tabs
-- Reports index gets a "Housekeeping" link button in the filter bar
-- 33 translation keys per language + 1 nav key
-- QA: tests/phase25_qa.php (40 assertions, transaction-wrapped)
+- Reports index has an "Housekeeping" link button in the filter bar
 
 ## Phase 26 additions (audit log)
-- No DDL. Uses existing audit_logs table + audit.view permission (both pre-existed).
-- AuditService::log(userId, module, action, recordId, description):
-  best-effort (wraps repo insert in try/catch, logs to php-errors.log on failure).
-  Never throws. Business operation is never rolled back by audit failure.
-- AuditRepository: insertLog() with auto-truncate (255) + auto IP/UA from $_SERVER;
-  listFiltered() with filters (user_id, module, action, q, date_from, date_to) + pagination;
-  countFiltered() for pagination; distinctModules() for filter dropdown.
-- Wired into 10 service classes (18 wire-in points total):
-  - UserService (create/update/toggleActive/delete → 4 rows)
-  - RoleService (syncPermissions → 1 row)
-  - SettingsService (save → 1 row)
-  - PaymentService (recordForInvoice → 1 row, OUTSIDE the money transaction)
-  - RefundService (refund → 1 row, OUTSIDE the money transaction)
-  - RoomTransferService (transfer → 1 row, OUTSIDE the money transaction)
-  - CheckInService (checkIn → 1 row, OUTSIDE the transaction)
-  - CheckOutService (checkOut → 1 row, OUTSIDE the transaction)
-  - HousekeepingService (startTask/completeCleaning/inspect/rejectInspection → 4 rows)
-  - AuthService (login/logout/changePassword → 3 rows; NOT testable in CLI)
-- Failed business operations do NOT write audit rows (audit fires only on success).
-- Route in public/index.php section 10q: GET /audit (require audit.view)
-- View: views/audit/index.php — filter bar + table + pagination (50 rows/page)
-- Nav entry 'audit' between 'roles' and 'settings' under admin group
-- 40 audit.* translation keys + nav.audit across en/am/om
-- QA: tests/phase26_qa.php (35 assertions, transaction-wrapped)
-  - NOT tested: AuthService::login/logout (session_regenerate_id() throws in CLI)
-  - Manual verification required for those two
+- No DDL — audit_logs table + audit.view permission pre-existed
+- AuditService::log(userId, module, action, recordId, description) — best-effort, never throws
+- AuditRepository: insertLog (auto-truncate + IP/UA), listFiltered, countFiltered, distinctModules
+- Wired into 10 services across 18 mutation points
+- Audit writes go OUTSIDE money/state transactions (see lessons learned)
+- Failed ops do NOT write audit rows (audit fires only on success)
+- Route 10q: GET /audit (audit.view)
+- View: views/audit/index.php — filter bar + paginated table
+- Nav entry 'audit' between 'roles' and 'settings'
+- 40 audit.* translation keys per language + nav.audit
+
+## Phase 27 additions (cancel with refunds)
+- RefundCancelException: not_found / invalid_status / refund_failed
+- ReservationService::cancelWithRefunds(id, actorId): cancels + refunds all paid/partially_paid
+  payments in ONE transaction (via RefundService::refund nested savepoints)
+- Empty-payments case does NOT throw — refunded_count=0, reservation still cancels
+- Any refund failure rolls back the whole thing (reservation stays uncancelled)
+- Already-refunded payments skipped silently (idempotent)
+- Route: POST /reservations/{id}/cancel gains optional refund_payments=1 flag
+- View: views/reservations/_cancel_modal.php has a "Refund payments" checkbox
+- Bonus fix: cancelReservation() now writes reservation.cancel audit row (Phase 26 gap)
+- 5 translation keys per language under reservations.cancel.* + reservations.cancelled_with_refunds
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
@@ -267,31 +237,33 @@ Paste the contents of this file + say "continue from here".
 - Database::transaction(callable): uses a callback, not begin/commit pairs
 - Translator placeholder syntax is `:name` (e.g. `:n`, `:count`), not `{name}`
 - QA scripts that write data MUST wrap everything in START TRANSACTION / ROLLBACK
+- QA test template MUST include `require includes/helpers.php` between autoload
+  and config. Without it, any QA test that calls createReservation() or
+  recordForInvoice() throws `Call to undefined function App\Services\setting()`.
+  (Phase 22 QA gets away with not including helpers because it doesn't call
+  setting(); Phase 27 QA hit this immediately.)
 - Other suites that run BEFORE may leave COMMITTED state (phase19 commits a transfer).
-  When asserting "created=true" on an idempotent service, either pre-clean the residue
+  When asserting "created=true" on an idempotent service, pre-clean the residue
   inside your own transaction, or assert on the id rather than the created-flag.
 - Checkout/transfer money transactions must NEVER fail because of a side-channel write
   (like creating an HK task); wrap side effects in try/catch, log to php-errors.log
 - `setting()` caches per-request in a static. NEVER call `setting()` in the same request
   after writing to the settings table — the cache is stale until the next request.
-  Route handlers after save must `redirect()` to force a fresh read.
 - Settings table has fixed keys — validate against DB, not against a hard-coded list.
-  Unknown keys in POST are silently ignored (never inserted).
 - ALWAYS `git checkout -b phaseNN-name` before the FIRST commit of a new phase.
-- SQL `TRIM()` placement matters: wrap the OUTER expression, not the inner one, when
-  the goal is to strip whitespace after a `SUBSTRING_INDEX(...)` split (Phase 25 lesson).
+- SQL `TRIM()` placement matters: wrap the OUTER expression for post-split trimming.
 - When SQL aliases a column as `cnt`, PHP must read `$r['cnt']`, not `$r['count']`.
-  Mismatched alias → silent undefined-key warnings + `(int)null = 0` silent data loss.
-- When asked to replace an existing service with a "full file", ALWAYS get `Get-Content`
-  of the current file first. Services accumulate methods across phases (Phase 16
-  added listForReservation to PaymentService, etc.) — replacement from memory will
-  silently drop them. This caused a real regression in Phase 26.
+- When replacing an existing service file, ALWAYS get `Get-Content` first. Services
+  accumulate methods across phases — replacement from memory silently drops them.
+  This caused the PaymentService regression in Phase 26 (listForReservation lost).
 - Audit is a best-effort side channel: AuditService::log() never throws, and the
-  business transaction must NEVER fail because of an audit insert failure. Same
-  pattern as AuthService::recordAttempt() (login_attempts).
-- Audit writes go OUTSIDE the money/state transaction. This means a successful
-  business op that later fails at the audit step still commits (audit gap, but
-  no user-facing error). A failed business op leaves no audit row (audit fires
-  only on success).
-- AuthService::login() and ::logout() call session_regenerate_id() — they cannot
-  be tested in CLI QA scripts. Verify those two manually.
+  business transaction must NEVER fail because of an audit insert failure.
+- Audit writes go OUTSIDE the money/state transaction. Successful op with failed
+  audit = audit gap, but no user-facing error. Failed op = no audit row.
+- AuthService::login()/logout() call session_regenerate_id() — cannot be tested in CLI.
+- Nested transactions via Database::transaction() use MySQL savepoints. Calling
+  RefundService::refund() inside another transaction works (savepoint).
+- When a test file's `require` block is copied from a template, verify it includes
+  helpers.php. `setting()` is only defined there.
+- When merge produces a "was missing" Phase 25 QA commit sitting between two Phase 26
+  commits, that's a cherry-pick artifact — file is on disk, QA is green, ignore.

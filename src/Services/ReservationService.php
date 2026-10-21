@@ -6,7 +6,10 @@ namespace App\Services;
 
 use App\Core\Database;
 use App\Exceptions\DoubleBookingException;
+use App\Exceptions\RefundCancelException;
+use App\Exceptions\RefundException;
 use App\Repositories\GuestRepository;
+use App\Repositories\PaymentRepository;
 use App\Repositories\ReservationRepository;
 use App\Repositories\RoomRepository;
 use App\Repositories\RoomTypeRepository;
@@ -27,12 +30,11 @@ use App\Support\Validator;
  *   total_amount    = taxable_base + tax_amount + service_amount
  *   balance_amount  = total_amount − paid_amount
  *
- * Tax and service percents come from the `settings` table via setting().
- *
- * Concurrency:
- *   createReservation() locks the room row (SELECT ... FOR UPDATE)
- *   before the overlap check. This serializes concurrent bookings on
- *   the same room and prevents double-booking.
+ * Phase 27: cancelWithRefunds() cancels a reservation AND refunds
+ * any paid/partially_paid payments on it in one transaction. If any
+ * refund fails, the whole operation rolls back — reservation stays
+ * uncancelled. cancelReservation() (no refunds) is preserved and
+ * now also writes a reservation.cancel audit row (Phase 26 gap fix).
  * =========================================================
  */
 final class ReservationService
@@ -42,14 +44,18 @@ final class ReservationService
     private RoomRepository $rooms;
     private RoomTypeRepository $roomTypes;
     private AvailabilityService $availability;
+    private PaymentRepository $payments;
     private Database $db;
+    private AuditService $audit;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
         ?GuestRepository $guests = null,
         ?RoomRepository $rooms = null,
         ?RoomTypeRepository $roomTypes = null,
-        ?AvailabilityService $availability = null
+        ?AvailabilityService $availability = null,
+        ?PaymentRepository $payments = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
@@ -57,6 +63,8 @@ final class ReservationService
         $this->rooms        = $rooms        ?? new RoomRepository($this->db);
         $this->roomTypes    = $roomTypes    ?? new RoomTypeRepository($this->db);
         $this->availability = $availability ?? new AvailabilityService($this->reservations);
+        $this->payments     = $payments     ?? new PaymentRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     // =================================================================
@@ -117,7 +125,6 @@ final class ReservationService
             return ['ok' => false, 'errors' => $result['errors'], 'reservation' => null];
         }
 
-        // --- Pre-transaction cheap validations ---
         $guest = $this->guests->findById((int) $data['guest_id']);
         if ($guest === null) {
             return [
@@ -175,7 +182,6 @@ final class ReservationService
             ];
         }
 
-        // --- Pricing (snapshot at booking time) ---
         $roomRate       = (float) $roomType['base_price'];
         $discount       = (float) ($data['discount_amount'] ?? 0);
 
@@ -196,18 +202,13 @@ final class ReservationService
             servicesTotal: 0.0
         );
 
-        // --- Transactional create with row lock ---
         try {
             $id = $this->db->transaction(function (Database $db) use (
                 $data, $room, $nights, $roomRate, $taxPercent, $servicePercent,
                 $discount, $pricing, $createdBy, $checkIn, $checkOut
             ): int {
-                // 1. Acquire exclusive row lock on the room.
-                //    Blocks any concurrent booking for this room until commit.
                 $this->reservations->lockRoom((int) $room['id']);
 
-                // 2. Now safe to check for overlaps — any prior transaction
-                //    either committed or rolled back before we acquired the lock.
                 if ($this->reservations->hasOverlap((int) $room['id'], $checkIn, $checkOut)) {
                     throw new DoubleBookingException(
                         (int) $room['id'],
@@ -216,10 +217,8 @@ final class ReservationService
                     );
                 }
 
-                // 3. Generate reservation number (also under FOR UPDATE).
                 $reservationNo = $this->reservations->generateReservationNo();
 
-                // 4. Insert.
                 $insert = array_merge($data, [
                     'reservation_no'  => $reservationNo,
                     'room_type_id'    => (int) $room['room_type_id'],
@@ -343,7 +342,6 @@ final class ReservationService
                 servicesTotal: 0.0
             );
 
-            // Transactional update with row lock
             try {
                 $this->db->transaction(function (Database $db) use (
                     $id, $data, $room, $checkIn, $checkOut, $nights,
@@ -384,7 +382,6 @@ final class ReservationService
                 ];
             }
         } else {
-            // Locked reservation — only notes/discount updated, no lock needed
             $this->reservations->update($id, $data);
         }
 
@@ -423,7 +420,143 @@ final class ReservationService
 
         $this->reservations->update($id, ['status' => 'cancelled']);
 
+        // Phase 27: close the Phase 26 audit gap for simple cancels.
+        $resNo = (string) ($existing['reservation_no'] ?? '');
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $this->audit->log(
+            $actorId,
+            'reservations',
+            'reservation.cancel',
+            $id,
+            "Cancelled reservation {$resNo}"
+        );
+
         return ['ok' => true, 'errors' => []];
+    }
+
+    /**
+     * Phase 27 — cancel the reservation AND refund any paid / partially_paid
+     * payments on it, all in one transaction.
+     *
+     * Behaviour:
+     *   - Reservation must exist and be in pending/confirmed
+     *     (checked_in/checked_out are not cancellable — use checkout flow)
+     *   - Already-refunded payments are silently skipped (RefundService
+     *     throws already_refunded internally — we catch and skip)
+     *   - If NO paid/partially_paid payments exist, still cancels the
+     *     reservation with refunded_count=0 (not an error)
+     *   - If ANY refund fails, the whole transaction rolls back and
+     *     the reservation stays uncancelled (RefundCancelException)
+     *
+     * @return array{ok:bool, refunded_count:int, refunded_total:float, reservation_no:string}
+     * @throws RefundCancelException
+     */
+    public function cancelWithRefunds(int $reservationId, int $actorId): array
+    {
+        $existing = $this->reservations->findById($reservationId);
+        if ($existing === null) {
+            throw new RefundCancelException('not_found');
+        }
+
+        $status = (string) $existing['status'];
+        if (in_array($status, ['checked_in', 'checked_out'], true)) {
+            throw new RefundCancelException('invalid_status');
+        }
+        if ($status === 'cancelled') {
+            // Already cancelled — refunds may or may not have run.
+            // Return idempotently with refunded_count=0.
+            return [
+                'ok'             => true,
+                'refunded_count' => 0,
+                'refunded_total' => 0.0,
+                'reservation_no' => (string) ($existing['reservation_no'] ?? ''),
+            ];
+        }
+
+        $reservationNo = (string) ($existing['reservation_no'] ?? '');
+        $refundedCount = 0;
+        $refundedTotal = 0.0;
+
+        // Find all refundable payments for this reservation
+        $refundable = $this->db->fetchAll(
+            "SELECT id, amount, status
+               FROM payments
+              WHERE reservation_id = ?
+                AND status IN ('paid', 'partially_paid')
+              ORDER BY id ASC",
+            [$reservationId]
+        );
+
+        $refundSvc = new RefundService();
+
+        try {
+            $this->db->transaction(function () use (
+                $reservationId, $actorId, $refundable, $refundSvc,
+                &$refundedCount, &$refundedTotal
+            ): void {
+                // 1. Cancel the reservation first (within the transaction)
+                $this->reservations->update($reservationId, ['status' => 'cancelled']);
+
+                // 2. Refund each payment — inner RefundService::refund() calls
+                //    its own transaction, which becomes a savepoint here.
+                //    If any refund fails, throwing rolls the whole thing back.
+                foreach ($refundable as $row) {
+                    $paymentId = (int) $row['id'];
+                    $amount    = (float) $row['amount'];
+
+                    $res = $refundSvc->refund(
+                        $paymentId,
+                        'Cancelled by staff',
+                        $actorId
+                    );
+
+                    if (!($res['ok'] ?? false)) {
+                        $reason = (string) ($res['reason'] ?? 'refund_failed');
+                        // Already-refunded is not a failure — skip it.
+                        if ($reason === 'already_refunded') {
+                            continue;
+                        }
+                        throw new RefundCancelException(
+                            'refund_failed',
+                            "Refund for payment #{$paymentId} failed: {$reason}"
+                        );
+                    }
+
+                    $refundedCount++;
+                    $refundedTotal += $amount;
+                }
+            });
+        } catch (RefundCancelException $e) {
+            // Rethrow as-is (caller handles the flash message)
+            throw $e;
+        } catch (RefundException $e) {
+            throw new RefundCancelException(
+                'refund_failed',
+                'RefundException: ' . $e->reason
+            );
+        } catch (\Throwable $e) {
+            throw new RefundCancelException(
+                'refund_failed',
+                'Unexpected: ' . $e->getMessage()
+            );
+        }
+
+        // 3. Write the audit row AFTER the transaction commits
+        $this->audit->log(
+            $actorId,
+            'reservations',
+            'reservation.cancel_with_refunds',
+            $reservationId,
+            "Cancelled reservation {$reservationNo} with {$refundedCount} refund(s) totaling "
+                . number_format($refundedTotal, 2) . ' ETB'
+        );
+
+        return [
+            'ok'             => true,
+            'refunded_count' => $refundedCount,
+            'refunded_total' => round($refundedTotal, 2),
+            'reservation_no' => $reservationNo,
+        ];
     }
 
     public function confirmReservation(int $id): array
