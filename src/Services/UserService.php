@@ -12,18 +12,18 @@ use App\Repositories\UserRepository;
 /**
  * UserService
  * =========================================================
- * Business logic for user management (Phase 21).
+ * Business logic for user management (Phase 21, audited in 26).
  *
- * Safety rules enforced here (not in the repository):
+ * Safety rules enforced here:
  *   1. Cannot disable, demote, or delete the last active admin.
  *   2. Cannot demote or disable yourself.
  *   3. Password is required on create; optional on update.
  *   4. Username and email must be unique.
  *
- * All state-changing methods return ['ok' => true, ...] on success.
- * On failure they throw UserException with a `reason` string; the
- * caller maps reason -> translation key (users.err_<reason>) for
- * the flash message.
+ * All state changes are audited via AuditService::log() AFTER
+ * the DB write succeeds, but within the same transaction (when
+ * the caller wraps one). Audit failures are best-effort and
+ * never block the business operation.
  * =========================================================
  */
 final class UserService
@@ -31,15 +31,18 @@ final class UserService
     private UserRepository $users;
     private RoleRepository $roles;
     private Database $db;
+    private AuditService $audit;
 
     public function __construct(
         ?UserRepository $users = null,
         ?RoleRepository $roles = null,
-        ?Database $db = null
+        ?Database $db = null,
+        ?AuditService $audit = null
     ) {
         $this->db    = $db ?? Database::instance();
         $this->users = $users ?? new UserRepository($this->db);
         $this->roles = $roles ?? new RoleRepository($this->db);
+        $this->audit = $audit ?? new AuditService(null, $this->db);
     }
 
     // -----------------------------------------------------------------
@@ -78,8 +81,6 @@ final class UserService
     // -----------------------------------------------------------------
 
     /**
-     * Create a new user.
-     *
      * @param array<string,mixed> $input
      * @param int                 $actorId
      * @return array{ok:bool,id:int}
@@ -105,10 +106,17 @@ final class UserService
         $data['password_hash'] = $this->users->hashPassword($data['password']);
         unset($data['password']);
 
-        // Base Repository exposes insert(), not create().
-        $id = $this->users->insert($data);
+        $id = (int) $this->users->insert($data);
 
-        return ['ok' => true, 'id' => (int) $id];
+        $this->audit->log(
+            $actorId,
+            'users',
+            'user.create',
+            $id,
+            "Created user '{$data['username']}' ({$data['full_name']})"
+        );
+
+        return ['ok' => true, 'id' => $id];
     }
 
     // -----------------------------------------------------------------
@@ -116,9 +124,6 @@ final class UserService
     // -----------------------------------------------------------------
 
     /**
-     * Update an existing user.
-     * Password is optional — if blank, the existing hash is preserved.
-     *
      * @param int                 $id
      * @param array<string,mixed> $input
      * @param int                 $actorId
@@ -147,7 +152,6 @@ final class UserService
             throw new UserException('invalid_role', $id);
         }
 
-        // --- Safety rule 1: last active admin (runs FIRST) ----------
         $this->guardNotLastActiveAdmin(
             targetUserId: $id,
             existing: $existing,
@@ -155,7 +159,6 @@ final class UserService
             newActive: (int) $data['is_active']
         );
 
-        // --- Safety rule 2: self-demote / self-disable ---------------
         $this->guardSelfChange(
             actorId: $actorId,
             existing: $existing,
@@ -163,15 +166,34 @@ final class UserService
             newActive: (int) $data['is_active']
         );
 
-        // --- Safety rule 3: password optional ------------------------
+        // Detect which fields changed, for the audit description
+        $changed = [];
+        foreach (['username', 'full_name', 'email', 'phone', 'role_id', 'preferred_lang', 'is_active'] as $field) {
+            $before = $existing[$field] ?? null;
+            $after  = $data[$field]    ?? null;
+            if ((string) $before !== (string) $after) {
+                $changed[] = $field;
+            }
+        }
+
         if ($data['password'] === '') {
             unset($data['password']);
         } else {
             $data['password_hash'] = $this->users->hashPassword($data['password']);
             unset($data['password']);
+            $changed[] = 'password';
         }
 
         $this->users->update($id, $data);
+
+        $changedStr = $changed !== [] ? implode(', ', $changed) : 'none';
+        $this->audit->log(
+            $actorId,
+            'users',
+            'user.update',
+            $id,
+            "Updated user '{$data['username']}' (changed: {$changedStr})"
+        );
 
         return ['ok' => true, 'id' => $id];
     }
@@ -193,7 +215,6 @@ final class UserService
 
         $newActive = ((int) $existing['is_active'] === 1) ? 0 : 1;
 
-        // Safety rule 1 runs FIRST (last-admin takes precedence).
         $this->guardNotLastActiveAdmin(
             targetUserId: $id,
             existing: $existing,
@@ -209,6 +230,15 @@ final class UserService
         );
 
         $this->users->update($id, ['is_active' => $newActive]);
+
+        $verb = $newActive === 1 ? 'Enabled' : 'Disabled';
+        $this->audit->log(
+            $actorId,
+            'users',
+            'user.toggle',
+            $id,
+            "{$verb} user '{$existing['username']}'"
+        );
 
         return ['ok' => true, 'is_active' => $newActive];
     }
@@ -230,11 +260,19 @@ final class UserService
         $this->guardNotLastActiveAdmin(
             targetUserId: $id,
             existing: $existing,
-            newRoleId: 0,           // sentinel: treat as "not admin"
+            newRoleId: 0,
             newActive: 0
         );
 
         $this->users->delete($id);
+
+        $this->audit->log(
+            $actorId,
+            'users',
+            'user.delete',
+            $id,
+            "Deleted user '{$existing['username']}' ({$existing['full_name']})"
+        );
 
         return ['ok' => true, 'id' => $id];
     }
@@ -243,18 +281,6 @@ final class UserService
     // Guards
     // -----------------------------------------------------------------
 
-    /**
-     * Safety rule 1 — after this change, at least one active admin
-     * must remain.
-     *
-     * NOTE: this guard runs BEFORE guardSelfChange(), so when the
-     * last active admin tries to demote or disable themselves, they
-     * see 'last_admin' (not 'self_demote' / 'self_disable'). The
-     * last-admin rule is the more important one: even a non-self
-     * modification of the last admin is refused, so we don't want
-     * to give the impression that self-modification is allowed
-     * once the last-admin rule is somehow satisfied.
-     */
     private function guardNotLastActiveAdmin(
         int $targetUserId,
         array $existing,
@@ -284,9 +310,6 @@ final class UserService
         }
     }
 
-    /**
-     * Safety rule 2 — an actor may not demote or disable themselves.
-     */
     private function guardSelfChange(
         int $actorId,
         array $existing,
