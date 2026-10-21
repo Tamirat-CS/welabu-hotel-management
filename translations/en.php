@@ -57,6 +57,21 @@ return [
     'nav.audit_log'          => 'Audit Log',
     'nav.notifications'      => 'Notifications',
     'nav.profile'            => 'My Profile',
+
+        'profile.password.title'            => 'Change Password',
+    'profile.password.current'          => 'Current Password',
+    'profile.password.new'              => 'New Password',
+    'profile.password.confirm'          => 'Confirm New Password',
+    'profile.password.new_help'         => 'Minimum 8 characters.',
+    'profile.password.submit'           => 'Change Password',
+    'profile.password.changed'          => 'Password changed successfully.',
+    'profile.password.err_mismatch'     => 'New password and confirmation do not match.',
+    'profile.password.err_wrong_current'=> 'Current password is incorrect.',
+    'profile.password.err_too_short'    => 'New password must be at least 8 characters.',
+    'profile.password.err_same'         => 'New password must be different from current.',
+    'profile.password.err_empty'        => 'Please fill in all password fields.',
+    'profile.password.err_generic'      => 'Could not change password. Please try again.',
+
     'nav.logout'             => 'Logout',
 
     // ---------- Authentication ----------

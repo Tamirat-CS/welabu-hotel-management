@@ -285,6 +285,44 @@ try {
         redirect('/profile');
     }
 
+        if ($method === 'POST' && $path === '/profile/password') {
+        require_auth();
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $userId  = (int) (\App\Core\Auth::id() ?? 0);
+        $current = (string) ($_POST['current_password'] ?? '');
+        $new     = (string) ($_POST['new_password']     ?? '');
+        $confirm = (string) ($_POST['confirm_password'] ?? '');
+
+        // Server-side confirm check — client-side validation is bypassable
+        if ($new !== $confirm) {
+            flash('error', t('profile.password.err_mismatch'));
+            redirect('/profile');
+        }
+
+        $result = auth_service()->changePassword($userId, $current, $new);
+
+        if (!$result['ok']) {
+            $key = match ($result['reason']) {
+                'wrong_password' => 'profile.password.err_wrong_current',
+                'too_short'      => 'profile.password.err_too_short',
+                'same_password'  => 'profile.password.err_same',
+                'empty'          => 'profile.password.err_empty',
+                'not_found'      => 'profile.password.err_generic',
+                default          => 'profile.password.err_generic',
+            };
+            flash('error', t($key));
+            redirect('/profile');
+        }
+
+        flash('success', t('profile.password.changed'));
+        redirect('/profile');
+    }
+
     if ($method === 'GET' && $path === '/profile') {
         require_auth();
         require BASE_PATH . '/views/auth/profile.php';
