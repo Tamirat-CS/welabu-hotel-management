@@ -31,6 +31,10 @@ use App\Repositories\RoomTransferRepository;
  *   8. Recompute money via ReservationService::computePricing()
  *   9. Update invoice money if exists
  *  10. Insert audit row into room_transfers
+ *
+ * Audited since Phase 26: after the transfer transaction commits,
+ * a transfer.create audit row is written (best-effort, outside
+ * the money transaction).
  * =========================================================
  */
 final class RoomTransferService
@@ -42,6 +46,7 @@ final class RoomTransferService
     private PaymentRepository $payments;
     private ReservationServiceRepository $lines;
     private RoomTransferRepository $transfers;
+    private AuditService $audit;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
@@ -49,7 +54,8 @@ final class RoomTransferService
         ?InvoiceRepository $invoices = null,
         ?PaymentRepository $payments = null,
         ?ReservationServiceRepository $lines = null,
-        ?RoomTransferRepository $transfers = null
+        ?RoomTransferRepository $transfers = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
@@ -58,6 +64,7 @@ final class RoomTransferService
         $this->payments     = $payments     ?? new PaymentRepository($this->db);
         $this->lines        = $lines        ?? new ReservationServiceRepository($this->db);
         $this->transfers    = $transfers    ?? new RoomTransferRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     /**
@@ -77,7 +84,7 @@ final class RoomTransferService
         int $actorUserId
     ): array {
         try {
-            return $this->db->transaction(function (Database $db) use (
+            $result = $this->db->transaction(function (Database $db) use (
                 $reservationId, $newRoomId, $reason, $actorUserId
             ): array {
 
@@ -241,6 +248,25 @@ final class RoomTransferService
                     'price_delta' => $priceDelta,
                 ];
             });
+
+            // Audit OUTSIDE the transaction so audit failure can't roll back the transfer
+            if (!empty($result['ok'])) {
+                $transferId = (int) ($result['transfer']['id'] ?? 0);
+                $oldNo      = (string) ($result['old_room']['room_number'] ?? '?');
+                $newNo      = (string) ($result['new_room']['room_number'] ?? '?');
+                $delta      = (float) ($result['price_delta'] ?? 0);
+                $deltaStr   = ($delta >= 0 ? '+' : '') . number_format($delta, 2);
+                $this->audit->log(
+                    $actorUserId,
+                    'reservations',
+                    'transfer.create',
+                    $transferId > 0 ? $transferId : null,
+                    "Transferred reservation #{$reservationId}: room {$oldNo} → {$newNo} (delta {$deltaStr})"
+                );
+            }
+
+            return $result;
+
         } catch (RoomTransferException $e) {
             return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
