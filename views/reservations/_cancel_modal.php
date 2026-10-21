@@ -5,6 +5,11 @@ declare(strict_types=1);
 /**
  * views/reservations/_cancel_modal.php
  * Target modal: #cancelReservationModal
+ *
+ * Phase 27: added the "refund_payments" checkbox. When checked,
+ * POST /reservations/{id}/cancel will cancel the reservation AND
+ * refund any paid/partially_paid payments on it, all in one
+ * transaction. Leave unchecked for a plain cancel (no refunds).
  */
 ?>
 
@@ -25,10 +30,27 @@ declare(strict_types=1);
                         <?= e(t('common.are_you_sure')) ?>
                     </p>
                     <p class="fw-semibold mb-2" id="cancelReservationName"></p>
-                    <p class="text-muted small mb-0">
+                    <p class="text-muted small mb-3">
                         <i class="bi bi-info-circle me-1"></i>
                         <?= e(t('reservations.cancel_hint')) ?>
                     </p>
+
+                    <hr>
+
+                    <div class="form-check">
+                        <input class="form-check-input"
+                               type="checkbox"
+                               name="refund_payments"
+                               value="1"
+                               id="refundPaymentsCheck">
+                        <label class="form-check-label fw-semibold" for="refundPaymentsCheck">
+                            <?= e(t('reservations.cancel.refund_checkbox')) ?>
+                        </label>
+                        <div class="form-text">
+                            <i class="bi bi-exclamation-triangle me-1"></i>
+                            <?= e(t('reservations.cancel.refund_help')) ?>
+                        </div>
+                    </div>
                 </div>
                 <div class="modal-footer">
                     <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">
@@ -52,6 +74,9 @@ declare(strict_types=1);
         if (!t) return;
         document.getElementById('cancelReservationForm').setAttribute('action', t.getAttribute('data-cancel-action') || '');
         document.getElementById('cancelReservationName').textContent = t.getAttribute('data-cancel-name') || '';
+        // Reset the checkbox every time the modal opens
+        var cb = document.getElementById('refundPaymentsCheck');
+        if (cb) cb.checked = false;
     });
 })();
 </script>
