@@ -16,34 +16,34 @@ use App\Repositories\UserRepository;
  *   - Credential verification (delegates to Auth::attempt)
  *   - Account state checks (disabled, locked)
  *   - Failed-attempt tracking and lockout
- *   - Login attempt audit logging
+ *   - Login attempt audit logging (login_attempts table)
  *   - Password change (Phase 24)
  *
- * The Auth class is a thin technical facade for session
- * management. AuthService holds the POLICY: who is allowed
- * to log in, when to lock, and when to log.
+ * Phase 26 additionally writes to the general audit_logs table
+ * on successful login / logout / password change — this is the
+ * business-event trail (who did what), distinct from the
+ * security trail (login_attempts: success/failure counts).
  * =========================================================
  */
 final class AuthService
 {
-    /** Maximum consecutive failed attempts before lockout. */
     private const MAX_FAILED_ATTEMPTS = 5;
-
-    /** Lockout duration in minutes. */
-    private const LOCKOUT_MINUTES = 15;
+    private const LOCKOUT_MINUTES     = 15;
 
     private UserRepository $users;
     private Database $db;
+    private AuditService $audit;
 
-    public function __construct(?UserRepository $users = null)
-    {
+    public function __construct(
+        ?UserRepository $users = null,
+        ?AuditService $audit = null
+    ) {
         $this->db    = Database::instance();
         $this->users = $users ?? new UserRepository($this->db);
+        $this->audit = $audit ?? new AuditService(null, $this->db);
     }
 
     /**
-     * Attempt a login.
-     *
      * @return array{
      *   ok: bool,
      *   reason: 'ok'|'invalid'|'locked'|'disabled'|'empty',
@@ -56,19 +56,14 @@ final class AuthService
         $username = trim($username);
         $ip       = $ip ?? $this->clientIp();
 
-        // --- Empty input guard -----------------------------------
         if ($username === '' || $password === '') {
             $this->recordAttempt($username, $ip, false);
             return $this->fail('empty');
         }
 
-        // --- Look up the user (regardless of state) --------------
         $user = $this->users->findByUsernameWithRole($username);
 
-        // --- No such user ----------------------------------------
         if ($user === null) {
-            // Constant-time defense: dummy verify so response time matches
-            // the "user exists but password wrong" path.
             password_verify($password, '$2y$12$0000000000000000000000000000000000000000000000000000');
             $this->recordAttempt($username, $ip, false);
             return $this->fail('invalid');
@@ -76,13 +71,11 @@ final class AuthService
 
         $userId = (int) $user['id'];
 
-        // --- Account disabled ------------------------------------
         if ((int) $user['is_active'] !== 1) {
             $this->recordAttempt($username, $ip, false);
             return $this->fail('disabled');
         }
 
-        // --- Currently locked ------------------------------------
         if (!empty($user['locked_until']) && $this->isFuture((string) $user['locked_until'])) {
             $this->recordAttempt($username, $ip, false);
             return [
@@ -93,12 +86,10 @@ final class AuthService
             ];
         }
 
-        // --- Wrong password --------------------------------------
         if (!password_verify($password, (string) $user['password_hash'])) {
             $newCount = $this->users->incrementFailedAttempts($userId);
             $this->recordAttempt($username, $ip, false);
 
-            // Lock after too many failures
             if ($newCount >= self::MAX_FAILED_ATTEMPTS) {
                 $until = date('Y-m-d H:i:s', time() + (self::LOCKOUT_MINUTES * 60));
                 $this->users->lockUntil($userId, $until);
@@ -114,17 +105,22 @@ final class AuthService
             return $this->fail('invalid');
         }
 
-        // --- Success ---------------------------------------------
-        // (Also clears failed_attempts and locked_until)
         $this->users->recordSuccessfulLogin($userId);
 
-        // Establish the session
         Auth::login($userId);
 
-        // Clear cached permission state for the fresh user
         Rbac::flush();
 
         $this->recordAttempt($username, $ip, true);
+
+        // Phase 26: audit the successful login
+        $this->audit->log(
+            $userId,
+            'auth',
+            'login',
+            $userId,
+            "User '{$username}' logged in"
+        );
 
         return [
             'ok'           => true,
@@ -134,9 +130,6 @@ final class AuthService
         ];
     }
 
-    /**
-     * Log the current user out and record the event.
-     */
     public function logout(): void
     {
         $userId = Auth::id();
@@ -150,22 +143,19 @@ final class AuthService
                 true,
                 'logout'
             );
+
+            // Phase 26: audit the logout
+            $this->audit->log(
+                $userId,
+                'auth',
+                'logout',
+                $userId,
+                "User #{$userId} logged out"
+            );
         }
     }
 
     /**
-     * Change the current user's password.
-     *
-     * Flow:
-     *   1. Reject empty inputs
-     *   2. Reject new password < 8 chars
-     *   3. Load user — reject if missing
-     *   4. Verify current password (constant-time) — reject if wrong
-     *   5. Reject if new === current (after verifying current, to avoid
-     *      a probe oracle for callers who don't know the current password)
-     *   6. Hash new + update
-     *   7. Refresh cached user
-     *
      * @return array{ok:bool, reason:'ok'|'empty'|'too_short'|'not_found'|'wrong_password'|'same_password'}
      */
     public function changePassword(int $userId, string $currentPassword, string $newPassword): array
@@ -183,9 +173,6 @@ final class AuthService
             return ['ok' => false, 'reason' => 'not_found'];
         }
 
-        // Verify current password first (constant-time; avoids an oracle
-        // that would let an attacker probe "is new == current?" without
-        // knowing the current password).
         if (!password_verify($currentPassword, (string) $user['password_hash'])) {
             return ['ok' => false, 'reason' => 'wrong_password'];
         }
@@ -198,10 +185,16 @@ final class AuthService
 
         $this->users->update($userId, ['password_hash' => $newHash]);
 
-        // Refresh cached user so any subsequent Auth::user() in this
-        // request reflects the write (harmless for password, but keeps
-        // the pattern consistent with profile/preferences handler).
         Auth::refresh();
+
+        // Phase 26: audit the password change (success only)
+        $this->audit->log(
+            $userId,
+            'auth',
+            'user.password_change',
+            $userId,
+            "Password changed for user #{$userId}"
+        );
 
         return ['ok' => true, 'reason' => 'ok'];
     }
@@ -223,9 +216,6 @@ final class AuthService
         ];
     }
 
-    /**
-     * Insert a row into login_attempts.
-     */
     private function recordAttempt(string $username, string $ip, bool $succeeded, string $note = ''): void
     {
         try {
@@ -244,13 +234,8 @@ final class AuthService
         }
     }
 
-    /**
-     * Best-effort client IP.
-     */
     private function clientIp(): string
     {
-        // We deliberately do NOT trust X-Forwarded-For unless behind a
-        // known proxy. For XAMPP/shared hosting, REMOTE_ADDR is safe.
         return (string) ($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0');
     }
 
