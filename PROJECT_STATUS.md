@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, ~606 keys each)
+- Translations: en / am / om (flat dot-keys, ~644 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -88,17 +88,35 @@ C:\xampp\htdocs\hotel_management
 - Phase 25 — reports index: link to housekeeping report          2acbe44
 - Phase 25 — public/index.php route 10p (housekeeping report)    596bde5
 - Phase 25 — translations (en/am/om) for housekeeping report     486e828
-- Phase 25 — QA regression test (housekeeping report)            <FILL QA HASH>
+- Phase 25 — QA regression test (housekeeping report)            a919d75 (cherry-picked as 5e8b0d8 on phase26)
 - Phase 25 — HousekeepingReportRepository: fix trailing space    25537dd
 - Phase 25 — HousekeepingReportRepository: fix cnt alias         9d9e039
+- Phase 25 — update PROJECT_STATUS (phase complete)              42df400
+- Phase 26 — AuditException                                      4297799
+- Phase 26 — AuditRepository                                     2d55384
+- Phase 26 — AuditService                                        54d8ef8
+- Phase 26 — views/audit/index.php                               99296a0
+- Phase 26 — public/index.php route 10q (audit log)              decb9ef
+- Phase 26 — nav entry for Audit Log                             0c9e10c
+- Phase 26 — UserService: audit log wiring                       ea66b13
+- Phase 26 — RoleService: audit log wiring                       10c46ad
+- Phase 26 — SettingsService: audit log wiring                   1cdca50
+- Phase 26 — PaymentService: audit log wiring (preserves listForReservation)  23dd7a4
+- Phase 26 — RefundService: audit log wiring (dedup dead state-check)  ce7cbc4
+- Phase 26 — RoomTransferService: audit log wiring               fe6c4d3
+- Phase 26 — CheckIn/CheckOut services: audit log wiring        d68614f
+- Phase 26 — HousekeepingService: audit log wiring (start/complete/inspect/reject)  5fa491d
+- Phase 26 — AuthService: audit log wiring (login/logout/password_change)  083d48a
+- Phase 26 — translations (en/am/om) for audit log              c1210ca
+- Phase 26 — QA regression test (audit log)                      a155c5f
 
-## Current Phase: 26 — TBD
+## Current Phase: 27 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 26 feature
+1. Decide Phase 27 feature
 2. Update this file
-3. Run all 7 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32 / 20 / 40)
+3. Run all 11 QA scripts to confirm baseline (37 / 72 / 74 / 105 / 140 / 43 / 34 / 32 / 20 / 40 / 35)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -186,16 +204,42 @@ Status: not started
 - Sections on page:
   1. KPI cards (total cleaning tasks, completed, avg time to clean, inspection pass rate)
   2. Per housekeeper: cleanings_done / inspections_done / rejections_given
-  3. Cleaning time by room: task_count / avg_min / min / max (from created_at → completed_at,
-     so "Time to Clean (Total)" includes queue-wait — no started_at column in schema)
+  3. Cleaning time by room: task_count / avg_min / min / max (from created_at → completed_at)
   4. Aging dirty rooms: live list (not date-scoped), rooms in dirty/cleaning sorted by age
   5. Top rejection reasons: parses 'REJECTED: <reason> | ...' → strips prefix + trailing pipe
-- Route in public/index.php section 10p, right after /reports (line ~1156):
-  GET /reports/housekeeping (require reports.view + housekeeping.view)
-- View: views/reports/housekeeping.php — single scroll, no tabs (page is short enough)
-- Reports index gets an "Housekeeping" link button in the filter bar
-- 31 translation keys per language
+- Route in public/index.php section 10p: GET /reports/housekeeping
+- View: views/reports/housekeeping.php — single scroll, no tabs
+- Reports index gets a "Housekeeping" link button in the filter bar
+- 33 translation keys per language + 1 nav key
 - QA: tests/phase25_qa.php (40 assertions, transaction-wrapped)
+
+## Phase 26 additions (audit log)
+- No DDL. Uses existing audit_logs table + audit.view permission (both pre-existed).
+- AuditService::log(userId, module, action, recordId, description):
+  best-effort (wraps repo insert in try/catch, logs to php-errors.log on failure).
+  Never throws. Business operation is never rolled back by audit failure.
+- AuditRepository: insertLog() with auto-truncate (255) + auto IP/UA from $_SERVER;
+  listFiltered() with filters (user_id, module, action, q, date_from, date_to) + pagination;
+  countFiltered() for pagination; distinctModules() for filter dropdown.
+- Wired into 10 service classes (18 wire-in points total):
+  - UserService (create/update/toggleActive/delete → 4 rows)
+  - RoleService (syncPermissions → 1 row)
+  - SettingsService (save → 1 row)
+  - PaymentService (recordForInvoice → 1 row, OUTSIDE the money transaction)
+  - RefundService (refund → 1 row, OUTSIDE the money transaction)
+  - RoomTransferService (transfer → 1 row, OUTSIDE the money transaction)
+  - CheckInService (checkIn → 1 row, OUTSIDE the transaction)
+  - CheckOutService (checkOut → 1 row, OUTSIDE the transaction)
+  - HousekeepingService (startTask/completeCleaning/inspect/rejectInspection → 4 rows)
+  - AuthService (login/logout/changePassword → 3 rows; NOT testable in CLI)
+- Failed business operations do NOT write audit rows (audit fires only on success).
+- Route in public/index.php section 10q: GET /audit (require audit.view)
+- View: views/audit/index.php — filter bar + table + pagination (50 rows/page)
+- Nav entry 'audit' between 'roles' and 'settings' under admin group
+- 40 audit.* translation keys + nav.audit across en/am/om
+- QA: tests/phase26_qa.php (35 assertions, transaction-wrapped)
+  - NOT tested: AuthService::login/logout (session_regenerate_id() throws in CLI)
+  - Manual verification required for those two
 
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
@@ -233,10 +277,21 @@ Paste the contents of this file + say "continue from here".
   Route handlers after save must `redirect()` to force a fresh read.
 - Settings table has fixed keys — validate against DB, not against a hard-coded list.
   Unknown keys in POST are silently ignored (never inserted).
-- ALWAYS `git checkout -b phaseNN-name` before the FIRST commit of a new phase. If you
-  forget and the commit lands on main, `git reset --soft HEAD~1` + `git stash` +
-  `git checkout -b phaseNN-name` + `git stash pop` + recommit fixes it.
+- ALWAYS `git checkout -b phaseNN-name` before the FIRST commit of a new phase.
 - SQL `TRIM()` placement matters: wrap the OUTER expression, not the inner one, when
   the goal is to strip whitespace after a `SUBSTRING_INDEX(...)` split (Phase 25 lesson).
 - When SQL aliases a column as `cnt`, PHP must read `$r['cnt']`, not `$r['count']`.
   Mismatched alias → silent undefined-key warnings + `(int)null = 0` silent data loss.
+- When asked to replace an existing service with a "full file", ALWAYS get `Get-Content`
+  of the current file first. Services accumulate methods across phases (Phase 16
+  added listForReservation to PaymentService, etc.) — replacement from memory will
+  silently drop them. This caused a real regression in Phase 26.
+- Audit is a best-effort side channel: AuditService::log() never throws, and the
+  business transaction must NEVER fail because of an audit insert failure. Same
+  pattern as AuthService::recordAttempt() (login_attempts).
+- Audit writes go OUTSIDE the money/state transaction. This means a successful
+  business op that later fails at the audit step still commits (audit gap, but
+  no user-facing error). A failed business op leaves no audit row (audit fires
+  only on success).
+- AuthService::login() and ::logout() call session_regenerate_id() — they cannot
+  be tested in CLI QA scripts. Verify those two manually.
