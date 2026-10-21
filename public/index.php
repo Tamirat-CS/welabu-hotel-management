@@ -712,7 +712,7 @@ try {
         }
     }
 
-        // --- POST /reservations/{id}/cancel -----------------------
+              // --- POST /reservations/{id}/cancel -----------------------
     if ($method === 'POST') {
         $params = match_route('/reservations/{id}/cancel', $path);
         if ($params !== null) {
@@ -723,15 +723,41 @@ try {
                 error_page(419);
             }
 
-            $id     = (int) $params['id'];
-            $resSvc = new \App\Services\ReservationService();
-            $result = $resSvc->cancelReservation($id);
+            $id            = (int) $params['id'];
+            $refund        = !empty($_POST['refund_payments']);
+            $actorId       = (int) (\App\Core\Auth::id() ?? 0);
+            $resSvc        = new \App\Services\ReservationService();
 
-            if (!$result['ok']) {
-                foreach ($result['errors'] as $msg) { flash('error', $msg); }
+            if ($refund) {
+                try {
+                    $result = $resSvc->cancelWithRefunds($id, $actorId);
+
+                    if ($result['refunded_count'] > 0) {
+                        flash('success', t('reservations.cancelled_with_refunds', [
+                            'count' => (string) $result['refunded_count'],
+                            'total' => number_format($result['refunded_total'], 2),
+                        ]));
+                    } else {
+                        flash('success', t('reservations.cancel.no_payments'));
+                    }
+                } catch (\App\Exceptions\RefundCancelException $e) {
+                    $key = match ($e->reason) {
+                        'not_found'      => 'reservations.not_found',
+                        'invalid_status' => 'reservations.cannot_cancel_after_checkin',
+                        'refund_failed'  => 'reservations.cancel.refund_failed',
+                        default          => 'reservations.cancel.refund_failed',
+                    };
+                    flash('error', t($key));
+                }
             } else {
-                flash('success', t('reservations.cancelled'));
+                $result = $resSvc->cancelReservation($id);
+                if (!$result['ok']) {
+                    foreach ($result['errors'] as $msg) { flash('error', $msg); }
+                } else {
+                    flash('success', t('reservations.cancelled'));
+                }
             }
+
             redirect('/reservations/' . $id);
         }
     }
