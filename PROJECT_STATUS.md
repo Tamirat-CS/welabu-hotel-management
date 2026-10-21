@@ -8,7 +8,7 @@ C:\xampp\htdocs\hotel_management
 - Custom router (includes/router.php, match_route())
 - No Composer — plain PHP with custom autoload
 - Bootstrap 5 via CDN
-- Translations: en / am / om (flat dot-keys, ~560 keys each)
+- Translations: en / am / om (flat dot-keys, ~575 keys each)
 
 ## Completed Phases (git log)
 - Phase 13 — check-in workflow                              320d6aa
@@ -75,14 +75,20 @@ C:\xampp\htdocs\hotel_management
 - Phase 23 — public/index.php routes 10o (settings)             b3f1b8f
 - Phase 23 — translations (en/am/om) for settings               35cd9b8
 - Phase 23 — QA regression test (settings)                      a919d75
+- Phase 23 — update PROJECT_STATUS (phase complete)              b29b2c5
+- Phase 24 — AuthService::changePassword                        6f02fd9
+- Phase 24 — POST /profile/password route                       04eeb7a
+- Phase 24 — profile: change-password form                      97d00b4
+- Phase 24 — translations (en/am/om) for change-password        49b357e
+- Phase 24 — QA regression test (change password)               6815368
 
-## Current Phase: 24 — TBD
+## Current Phase: 25 — TBD
 Status: not started
 
 ## Next steps
-1. Decide Phase 24 feature
+1. Decide Phase 25 feature
 2. Update this file
-3. Run all 5 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32)
+3. Run all 6 QA scripts to confirm baseline (105 / 140 / 43 / 34 / 32 / 20)
 
 ## Conventions
 - Views in views/<module>/<name>.php
@@ -146,6 +152,23 @@ Status: not started
 - QA: tests/phase23_qa.php (32 assertions, transaction-wrapped, includes synthetic
   bool/json/int keys for type round-trip — rolled back)
 
+## Phase 24 additions (change password)
+- AuthService::changePassword(userId, currentPassword, newPassword): array{ok,reason}
+- Reasons: 'ok' | 'empty' | 'too_short' | 'not_found' | 'wrong_password' | 'same_password'
+- Order of checks: empty → too_short → user exists → verify current → new != current → hash+save
+- Verifies current password BEFORE checking new===current to avoid a probe oracle
+  (attacker without the current password can't probe whether new equals current)
+- Reuses UserRepository::hashPassword (bcrypt cost 12) and verifyPassword
+- Calls Auth::refresh() after success so per-request cache reflects write
+- Route in public/index.php section 10b, right after /profile/preferences:
+  POST /profile/password (require_auth — no extra permission needed)
+- Server-side confirm check (new === confirm) in the route handler — client-side
+  min-length/required are cosmetic; the server enforces
+- View: views/auth/profile.php — password card replaces the old placeholder
+  (3 fields: current_password, new_password, confirm_password)
+- 13 translation keys per language under profile.password.*
+- QA: tests/phase24_qa.php (20 assertions, transaction-wrapped)
+
 ## How to resume in a new chat
 Paste the contents of this file + say "continue from here".
 
@@ -182,3 +205,9 @@ Paste the contents of this file + say "continue from here".
   Route handlers after save must `redirect()` to force a fresh read.
 - Settings table has fixed keys — validate against DB, not against a hard-coded list.
   Unknown keys in POST are silently ignored (never inserted).
+- Before any commit that changes `main`, ALWAYS be on a feature branch
+  (`git checkout -b phaseNN-name`). If you forget, `git reset --soft HEAD~1` +
+  `git stash` + `git checkout -b` + `git stash pop` fixes it.
+- `git stash pop` shows untracked files as "modified" only if they were already
+  tracked — if a file you edited was untracked before stash, `git stash pop`
+  may silently fail to restore it. Always verify with `git status` after pop.
