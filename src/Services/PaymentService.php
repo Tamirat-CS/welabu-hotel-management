@@ -24,6 +24,10 @@ use App\Repositories\ReservationRepository;
  *   5. Recompute invoice.paid_amount / balance_amount
  *   6. Recompute reservation.paid_amount / balance_amount
  *
+ * Audited since Phase 26: after the payment transaction commits,
+ * a payment.create audit row is written (best-effort, outside
+ * the money transaction so audit failure can't roll back money).
+ *
  * Result:
  *   ['ok' => true,  'payment' => array, 'invoice' => array, 'reservation' => array]
  *   ['ok' => false, 'reason' => string, 'message' => string]
@@ -35,16 +39,19 @@ final class PaymentService
     private PaymentRepository $payments;
     private InvoiceRepository $invoices;
     private ReservationRepository $reservations;
+    private AuditService $audit;
 
     public function __construct(
         ?PaymentRepository $payments = null,
         ?InvoiceRepository $invoices = null,
-        ?ReservationRepository $reservations = null
+        ?ReservationRepository $reservations = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->payments     = $payments     ?? new PaymentRepository($this->db);
         $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     /**
@@ -68,7 +75,7 @@ final class PaymentService
     public function recordForInvoice(int $invoiceId, array $input, int $actorUserId): array
     {
         try {
-            return $this->db->transaction(function (Database $db) use ($invoiceId, $input, $actorUserId): array {
+            $result = $this->db->transaction(function (Database $db) use ($invoiceId, $input, $actorUserId): array {
 
                 // --- 1. Lock invoice ---
                 $invoice = $db->fetchOne(
@@ -164,6 +171,23 @@ final class PaymentService
                     'reservation' => $freshReservation ?? [],
                 ];
             });
+
+            // Audit OUTSIDE the transaction so audit failure can't roll back money
+            if (!empty($result['ok'])) {
+                $paymentId = (int) ($result['payment']['id'] ?? 0);
+                $paymentNo = (string) ($result['payment']['payment_no'] ?? '');
+                $amt       = (float) ($result['payment']['amount'] ?? 0);
+                $this->audit->log(
+                    $actorUserId,
+                    'payments',
+                    'payment.create',
+                    $paymentId > 0 ? $paymentId : null,
+                    "Recorded payment {$paymentNo}: " . number_format($amt, 2) . ' ETB'
+                );
+            }
+
+            return $result;
+
         } catch (PaymentException $e) {
             return [
                 'ok'      => false,
