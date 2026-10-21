@@ -29,36 +29,42 @@ $userLang    = Translator::currentMeta()['native_name'] ?? '';
 
 /**
  * Sidebar menu definition.
+ *
+ * IMPORTANT: all 'url' values must point at routes that exist in
+ * public/index.php. There are NO standalone /checkin, /checkout,
+ * /services or /payments routes — those are per-reservation or
+ * per-invoice URLs. The nav links below point at list pages that
+ * filter by status, or at the parent list page.
  */
 $menu = [
     'main' => [
         ['key' => 'dashboard', 'label' => 'nav.dashboard', 'url' => '/dashboard', 'icon' => 'bi-speedometer2'],
     ],
     'operations' => [
-        ['key' => 'reservations', 'label' => 'nav.reservations', 'url' => '/reservations', 'icon' => 'bi-calendar-check',      'permission' => 'reservations.view'],
-        ['key' => 'guests',       'label' => 'nav.guests',       'url' => '/guests',       'icon' => 'bi-people',               'permission' => 'guests.view'],
-        ['key' => 'checkin',      'label' => 'nav.checkin',      'url' => '/checkin',      'icon' => 'bi-box-arrow-in-right',   'permission' => 'reservations.checkin'],
-        ['key' => 'checkout',     'label' => 'nav.checkout',     'url' => '/checkout',     'icon' => 'bi-box-arrow-right',      'permission' => 'reservations.checkout'],
+        ['key' => 'reservations', 'label' => 'nav.reservations', 'url' => '/reservations', 'icon' => 'bi-calendar-check',    'permission' => 'reservations.view'],
+        ['key' => 'guests',       'label' => 'nav.guests',       'url' => '/guests',       'icon' => 'bi-people',             'permission' => 'guests.view'],
+        ['key' => 'checkin',      'label' => 'nav.arrivals',     'url' => '/reservations?status=confirmed', 'icon' => 'bi-box-arrow-in-right', 'permission' => 'reservations.checkin'],
+        ['key' => 'checkout',     'label' => 'nav.departures',   'url' => '/reservations?status=checked_in', 'icon' => 'bi-box-arrow-right',   'permission' => 'reservations.checkout'],
     ],
     'hotel' => [
         ['key' => 'floors',       'label' => 'nav.floors',       'url' => '/floors',       'icon' => 'bi-layers',        'permission' => 'floors.view'],
         ['key' => 'room_types',   'label' => 'nav.room_types',   'url' => '/room-types',   'icon' => 'bi-grid-3x3-gap',  'permission' => 'room_types.view'],
         ['key' => 'rooms',        'label' => 'nav.rooms',        'url' => '/rooms',        'icon' => 'bi-door-closed',   'permission' => 'rooms.view'],
-        ['key' => 'services',     'label' => 'nav.services',     'url' => '/services',     'icon' => 'bi-basket',        'permission' => 'services.view'],
+        ['key' => 'services',     'label' => 'nav.services',     'url' => '/reservations', 'icon' => 'bi-basket',        'permission' => 'services.view',  'title' => 'services.nav_hint'],
         ['key' => 'housekeeping', 'label' => 'nav.housekeeping', 'url' => '/housekeeping', 'icon' => 'bi-brush',         'permission' => 'housekeeping.view'],
         ['key' => 'my_tasks',     'label' => 'nav.my_tasks',     'url' => '/housekeeping/my', 'icon' => 'bi-person-check', 'permission' => 'housekeeping.view'],
         ['key' => 'maintenance',  'label' => 'nav.maintenance',  'url' => '/maintenance',  'icon' => 'bi-tools',         'permission' => 'maintenance.view'],
     ],
     'finance' => [
-        ['key' => 'payments',     'label' => 'nav.payments',     'url' => '/payments',     'icon' => 'bi-cash-coin',    'permission' => 'payments.view'],
-        ['key' => 'invoices',     'label' => 'nav.invoices',     'url' => '/invoices',     'icon' => 'bi-receipt',      'permission' => 'invoices.view'],
-        ['key' => 'reports',      'label' => 'nav.reports',      'url' => '/reports',      'icon' => 'bi-graph-up',     'permission' => 'reports.view'],
+        ['key' => 'payments',     'label' => 'nav.payments',     'url' => '/invoices',     'icon' => 'bi-cash-coin',     'permission' => 'payments.view',  'title' => 'payments.nav_hint'],
+        ['key' => 'invoices',     'label' => 'nav.invoices',     'url' => '/invoices',     'icon' => 'bi-receipt',       'permission' => 'invoices.view'],
+        ['key' => 'reports',      'label' => 'nav.reports',      'url' => '/reports',      'icon' => 'bi-graph-up',      'permission' => 'reports.view'],
     ],
-        'admin' => [
-        ['key' => 'users',        'label' => 'nav.users',        'url' => '/users',        'icon' => 'bi-person-badge', 'permission' => 'users.view'],
-        ['key' => 'roles',        'label' => 'nav.roles',        'url' => '/roles',        'icon' => 'bi-shield-lock',  'permission' => 'roles.view'],
-        ['key' => 'audit',        'label' => 'nav.audit',        'url' => '/audit',        'icon' => 'bi-journal-text', 'permission' => 'audit.view'],
-        ['key' => 'settings',     'label' => 'nav.settings',     'url' => '/settings',     'icon' => 'bi-gear',         'permission' => 'settings.view'],
+    'admin' => [
+        ['key' => 'users',        'label' => 'nav.users',        'url' => '/users',        'icon' => 'bi-person-badge',  'permission' => 'users.view'],
+        ['key' => 'roles',        'label' => 'nav.roles',        'url' => '/roles',        'icon' => 'bi-shield-lock',   'permission' => 'roles.view'],
+        ['key' => 'audit',        'label' => 'nav.audit',        'url' => '/audit',        'icon' => 'bi-journal-text',  'permission' => 'audit.view'],
+        ['key' => 'settings',     'label' => 'nav.settings',     'url' => '/settings',     'icon' => 'bi-gear',          'permission' => 'settings.view'],
     ],
 ];
 
@@ -135,10 +141,12 @@ $groupTitles = [
                     $labelKey = (string) $item['label'];
                     $url      = (string) $item['url'];
                     $icon     = (string) $item['icon'];
+                    $titleKey = $item['title'] ?? null;
                     $isActive = ($activeNav === $key);
                 ?>
                     <a href="<?= e(url($url)) ?>"
-                       class="nav-item <?= $isActive ? 'is-active' : '' ?>">
+                       class="nav-item <?= $isActive ? 'is-active' : '' ?>"
+                       <?= $titleKey !== null ? 'title="' . e(t($titleKey)) . '"' : '' ?>>
                         <i class="bi <?= e($icon) ?>"></i>
                         <span><?= e(t($labelKey)) ?></span>
                     </a>
@@ -147,7 +155,7 @@ $groupTitles = [
         </nav>
 
         <div class="app-sidebar-footer">
-            <div class="sidebar-version"><?= e(t('app.version')) ?> 0.4.0-dev</div>
+            <div class="sidebar-version"><?= e(t('app.version')) ?> 0.5.0</div>
         </div>
     </aside>
 
