@@ -13,13 +13,8 @@ use App\Repositories\RoleRepository;
  * RoleService
  * =========================================================
  * Business logic for role listing and permission assignment.
- *
- * Phase 21 does not expose role creation/deletion — only:
- *   - list roles with their permission counts
- *   - view/edit a role's permission matrix
- *
- * Grouping of permissions for the matrix UI lives here so the
- * view stays dumb (structure decisions belong in the service).
+ * Audited since Phase 26: syncPermissions() records a
+ * role.permissions_update entry with the before/after counts.
  * =========================================================
  */
 final class RoleService
@@ -27,15 +22,18 @@ final class RoleService
     private RoleRepository $roles;
     private PermissionRepository $permissions;
     private Database $db;
+    private AuditService $audit;
 
     public function __construct(
         ?RoleRepository $roles = null,
         ?PermissionRepository $permissions = null,
-        ?Database $db = null
+        ?Database $db = null,
+        ?AuditService $audit = null
     ) {
         $this->db          = $db ?? Database::instance();
         $this->roles       = $roles ?? new RoleRepository($this->db);
         $this->permissions = $permissions ?? new PermissionRepository($this->db);
+        $this->audit       = $audit ?? new AuditService(null, $this->db);
     }
 
     // -----------------------------------------------------------------
@@ -43,8 +41,6 @@ final class RoleService
     // -----------------------------------------------------------------
 
     /**
-     * All roles with permission_count.
-     *
      * @return array<int,array<string,mixed>>
      */
     public function list(): array
@@ -53,8 +49,6 @@ final class RoleService
     }
 
     /**
-     * A single role with permission_count, or null.
-     *
      * @return array<string,mixed>|null
      */
     public function find(int $id): ?array
@@ -63,20 +57,7 @@ final class RoleService
     }
 
     /**
-     * Full permission matrix for a role, grouped by module.
-     *
-     * @return array{
-     *   role: array<string,mixed>,
-     *   groups: array<int,array{
-     *     key: string,
-     *     label_key: string,
-     *     permissions: array<int,array{
-     *       code: string,
-     *       description: string,
-     *       granted: bool
-     *     }>
-     *   }>
-     * }
+     * @return array{role:array<string,mixed>,groups:array<int,array<string,mixed>>}
      * @throws RoleException
      */
     public function matrix(int $roleId): array
@@ -121,13 +102,9 @@ final class RoleService
 
         $groups = [];
         $orderedModules = [
-            // Operations
             'reservations', 'guests', 'housekeeping', 'maintenance',
-            // Hotel
             'rooms', 'room_types', 'floors', 'services', 'amenities',
-            // Finance
             'payments', 'invoices', 'reports',
-            // Administration
             'users', 'roles', 'settings', 'audit',
         ];
 
@@ -152,7 +129,6 @@ final class RoleService
             unset($byGroup[$module]);
         }
 
-        // Any leftover modules (future additions)
         foreach ($byGroup as $module => $permRowsRaw) {
             $permRows = [];
             foreach ($permRowsRaw as $p) {
@@ -181,8 +157,6 @@ final class RoleService
     // -----------------------------------------------------------------
 
     /**
-     * Replace a role's permission set.
-     *
      * @param array<int,string> $codes
      * @param int               $actorId
      * @return array{ok:bool,role_id:int,count:int}
@@ -194,6 +168,9 @@ final class RoleService
         if ($role === null) {
             throw new RoleException('not_found', $roleId);
         }
+
+        // Snapshot before count for the audit description
+        $beforeCount = $this->roles->permissionCount($roleId);
 
         $valid = [];
         $seen  = [];
@@ -217,10 +194,21 @@ final class RoleService
 
         $this->roles->syncPermissions($roleId, $valid);
 
+        $afterCount = count($valid);
+        $roleCode   = (string) $role['code'];
+
+        $this->audit->log(
+            $actorId,
+            'roles',
+            'role.permissions_update',
+            $roleId,
+            "Updated permissions for role '{$roleCode}' ({$beforeCount} → {$afterCount})"
+        );
+
         return [
             'ok'      => true,
             'role_id' => $roleId,
-            'count'   => count($valid),
+            'count'   => $afterCount,
         ];
     }
 }
