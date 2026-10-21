@@ -54,9 +54,10 @@ $menu = [
         ['key' => 'invoices',     'label' => 'nav.invoices',     'url' => '/invoices',     'icon' => 'bi-receipt',      'permission' => 'invoices.view'],
         ['key' => 'reports',      'label' => 'nav.reports',      'url' => '/reports',      'icon' => 'bi-graph-up',     'permission' => 'reports.view'],
     ],
-    'admin' => [
+        'admin' => [
         ['key' => 'users',        'label' => 'nav.users',        'url' => '/users',        'icon' => 'bi-person-badge', 'permission' => 'users.view'],
         ['key' => 'roles',        'label' => 'nav.roles',        'url' => '/roles',        'icon' => 'bi-shield-lock',  'permission' => 'roles.view'],
+        ['key' => 'audit',        'label' => 'nav.audit',        'url' => '/audit',        'icon' => 'bi-journal-text', 'permission' => 'audit.view'],
         ['key' => 'settings',     'label' => 'nav.settings',     'url' => '/settings',     'icon' => 'bi-gear',         'permission' => 'settings.view'],
     ],
 ];
