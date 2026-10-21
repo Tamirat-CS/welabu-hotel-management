@@ -6,10 +6,6 @@ declare(strict_types=1);
  * translations/en.php
  * =========================================================
  * English (base) translation file.
- *
- * Every other language file (am.php, om.php, ...) MUST contain
- * the same keys. Missing keys fall back to this file, then to
- * the raw key string itself (for debugging).
  * =========================================================
  */
 
@@ -43,6 +39,8 @@ return [
     'nav.reservations'       => 'Reservations',
     'nav.checkin'            => 'Check-in',
     'nav.checkout'           => 'Check-out',
+    'nav.arrivals'           => 'Arrivals',
+    'nav.departures'         => 'Departures',
     'nav.services'           => 'Services',
     'nav.payments'           => 'Payments',
     'nav.invoices'           => 'Invoices',
@@ -55,11 +53,17 @@ return [
     'nav.roles'              => 'Roles',
     'nav.settings'           => 'Settings',
     'nav.audit_log'          => 'Audit Log',
-        'nav.audit'              => 'Audit Log',
+    'nav.audit'              => 'Audit Log',
     'nav.notifications'      => 'Notifications',
     'nav.profile'            => 'My Profile',
+    'nav.logout'             => 'Logout',
 
-        'profile.password.title'            => 'Change Password',
+    // ---------- Nav hint tooltips ----------
+    'services.nav_hint'      => 'Services are attached per reservation — click a reservation to manage its services.',
+    'payments.nav_hint'      => 'Payments are recorded against invoices — open an invoice to record a payment.',
+
+    // ---------- Profile / password ----------
+    'profile.password.title'            => 'Change Password',
     'profile.password.current'          => 'Current Password',
     'profile.password.new'              => 'New Password',
     'profile.password.confirm'          => 'Confirm New Password',
@@ -72,8 +76,6 @@ return [
     'profile.password.err_same'         => 'New password must be different from current.',
     'profile.password.err_empty'        => 'Please fill in all password fields.',
     'profile.password.err_generic'      => 'Could not change password. Please try again.',
-
-    'nav.logout'             => 'Logout',
 
     // ---------- Authentication ----------
     'auth.login'             => 'Login',
@@ -383,7 +385,7 @@ return [
     'reservations.no_reservations'   => 'No reservations found.',
     'reservations.cancel'            => 'Cancel Reservation',
     'reservations.cancel_hint'       => 'The reservation will be marked as cancelled but kept for records.',
-        'reservations.cancel.refund_checkbox' => 'Refund payments',
+    'reservations.cancel.refund_checkbox' => 'Refund payments',
     'reservations.cancel.refund_help'     => 'Any paid or partially paid amounts on this reservation will be refunded in full. Only pending or confirmed reservations can be refunded.',
     'reservations.cancel.refund_failed'   => 'Could not cancel with refunds. The reservation was not cancelled. Please try again.',
     'reservations.cancel.no_payments'     => 'Reservation cancelled. No payments to refund.',
@@ -571,8 +573,6 @@ return [
     'housekeeping.mark_dirty'    => 'Mark as Dirty',
     'housekeeping.mark_cleaning' => 'Mark as Cleaning',
     'housekeeping.mark_inspected'=> 'Mark as Inspected',
-
-    // Phase 22 — workflow
     'housekeeping.my_tasks'           => 'My Tasks',
     'housekeeping.room_history'       => 'Room History',
     'housekeeping.active_task'        => 'Active Task',
@@ -681,8 +681,7 @@ return [
     'reports.invalid_date'           => 'Invalid date format.',
     'reports.invalid_range'          => '"From" date must be before "To" date.',
     'reports.range_too_large'        => 'Date range cannot exceed 366 days.',
-
-        'reports.housekeeping_title'    => 'Housekeeping Report',
+    'reports.housekeeping_title'    => 'Housekeeping Report',
     'reports.housekeeping_link'     => 'Housekeeping',
     'reports.hk_total_tasks'        => 'Cleaning Tasks',
     'reports.hk_completed'          => 'Completed',
@@ -796,8 +795,7 @@ return [
     'settings.checkin_time'  => 'Default Check-in Time',
     'settings.checkout_time' => 'Default Check-out Time',
     'settings.saved'         => 'Settings saved successfully.',
-
-        'settings.hotel_section'        => 'Hotel Information',
+    'settings.hotel_section'        => 'Hotel Information',
     'settings.currency_section'     => 'Currency',
     'settings.tax_section'          => 'Tax & Charges',
     'settings.booking_section'      => 'Booking Defaults',
@@ -854,8 +852,7 @@ return [
     'audit.description'      => 'Description',
     'audit.ip_address'       => 'IP Address',
     'audit.timestamp'        => 'Timestamp',
-
-        'audit.subtitle'                 => 'System activity trail',
+    'audit.subtitle'                 => 'System activity trail',
     'audit.filter_user'              => 'User',
     'audit.filter_all_users'         => 'All users',
     'audit.filter_module'            => 'Module',

@@ -6,7 +6,7 @@ declare(strict_types=1);
  * translations/om.php
  * =========================================================
  * Afaan Oromo translation file.
- * Same keys as translations/en.php
+ * Balanced key-for-key with translations/en.php and am.php.
  *
  * NOTE: Oromo uses the glottal stop (') which must be
  * escaped as \' inside single-quoted PHP strings.
@@ -43,11 +43,12 @@ return [
     'nav.reservations'       => 'Bakka qabachuu',
     'nav.checkin'            => 'Seensa',
     'nav.checkout'           => 'Ba\'iinsa',
+    'nav.arrivals'           => 'Kan dhufan',
+    'nav.departures'         => 'Kan ba\'an',
     'nav.services'           => 'Tajaajila',
     'nav.payments'           => 'Kaffaltii',
     'nav.invoices'           => 'Nagahee',
     'nav.housekeeping'       => 'Qulqullina Kutaa',
-
     'nav.my_tasks'           => 'Hojii Koo',
     'nav.maintenance'        => 'Suphaa',
     'nav.reports'            => 'Gabaasa',
@@ -56,11 +57,17 @@ return [
     'nav.roles'              => 'Gahee',
     'nav.settings'           => 'Qindaa\'ina',
     'nav.audit_log'          => 'Galmee Hojii',
-        'nav.audit'              => 'Galmee Hojii',
+    'nav.audit'              => 'Galmee Hojii',
     'nav.notifications'      => 'Beeksisa',
     'nav.profile'            => 'Profaayilii koo',
+    'nav.logout'             => 'Ba\'i',
 
-        'profile.password.title'            => 'Jecha Darbii Jijjiiri',
+    // ---------- Nav hint tooltips ----------
+    'services.nav_hint'      => 'Tajaajilli qabannaa tokkoon tokkoonitti hidhama — tajaajila bulchuuf qabannaa tuqi.',
+    'payments.nav_hint'      => 'Kaffaltiin nagahee irratti galmeeffama — kaffaltii galmeessuuf nagahee bani.',
+
+    // ---------- Profile / password ----------
+    'profile.password.title'            => 'Jecha Darbii Jijjiiri',
     'profile.password.current'          => 'Jecha Darbii Ammaa',
     'profile.password.new'              => 'Jecha Darbii Haaraa',
     'profile.password.confirm'          => 'Jecha Darbii Haaraa Mirkaneessi',
@@ -73,7 +80,6 @@ return [
     'profile.password.err_same'         => 'Jechi darbii haaraan kan ammaa irraa adda ta\'uu qaba.',
     'profile.password.err_empty'        => 'Maaloo dirreewwan jecha darbii hunda guuti.',
     'profile.password.err_generic'      => 'Jecha darbii jijjiiruu hin dandeenye. Maaloo irra deebi\'ii yaali.',
-    'nav.logout'             => 'Ba\'i',
 
     // ---------- Authentication ----------
     'auth.login'             => 'Seeni',
@@ -383,7 +389,7 @@ return [
     'reservations.no_reservations'   => 'Bakki qabachuu hin argamne.',
     'reservations.cancel'            => 'Bakka qabachuu Haqi',
     'reservations.cancel_hint'       => 'Bakki qabachuu haqameera jedhii mallattoo godhama garuu galmeef tura.',
-        'reservations.cancel.refund_checkbox' => 'Kaffaltii deebisi',
+    'reservations.cancel.refund_checkbox' => 'Kaffaltii deebisi',
     'reservations.cancel.refund_help'     => 'Hamma kaffalame yookaan gartokkeen kaffalame qabannaa kana irratti jiru guutummaatti ni deebi\'a. Qabannaa eegaa jiran yookaan mirkanaa\'an qofa deebi\'uu danda\'u.',
     'reservations.cancel.refund_failed'   => 'Deebisuu wajjin haquu hin danda\'amne. Qabannaan hin haqamne. Maaloo irra deebi\'ii yaali.',
     'reservations.cancel.no_payments'     => 'Qabannaan haqame. Kaffaltiin deebi\'u hin jiru.',
@@ -412,7 +418,6 @@ return [
     'checkin.guest_arrived'  => 'Keessummeessaan dhufeera',
     'checkin.verify_id'      => 'Waraqaa eenyummaa mirkaneessi',
     'checkin.record_payment' => 'Kaffaltii duraa galmeessi (filannoo)',
-    'checkin.success'        => 'Keessummeessaan :name gara kutaa :room seenee jira.',
     'checkin.already_checked_in' => 'Keessummeessaan kun duraan seenee jira.',
     'checkin.already_checked_out'   => 'Bakki qabachuu kun duraan ba\'eera.',
     'checkin.room_not_ready'        => 'Kutaan seenaaf qophii miti.',
@@ -421,6 +426,7 @@ return [
     'checkin.too_early'             => 'Seenaaf baay\'ee dura — keessummeessaan hin dhufne.',
     'checkin.too_late'              => 'Yeroon seenaa bakka qabachuu kanaaf xumurameera.',
     'checkin.invalid_status'        => 'Bakki qabachuu kun haala seenaa hayyamu keessa hin jiru.',
+    'checkin.success'               => 'Keessummeessaan :name gara kutaa :room seenee jira.',
 
     'checkout.title'         => 'Ba\'iinsa',
     'checkout.confirm'       => 'Ba\'iinsa mirkaneessi',
@@ -549,9 +555,9 @@ return [
     'invoices.search_placeholder'  => 'Lakkoofsa nagahee, lakkoofsa qabannaa, maqaa keessummeessaa, bilbila',
     'invoices.date_from'           => 'Irraa',
     'invoices.date_to'             => 'Hanga',
-    'invoices.thank_you'           => 'Nu waliin waaree keessaniif galatoomaa.',
     'invoices.view'                => 'Ilaali',
     'invoices.back_to_reservations' => 'Gara qabannaatti deebi\'i',
+    'invoices.thank_you'           => 'Nu waliin waaree keessaniif galatoomaa.',
 
     // ---------- Housekeeping ----------
     'housekeeping.title'     => 'Qulqullina Kutaa',
@@ -571,8 +577,6 @@ return [
     'housekeeping.mark_dirty'    => 'Xuraa\'aa jedhii mallattoo godhi',
     'housekeeping.mark_cleaning' => 'Qulqulleeffamaa jira jedhii mallattoo godhi',
     'housekeeping.mark_inspected'=> 'Mirkanaa\'e jedhii mallattoo godhi',
-
-    // Phase 22 — workflow
     'housekeeping.my_tasks'           => 'Hojii Koo',
     'housekeeping.room_history'       => 'Seenaa Kutaa',
     'housekeeping.active_task'        => 'Hojii Socho\'aa',
@@ -681,8 +685,7 @@ return [
     'reports.invalid_date'           => 'Bifa guyyaa sirrii hin taane.',
     'reports.invalid_range'          => 'Guyyaan "Irraa" guyyaa "Gara" dura ta\'uu qaba.',
     'reports.range_too_large'        => 'Hangi guyyaa guutuu 366 ol ta\'uu hin danda\'u.',
-
-        'reports.housekeeping_title'    => 'Gabaasa Qulqullina Kutaa',
+    'reports.housekeeping_title'    => 'Gabaasa Qulqullina Kutaa',
     'reports.housekeeping_link'     => 'Qulqullina Kutaa',
     'reports.hk_total_tasks'        => 'Hojii Qulqullinaa',
     'reports.hk_completed'          => 'Xumuraman',
@@ -713,6 +716,7 @@ return [
     'reports.hk_no_housekeepers'    => 'Yeroo kana keessatti sochii hojjettuu manaa hin jiru.',
     'reports.hk_no_cleaning_time'   => 'Yeroo kana keessatti qulqullinni xumurame hin jiru.',
     'reports.hk_no_data'            => 'Yeroo filatameef odeeffannoon qulqullina kutaa hin jiru.',
+
     // ---------- Users & Roles ----------
     'users.title'            => 'Fayyadamtoota',
     'users.add'              => 'Fayyadamaa ida\'i',
@@ -779,7 +783,6 @@ return [
     'roles.select_all'             => 'Hunda filadhu',
     'roles.select_none'            => 'Homaa filachuu dhiisi',
 
-
     // ---------- Settings ----------
     'settings.title'         => 'Qindaa\'ina',
     'settings.hotel_info'    => 'Odeeffannoo hoteelaa',
@@ -796,7 +799,7 @@ return [
     'settings.checkin_time'  => 'Sa\'aatii seensaa idilee',
     'settings.checkout_time' => 'Sa\'aatii ba\'iinsaa idilee',
     'settings.saved'         => 'Qindaa\'inni milkaa\'inaan olkaa\'ame.',
-        'settings.hotel_section'        => 'Odeeffannoo Hoteelaa',
+    'settings.hotel_section'        => 'Odeeffannoo Hoteelaa',
     'settings.currency_section'     => 'Maallaqa',
     'settings.tax_section'          => 'Gibira fi Kaffaltii',
     'settings.booking_section'      => 'Durtii Bakka Qabachuu',
@@ -853,8 +856,7 @@ return [
     'audit.description'      => 'Ibsa',
     'audit.ip_address'       => 'Teessoo IP',
     'audit.timestamp'        => 'Yeroo mallattoo',
-
-        'audit.subtitle'                 => 'Hordoffii sochii sirnaa',
+    'audit.subtitle'                 => 'Hordoffii sochii sirnaa',
     'audit.filter_user'              => 'Fayyadamaa',
     'audit.filter_all_users'         => 'Fayyadamtoota hunda',
     'audit.filter_module'            => 'Mooduulii',

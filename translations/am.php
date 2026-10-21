@@ -6,7 +6,7 @@ declare(strict_types=1);
  * translations/am.php
  * =========================================================
  * Amharic (አማርኛ) translation file.
- * Same keys as translations/en.php
+ * Balanced key-for-key with translations/en.php.
  * =========================================================
  */
 
@@ -40,6 +40,8 @@ return [
     'nav.reservations'       => 'ቦታ ማስያዝ',
     'nav.checkin'            => 'መግቢያ',
     'nav.checkout'           => 'መውጫ',
+    'nav.arrivals'           => 'መጪዎች',
+    'nav.departures'         => 'የሚወጡ',
     'nav.services'           => 'አገልግሎቶች',
     'nav.payments'           => 'ክፍያዎች',
     'nav.invoices'           => 'ደረሰኞች',
@@ -52,11 +54,17 @@ return [
     'nav.roles'              => 'ሚናዎች',
     'nav.settings'           => 'ቅንብሮች',
     'nav.audit_log'          => 'የክንውን መዝገብ',
-        'nav.audit'              => 'የክንውን መዝገብ',
+    'nav.audit'              => 'የክንውን መዝገብ',
     'nav.notifications'      => 'ማሳወቂያዎች',
     'nav.profile'            => 'የእኔ መገለጫ',
+    'nav.logout'             => 'ውጣ',
 
-        'profile.password.title'            => 'የይለፍ ቃል ይቀይሩ',
+    // ---------- Nav hint tooltips ----------
+    'services.nav_hint'      => 'አገልግሎቶች በየቦታ ማስያዙ ይያያዛሉ — አገልግሎቶችን ለማስተዳደር ቦታ ማስያዝን ይጫኑ።',
+    'payments.nav_hint'      => 'ክፍያዎች በደረሰኞች ላይ ይመዘገባሉ — ክፍያ ለመመዝገብ ደረሰኝ ይክፈቱ።',
+
+    // ---------- Profile / password ----------
+    'profile.password.title'            => 'የይለፍ ቃል ይቀይሩ',
     'profile.password.current'          => 'የአሁኑ የይለፍ ቃል',
     'profile.password.new'              => 'አዲስ የይለፍ ቃል',
     'profile.password.confirm'          => 'አዲሱን የይለፍ ቃል ያረጋግጡ',
@@ -69,7 +77,6 @@ return [
     'profile.password.err_same'         => 'አዲሱ የይለፍ ቃል ከአሁኑ የተለየ መሆን አለበት።',
     'profile.password.err_empty'        => 'እባክዎ ሁሉንም የይለፍ ቃል መስኮች ይሙሉ።',
     'profile.password.err_generic'      => 'የይለፍ ቃል መቀየር አልተቻለም። እባክዎ እንደገና ይሞክሩ።',
-    'nav.logout'             => 'ውጣ',
 
     // ---------- Authentication ----------
     'auth.login'             => 'ግባ',
@@ -379,7 +386,7 @@ return [
     'reservations.no_reservations'   => 'ቦታ ማስያዞች አልተገኙም።',
     'reservations.cancel'            => 'ቦታ ማስያዝ ሰርዝ',
     'reservations.cancel_hint'       => 'ቦታ ማስያዙ እንደተሰረዘ ምልክት ይደረጋል ግን ለመዝገብ ይቀመጣል።',
-        'reservations.cancel.refund_checkbox' => 'ክፍያዎችን መልስ',
+    'reservations.cancel.refund_checkbox' => 'ክፍያዎችን መልስ',
     'reservations.cancel.refund_help'     => 'በዚህ ቦታ ማስያዝ ላይ የተከፈሉ ወይም በከፊል የተከፈሉ መጠኖች ሙሉ በሙሉ ይመለሳሉ። በመጠባበቅ ላይ ያሉ ወይም የተረጋገጡ ቦታ ማስያዞች ብቻ ሊመለሱ ይችላሉ።',
     'reservations.cancel.refund_failed'   => 'ከመመለሻ ጋር መሰረዝ አልተቻለም። ቦታ ማስያዙ አልተሰረዘም። እባክዎ እንደገና ይሞክሩ።',
     'reservations.cancel.no_payments'     => 'ቦታ ማስያዝ ተሰርዟል። የሚመለስ ክፍያ የለም።',
@@ -408,7 +415,6 @@ return [
     'checkin.guest_arrived'  => 'እንግዳ ደርሷል',
     'checkin.verify_id'      => 'የመታወቂያ ሰነድ ያረጋግጡ',
     'checkin.record_payment' => 'የመግቢያ ክፍያ ይመዝግቡ (አማራጭ)',
-    'checkin.success'        => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
     'checkin.already_checked_in' => 'ይህ እንግዳ አስቀድሞ ገብቷል።',
     'checkin.already_checked_out'   => 'ይህ ቦታ ማስያዝ አስቀድሞ ወጥቷል።',
     'checkin.room_not_ready'        => 'ክፍሉ ለመግቢያ ዝግጁ አይደለም።',
@@ -417,6 +423,7 @@ return [
     'checkin.too_early'             => 'ለመግቢያ በጣም ቀደም ነው — እንግዳው ገና አልደረሰም።',
     'checkin.too_late'              => 'የዚህ ቦታ ማስያዝ የመግቢያ ጊዜ አልፏል።',
     'checkin.invalid_status'        => 'ይህ ቦታ ማስያዝ ለመግቢያ በሚፈቅድ ሁኔታ አይደለም።',
+    'checkin.success'               => 'እንግዳ :name ወደ ክፍል :room ገብቷል።',
 
     'checkout.title'         => 'መውጫ',
     'checkout.confirm'       => 'መውጫን አረጋግጥ',
@@ -545,9 +552,9 @@ return [
     'invoices.search_placeholder'  => 'ደረሰኝ ቁጥር፣ የቦታ ማስያዣ ቁጥር፣ የእንግዳ ስም፣ ስልክ',
     'invoices.date_from'           => 'ከ',
     'invoices.date_to'             => 'እስከ',
-    'invoices.thank_you'           => 'እኛ ጋር ስለቆዩ እናመሰግናለን።',
     'invoices.view'                => 'እይ',
     'invoices.back_to_reservations' => 'ወደ ቦታ ማስያዣዎች ተመለስ',
+    'invoices.thank_you'           => 'እኛ ጋር ስለቆዩ እናመሰግናለን።',
 
     // ---------- Housekeeping ----------
     'housekeeping.title'     => 'የክፍል ጽዳት',
@@ -567,8 +574,6 @@ return [
     'housekeeping.mark_dirty'    => 'የቆሸሸ ብለህ ምልክት አድርግ',
     'housekeeping.mark_cleaning' => 'በመጽዳት ላይ ብለህ ምልክት አድርግ',
     'housekeeping.mark_inspected'=> 'የተመረመረ ብለህ ምልክት አድርግ',
-
-    // Phase 22 — workflow
     'housekeeping.my_tasks'           => 'የእኔ ተግባሮች',
     'housekeeping.room_history'       => 'የክፍል ታሪክ',
     'housekeeping.active_task'        => 'ንቁ ተግባር',
@@ -677,8 +682,7 @@ return [
     'reports.invalid_date'           => 'ልክ ያልሆነ የቀን ቅርጸት።',
     'reports.invalid_range'          => 'የ"ከ" ቀን ከ"ወደ" ቀን በፊት መሆን አለበት።',
     'reports.range_too_large'        => 'የቀን ክልል ከ366 ቀናት መብለጥ አይችልም።',
-
-        'reports.housekeeping_title'    => 'የቤት ውስጥ ጽዳት ሪፖርት',
+    'reports.housekeeping_title'    => 'የቤት ውስጥ ጽዳት ሪፖርት',
     'reports.housekeeping_link'     => 'የቤት ውስጥ ጽዳት',
     'reports.hk_total_tasks'        => 'የጽዳት ተግባሮች',
     'reports.hk_completed'          => 'የተጠናቀቁ',
@@ -792,7 +796,7 @@ return [
     'settings.checkin_time'  => 'መደበኛ የመግቢያ ሰዓት',
     'settings.checkout_time' => 'መደበኛ የመውጫ ሰዓት',
     'settings.saved'         => 'ቅንብሮች በተሳካ ሁኔታ ተቀምጠዋል።',
-        'settings.hotel_section'        => 'የሆቴል መረጃ',
+    'settings.hotel_section'        => 'የሆቴል መረጃ',
     'settings.currency_section'     => 'የገንዘብ አይነት',
     'settings.tax_section'          => 'ታክስ እና ክፍያዎች',
     'settings.booking_section'      => 'የቦታ ማስያዝ ነባሪዎች',
@@ -849,8 +853,7 @@ return [
     'audit.description'      => 'መግለጫ',
     'audit.ip_address'       => 'የ IP አድራሻ',
     'audit.timestamp'        => 'ጊዜ ማህተም',
-
-        'audit.subtitle'                 => 'የስርዓት እንቅስቃሴ መዝገብ',
+    'audit.subtitle'                 => 'የስርዓት እንቅስቃሴ መዝገብ',
     'audit.filter_user'              => 'ተጠቃሚ',
     'audit.filter_all_users'         => 'ሁሉም ተጠቃሚዎች',
     'audit.filter_module'            => 'ሞጁል',
