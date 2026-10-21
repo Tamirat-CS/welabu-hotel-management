@@ -5,7 +5,8 @@ declare(strict_types=1);
 /**
  * views/auth/profile.php
  * =========================================================
- * User profile page: view own account info, edit language + phone.
+ * User profile page: view own account info, edit language + phone,
+ * change password.
  *
  * Uses the app layout (sidebar + topbar).
  * =========================================================
@@ -146,12 +147,58 @@ ob_start();
             <div class="card-body">
                 <h3 class="h6 text-uppercase text-muted mb-3">
                     <i class="bi bi-shield-lock me-1"></i>
-                    <?= e(t('auth.password')) ?>
+                    <?= e(t('profile.password.title')) ?>
                 </h3>
-                <p class="text-muted small mb-0">
-                    Password change is coming in a later phase with a dedicated
-                    security flow (current password + new password + confirmation).
-                </p>
+
+                <form method="post" action="<?= e(url('/profile/password')) ?>" novalidate>
+                    <?= csrf_field() ?>
+
+                    <div class="mb-3">
+                        <label for="current_password" class="form-label">
+                            <?= e(t('profile.password.current')) ?>
+                        </label>
+                        <input
+                            type="password"
+                            name="current_password"
+                            id="current_password"
+                            class="form-control"
+                            autocomplete="current-password"
+                            required>
+                    </div>
+
+                    <div class="mb-3">
+                        <label for="new_password" class="form-label">
+                            <?= e(t('profile.password.new')) ?>
+                        </label>
+                        <input
+                            type="password"
+                            name="new_password"
+                            id="new_password"
+                            class="form-control"
+                            autocomplete="new-password"
+                            minlength="8"
+                            required>
+                        <div class="form-text"><?= e(t('profile.password.new_help')) ?></div>
+                    </div>
+
+                    <div class="mb-4">
+                        <label for="confirm_password" class="form-label">
+                            <?= e(t('profile.password.confirm')) ?>
+                        </label>
+                        <input
+                            type="password"
+                            name="confirm_password"
+                            id="confirm_password"
+                            class="form-control"
+                            autocomplete="new-password"
+                            minlength="8"
+                            required>
+                    </div>
+
+                    <button type="submit" class="btn btn-warning">
+                        <i class="bi bi-key me-1"></i><?= e(t('profile.password.submit')) ?>
+                    </button>
+                </form>
             </div>
         </div>
     </div>
