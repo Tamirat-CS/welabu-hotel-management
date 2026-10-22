@@ -50,13 +50,11 @@ $menu = [
         ['key' => 'floors',       'label' => 'nav.floors',       'url' => '/floors',       'icon' => 'bi-layers',        'permission' => 'floors.view'],
         ['key' => 'room_types',   'label' => 'nav.room_types',   'url' => '/room-types',   'icon' => 'bi-grid-3x3-gap',  'permission' => 'room_types.view'],
         ['key' => 'rooms',        'label' => 'nav.rooms',        'url' => '/rooms',        'icon' => 'bi-door-closed',   'permission' => 'rooms.view'],
-        ['key' => 'services',     'label' => 'nav.services',     'url' => '/reservations', 'icon' => 'bi-basket',        'permission' => 'services.view',  'title' => 'services.nav_hint'],
         ['key' => 'housekeeping', 'label' => 'nav.housekeeping', 'url' => '/housekeeping', 'icon' => 'bi-brush',         'permission' => 'housekeeping.view'],
         ['key' => 'my_tasks',     'label' => 'nav.my_tasks',     'url' => '/housekeeping/my', 'icon' => 'bi-person-check', 'permission' => 'housekeeping.view'],
         ['key' => 'maintenance',  'label' => 'nav.maintenance',  'url' => '/maintenance',  'icon' => 'bi-tools',         'permission' => 'maintenance.view'],
     ],
     'finance' => [
-        ['key' => 'payments',     'label' => 'nav.payments',     'url' => '/invoices',     'icon' => 'bi-cash-coin',     'permission' => 'payments.view',  'title' => 'payments.nav_hint'],
         ['key' => 'invoices',     'label' => 'nav.invoices',     'url' => '/invoices',     'icon' => 'bi-receipt',       'permission' => 'invoices.view'],
         ['key' => 'reports',      'label' => 'nav.reports',      'url' => '/reports',      'icon' => 'bi-graph-up',      'permission' => 'reports.view'],
     ],

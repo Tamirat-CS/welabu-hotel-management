@@ -16,7 +16,7 @@ declare(strict_types=1);
  */
 
 $pageTitle = t('housekeeping.my_tasks');
-$activeNav = 'housekeeping';
+$activeNav = 'my_tasks';
 $bodyClass = 'page-housekeeping page-housekeeping-my';
 
 ob_start();
