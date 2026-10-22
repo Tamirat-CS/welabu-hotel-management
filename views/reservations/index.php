@@ -19,12 +19,23 @@ declare(strict_types=1);
  */
 
 $statusFilter = (string) ($filters['status'] ?? '');
-$pageTitle = match ($statusFilter) {
-    'confirmed'  => t('nav.arrivals'),
-    'checked_in' => t('nav.departures'),
-    default      => t('reservations.title'),
-};$activeNav = 'reservations';
-$bodyClass = 'page-reservations';
+$isArrivalsView   = ($statusFilter === 'confirmed');
+$isDeparturesView = ($statusFilter === 'checked_in');
+
+$viewHeading = match (true) {
+    $isArrivalsView   => t('nav.arrivals'),
+    $isDeparturesView => t('nav.departures'),
+    default           => t('reservations.title'),
+};
+
+$activeNav = match (true) {
+    $isArrivalsView   => 'checkin',
+    $isDeparturesView => 'checkout',
+    default           => 'reservations',
+};
+
+$pageTitle = $viewHeading;
+$bodyClass = 'page-reservations ' . ($isArrivalsView ? 'page-arrivals' : ($isDeparturesView ? 'page-departures' : ''));
 
 $items     = $page['items']     ?? [];
 $total     = $page['total']     ?? 0;
@@ -50,22 +61,48 @@ ob_start();
 
 <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
     <div>
-        <h1 class="h4 mb-1"><?= e(t('reservations.title')) ?></h1>
+        <h1 class="h4 mb-1">
+            <?php if ($isArrivalsView): ?>
+                <i class="bi bi-box-arrow-in-right text-success me-2"></i><?= e($viewHeading) ?>
+            <?php elseif ($isDeparturesView): ?>
+                <i class="bi bi-box-arrow-right text-danger me-2"></i><?= e($viewHeading) ?>
+            <?php else: ?>
+                <i class="bi bi-calendar-check text-primary me-2"></i><?= e($viewHeading) ?>
+            <?php endif; ?>
+        </h1>
         <nav aria-label="breadcrumb">
             <ol class="breadcrumb mb-0 small">
                 <li class="breadcrumb-item">
                     <a href="<?= e(url('/dashboard')) ?>"><?= e(t('nav.dashboard')) ?></a>
                 </li>
-                <li class="breadcrumb-item active" aria-current="page">
-                    <?= e(t('reservations.title')) ?>
-                </li>
+                <?php if ($isArrivalsView || $isDeparturesView): ?>
+                    <li class="breadcrumb-item">
+                        <a href="<?= e(url('/reservations')) ?>"><?= e(t('reservations.title')) ?></a>
+                    </li>
+                    <li class="breadcrumb-item active" aria-current="page">
+                        <?= e($viewHeading) ?>
+                    </li>
+                <?php else: ?>
+                    <li class="breadcrumb-item active" aria-current="page">
+                        <?= e(t('reservations.title')) ?>
+                    </li>
+                <?php endif; ?>
             </ol>
         </nav>
     </div>
 
     <div class="d-flex gap-2 flex-wrap">
+        <?php if ($isArrivalsView): ?>
+            <a href="<?= e(url('/reservations?status=checked_in')) ?>" class="btn btn-outline-danger">
+                <i class="bi bi-box-arrow-right me-1"></i><?= e(t('nav.departures')) ?>
+            </a>
+        <?php elseif ($isDeparturesView): ?>
+            <a href="<?= e(url('/reservations?status=confirmed')) ?>" class="btn btn-outline-success">
+                <i class="bi bi-box-arrow-in-right me-1"></i><?= e(t('nav.arrivals')) ?>
+            </a>
+        <?php endif; ?>
         <?php if ($canCreate): ?>
-            <a href="<?= e(url('/reservations/availability')) ?>" class="btn btn-outline-success">
+            <a href="<?= e(url('/reservations/availability')) ?>" class="btn btn-outline-secondary">
                 <i class="bi bi-search me-1"></i><?= e(t('reservations.find_availability')) ?>
             </a>
             <a href="<?= e(url('/reservations/new')) ?>" class="btn btn-success">
@@ -182,9 +219,10 @@ ob_start();
                             $status   = (string) $r['status'];
                             $balance  = (float) ($r['balance_amount'] ?? 0);
                             $totalAmt = (float) ($r['total_amount'] ?? 0);
-                            $canEditThis   = $canEdit && in_array($status, ['pending', 'confirmed'], true);
-                            $canCancelThis = $canCancel && !in_array($status, ['checked_in', 'checked_out', 'cancelled', 'no_show'], true);
+                            $canEditThis    = $canEdit && in_array($status, ['pending', 'confirmed'], true);
+                            $canCancelThis  = $canCancel && !in_array($status, ['checked_in', 'checked_out', 'cancelled', 'no_show'], true);
                             $canCheckInThis = $canCheckIn && $status === 'confirmed';
+                            $canCheckOutThis = $canCheckOut && $status === 'checked_in';
                         ?>
                             <tr>
                                 <td>
@@ -278,6 +316,11 @@ ob_start();
                                                 <i class="bi bi-box-arrow-in-right"></i>
                                             </button>
                                         </form>
+                                    <?php endif; ?>
+                                    <?php if ($canCheckOutThis): ?>
+                                        <a href="<?= e(url('/reservations/' . $r['id'] . '/checkout')) ?>" class="btn btn-sm btn-danger" title="<?= e(t('checkout.title')) ?>">
+                                            <i class="bi bi-box-arrow-right"></i>
+                                        </a>
                                     <?php endif; ?>
                                 </td>
                             </tr>

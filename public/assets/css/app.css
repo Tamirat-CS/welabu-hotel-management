@@ -780,6 +780,53 @@ code, .font-monospace {
 }
 
 /* -------------------------------------------------------------------------
+   Arrivals & Departures views & Action enhancements
+   ------------------------------------------------------------------------- */
+.page-arrivals .app-topbar {
+    border-bottom: 2px solid var(--brand-green);
+}
+
+.page-departures .app-topbar {
+    border-bottom: 2px solid var(--danger);
+}
+
+.card-view-header {
+    background: linear-gradient(135deg, #ffffff, var(--warm-cream-2));
+    border-bottom: 1px solid var(--warm-border);
+}
+
+.btn-xs {
+    padding: 3px 8px;
+    font-size: 0.75rem;
+    border-radius: var(--radius-sm);
+    line-height: 1.3;
+}
+
+.table tbody tr {
+    transition: background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+}
+
+.table tbody tr:hover {
+    background-color: rgba(11, 110, 58, 0.035);
+}
+
+.badge-room {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-weight: 600;
+    padding: 4px 8px;
+    border-radius: var(--radius-sm);
+    background: #ffffff;
+    border: 1px solid var(--warm-border-2);
+    color: var(--text-primary);
+}
+
+.badge-room i {
+    color: var(--brand-gold-700);
+}
+
+/* -------------------------------------------------------------------------
    Dark mode (opt-in via <html data-theme="dark">) — stubbed for future
    ------------------------------------------------------------------------- */
 /* [data-theme="dark"] { ... } */
