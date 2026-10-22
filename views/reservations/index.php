@@ -18,8 +18,12 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$pageTitle = t('reservations.title');
-$activeNav = 'reservations';
+$statusFilter = (string) ($filters['status'] ?? '');
+$pageTitle = match ($statusFilter) {
+    'confirmed'  => t('nav.arrivals'),
+    'checked_in' => t('nav.departures'),
+    default      => t('reservations.title'),
+};$activeNav = 'reservations';
 $bodyClass = 'page-reservations';
 
 $items     = $page['items']     ?? [];
