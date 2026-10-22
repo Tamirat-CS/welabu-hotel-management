@@ -24,14 +24,24 @@ ob_start();
 <div class="row g-3 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h2 class="h4 mb-1">
-                    <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
-                </h2>
-                <p class="text-muted mb-0">
-                    <i class="bi bi-calculator me-1"></i>
-                    <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
-                </p>
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <h2 class="h4 mb-1">
+                        <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
+                    </h2>
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-calculator me-1"></i>
+                        <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
+                    </p>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a class="btn btn-outline-primary" href="<?= e(url('/invoices')) ?>">
+                        <i class="bi bi-receipt me-1"></i><?= e(t('dashboard.all_invoices')) ?>
+                    </a>
+                    <a class="btn btn-primary" href="<?= e(url('/reports')) ?>">
+                        <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
+                    </a>
+                </div>
             </div>
         </div>
     </div>
@@ -44,7 +54,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_today'], 2);
         $kpiIcon  = 'bi-cash-coin';
         $kpiColor = 'text-bg-success';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -54,7 +65,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_month'], 2);
         $kpiIcon  = 'bi-graph-up-arrow';
         $kpiColor = 'text-bg-primary';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -65,6 +77,7 @@ ob_start();
         $kpiIcon  = 'bi-calendar3';
         $kpiColor = 'text-bg-info';
         $kpiHint  = 'this year';
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -74,7 +87,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['outstanding'], 2);
         $kpiIcon  = 'bi-exclamation-diamond';
         $kpiColor = 'text-bg-danger';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/invoices');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>

@@ -206,6 +206,14 @@ return [
     'dashboard.no_maintenance'  => 'No open maintenance reports.',
     'dashboard.no_services'     => 'No services recorded this month.',
     'dashboard.live_data'       => 'Live data from database',
+    'dashboard.my_tasks'        => 'My Active Tasks',
+    'dashboard.no_tasks'        => 'No active tasks assigned to you.',
+    'dashboard.record_payment'  => 'Record Payment',
+    'dashboard.new_report'      => 'Report Maintenance',
+    'dashboard.open_board'      => 'Open Board',
+    'dashboard.all_invoices'    => 'View Invoices',
+    'dashboard.financial_overview' => 'Financial Overview',
+    'dashboard.role_hub'        => 'Role Workspace',
 
     // ---------- Rooms ----------
     'rooms.title'            => 'Rooms',

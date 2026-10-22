@@ -207,6 +207,14 @@ return [
     'dashboard.no_maintenance'  => 'ክፍት የጥገና ሪፖርቶች የሉም።',
     'dashboard.no_services'     => 'በዚህ ወር የተመዘገቡ አገልግሎቶች የሉም።',
     'dashboard.live_data'       => 'ከዳታቤዝ የቀጥታ ውሂብ',
+    'dashboard.my_tasks'        => 'የእኔ ንቁ ተግባራት',
+    'dashboard.no_tasks'        => 'ለእርስዎ የተመደበ ንቁ ተግባር የለም።',
+    'dashboard.record_payment'  => 'ክፍያ መዝግብ',
+    'dashboard.new_report'      => 'የጥገና ሪፖርት አድርግ',
+    'dashboard.open_board'      => 'ቦርዱን ክፈት',
+    'dashboard.all_invoices'    => 'ደረሰኞችን ተመልከት',
+    'dashboard.financial_overview' => 'የፋይናንስ አጠቃላይ እይታ',
+    'dashboard.role_hub'        => 'የስራ ቦታ',
 
     // ---------- Rooms ----------
     'rooms.title'            => 'ክፍሎች',

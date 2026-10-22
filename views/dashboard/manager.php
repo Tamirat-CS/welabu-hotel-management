@@ -51,6 +51,7 @@ ob_start();
         $kpiIcon  = 'bi-speedometer2';
         $kpiColor = 'text-bg-success';
         $kpiHint  = $occupancy['occupied'] . ' / ' . $occupancy['total'] . ' rooms';
+        $kpiHref  = url('/rooms');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -60,7 +61,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_month'], 2);
         $kpiIcon  = 'bi-cash-coin';
         $kpiColor = 'text-bg-primary';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -70,7 +72,8 @@ ob_start();
         $kpiValue = (string) $guests['total'];
         $kpiIcon  = 'bi-people';
         $kpiColor = 'text-bg-info';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/guests');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -80,7 +83,8 @@ ob_start();
         $kpiValue = (string) $reservations['total'];
         $kpiIcon  = 'bi-calendar-check';
         $kpiColor = 'text-bg-warning';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reservations');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>

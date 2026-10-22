@@ -75,6 +75,7 @@ ob_start();
         $kpiIcon  = 'bi-door-closed';
         $kpiColor = 'text-bg-success';
         $kpiHint  = $rooms['available'] . ' ' . t('dashboard.available_rooms');
+        $kpiHref  = url('/rooms');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -85,6 +86,7 @@ ob_start();
         $kpiIcon  = 'bi-person-check';
         $kpiColor = 'text-bg-primary';
         $kpiHint  = $occupancy['rate'] . '% ' . t('dashboard.occupancy_rate');
+        $kpiHref  = url('/rooms?status=occupied');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -95,6 +97,7 @@ ob_start();
         $kpiIcon  = 'bi-people';
         $kpiColor = 'text-bg-info';
         $kpiHint  = '+' . $guests['new_this_month'] . ' ' . t('dashboard.revenue_month');
+        $kpiHref  = url('/guests');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -105,6 +108,7 @@ ob_start();
         $kpiIcon  = 'bi-calendar-check';
         $kpiColor = 'text-bg-warning';
         $kpiHint  = $reservations['pending'] . ' ' . t('reservations.status.pending');
+        $kpiHref  = url('/reservations');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -118,7 +122,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_today'], 2);
         $kpiIcon  = 'bi-cash-coin';
         $kpiColor = 'text-bg-success';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -128,7 +133,8 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_month'], 2);
         $kpiIcon  = 'bi-graph-up-arrow';
         $kpiColor = 'text-bg-primary';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -138,6 +144,12 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['outstanding'], 2);
         $kpiIcon  = 'bi-exclamation-diamond';
         $kpiColor = 'text-bg-danger';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/invoices');
+        include __DIR__ . '/partials/kpi_card.php';
+        ?>
+    </div>
+</div>
         $kpiHint  = '';
         include __DIR__ . '/partials/kpi_card.php';
         ?>
@@ -262,21 +274,33 @@ ob_start();
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
             <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-tools me-1"></i>
-                    <?= e(t('maintenance.title')) ?>
-                </h3>
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h3 class="h6 text-uppercase text-muted mb-0">
+                        <i class="bi bi-tools me-1"></i>
+                        <?= e(t('maintenance.title')) ?>
+                    </h3>
+                    <a href="<?= e(url('/maintenance')) ?>" class="btn btn-xs btn-outline-warning py-0 px-2 small">
+                        <?= e(t('dashboard.view_all')) ?>
+                    </a>
+                </div>
                 <?php if ($summary['maintenance'] === []): ?>
-                    <p class="text-muted small mb-0"><?= e(t('common.no_results')) ?></p>
+                    <p class="text-muted small mb-0"><?= e(t('dashboard.no_maintenance')) ?></p>
                 <?php else: ?>
                     <ul class="list-unstyled mb-0">
                         <?php foreach ($summary['maintenance'] as $m): ?>
-                            <li class="py-2 border-bottom">
-                                <div class="small fw-semibold">
-                                    <?= e(t('rooms.room_number')) ?> <?= e((string) $m['room_number']) ?>
-                                    — <span class="badge text-bg-warning"><?= e((string) $m['priority']) ?></span>
+                            <li class="py-2 border-bottom d-flex justify-content-between align-items-center">
+                                <div>
+                                    <div class="small fw-semibold">
+                                        <a href="<?= e(url('/rooms/' . (int) $m['room_id'])) ?>" class="text-dark text-decoration-none">
+                                            <?= e(t('rooms.room_number')) ?> <?= e((string) $m['room_number']) ?>
+                                        </a>
+                                        — <span class="badge text-bg-<?= in_array((string)$m['priority'], ['high', 'urgent'], true) ? 'danger' : 'warning' ?>"><?= e((string) $m['priority']) ?></span>
+                                    </div>
+                                    <div class="small text-muted"><?= e((string) $m['description']) ?></div>
                                 </div>
-                                <div class="small text-muted"><?= e((string) $m['description']) ?></div>
+                                <a href="<?= e(url('/maintenance')) ?>" class="btn btn-xs btn-outline-secondary py-0 px-2 small">
+                                    <?= e(t('common.view')) ?>
+                                </a>
                             </li>
                         <?php endforeach; ?>
                     </ul>

@@ -58,7 +58,8 @@ ob_start();
         $kpiValue = (string) count($summary['arrivals']);
         $kpiIcon  = 'bi-box-arrow-in-right';
         $kpiColor = 'text-bg-success';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reservations?status=confirmed');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -68,7 +69,8 @@ ob_start();
         $kpiValue = (string) count($summary['departures']);
         $kpiIcon  = 'bi-box-arrow-right';
         $kpiColor = 'text-bg-danger';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reservations?status=checked_in');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -79,6 +81,7 @@ ob_start();
         $kpiIcon  = 'bi-door-open';
         $kpiColor = 'text-bg-info';
         $kpiHint  = 'of ' . $rooms['total'];
+        $kpiHref  = url('/rooms?status=available');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -88,7 +91,8 @@ ob_start();
         $kpiValue = (string) $reservations['pending'];
         $kpiIcon  = 'bi-hourglass-split';
         $kpiColor = 'text-bg-warning';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/reservations?status=pending');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>

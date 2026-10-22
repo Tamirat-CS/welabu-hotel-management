@@ -37,18 +37,34 @@ $listTitle  = $listTitle ?? t('dashboard.today_departures');
                             <th><?= e(t('guests.title')) ?></th>
                             <th><?= e(t('rooms.room_number')) ?></th>
                             <th class="text-end"><?= e(t('common.balance')) ?></th>
+                            <th class="text-end"><?= e(t('common.actions')) ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($departures as $d): ?>
                             <tr>
-                                <td class="small text-muted"><?= e((string) $d['reservation_no']) ?></td>
                                 <td class="small">
-                                    <?= e(trim((string) $d['given_name'] . ' ' . (string) $d['father_name'])) ?>
+                                    <a class="fw-semibold text-decoration-none text-danger" href="<?= e(url('/reservations/' . (int) $d['id'])) ?>">
+                                        <?= e((string) $d['reservation_no']) ?>
+                                    </a>
                                 </td>
-                                <td class="small"><?= e((string) $d['room_number']) ?></td>
-                                <td class="small text-end fw-semibold">
+                                <td class="small">
+                                    <a class="text-dark text-decoration-none" href="<?= e(url('/guests/' . (int) $d['guest_id'])) ?>">
+                                        <?= e(trim((string) $d['given_name'] . ' ' . (string) $d['father_name'])) ?>
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    <span class="badge text-bg-light border">
+                                        <?= e((string) $d['room_number']) ?>
+                                    </span>
+                                </td>
+                                <td class="small text-end fw-semibold <?= ((float) $d['balance_amount'] > 0.01) ? 'text-danger' : 'text-success' ?>">
                                     <?= e(number_format((float) $d['balance_amount'], 2)) ?>
+                                </td>
+                                <td class="text-end">
+                                    <a class="btn btn-xs btn-outline-danger py-0 px-2 small" href="<?= e(url('/reservations/' . (int) $d['id'])) ?>">
+                                        <?= e(t('common.view')) ?>
+                                    </a>
                                 </td>
                             </tr>
                         <?php endforeach; ?>

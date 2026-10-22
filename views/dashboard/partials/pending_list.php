@@ -32,17 +32,24 @@ $pending = $pending ?? [];
                     <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
                         <div class="small">
                             <div class="fw-semibold">
-                                <?= e(trim((string) $p['given_name'] . ' ' . (string) $p['father_name'])) ?>
+                                <a class="text-dark text-decoration-none" href="<?= e(url('/reservations/' . (int) $p['id'])) ?>">
+                                    <?= e(trim((string) $p['given_name'] . ' ' . (string) $p['father_name'])) ?>
+                                </a>
                             </div>
                             <div class="text-muted">
-                                <?= e((string) $p['reservation_no']) ?>
+                                <a class="text-decoration-none text-muted" href="<?= e(url('/reservations/' . (int) $p['id'])) ?>">
+                                    <?= e((string) $p['reservation_no']) ?>
+                                </a>
                                 &middot;
                                 <?= e(t('rooms.room_number')) ?> <?= e((string) $p['room_number']) ?>
                             </div>
                         </div>
                         <div class="small text-end">
                             <div class="fw-semibold"><?= e((string) $p['check_in_date']) ?></div>
-                            <div class="text-muted"><?= e(number_format((float) $p['total_amount'], 2)) ?> ETB</div>
+                            <div class="text-muted mb-1"><?= e(number_format((float) $p['total_amount'], 2)) ?> ETB</div>
+                            <a class="btn btn-xs btn-outline-warning py-0 px-2 small" href="<?= e(url('/reservations/' . (int) $p['id'])) ?>">
+                                <?= e(t('common.view')) ?>
+                            </a>
                         </div>
                     </li>
                 <?php endforeach; ?>

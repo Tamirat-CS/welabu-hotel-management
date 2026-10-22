@@ -17,9 +17,11 @@ declare(strict_types=1);
 
 /** @var array<string,mixed> $summary */
 /** @var array<string,array<int,array<string,mixed>>> $board */
+/** @var array<int,array<string,mixed>> $myTasks */
 /** @var array<string,mixed> $user */
 
-$rooms = $summary['rooms'];
+$rooms   = $summary['rooms'];
+$myTasks = $myTasks ?? [];
 
 ob_start();
 ?>
@@ -27,14 +29,29 @@ ob_start();
 <div class="row g-3 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h2 class="h4 mb-1">
-                    <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
-                </h2>
-                <p class="text-muted mb-0">
-                    <i class="bi bi-brush me-1"></i>
-                    <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
-                </p>
+            <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
+                <div>
+                    <h2 class="h4 mb-1">
+                        <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
+                    </h2>
+                    <p class="text-muted mb-0">
+                        <i class="bi bi-brush me-1"></i>
+                        <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
+                    </p>
+                </div>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a class="btn btn-outline-success" href="<?= e(url('/housekeeping/my')) ?>">
+                        <i class="bi bi-person-check me-1"></i><?= e(t('nav.my_tasks')) ?>
+                    </a>
+                    <a class="btn btn-success" href="<?= e(url('/housekeeping')) ?>">
+                        <i class="bi bi-kanban me-1"></i><?= e(t('dashboard.open_board')) ?>
+                    </a>
+                    <?php if (\App\Core\Auth::can('maintenance.create')): ?>
+                        <a class="btn btn-outline-warning" href="<?= e(url('/maintenance/new')) ?>">
+                            <i class="bi bi-tools me-1"></i><?= e(t('dashboard.new_report')) ?>
+                        </a>
+                    <?php endif; ?>
+                </div>
             </div>
         </div>
     </div>
@@ -47,7 +64,8 @@ ob_start();
         $kpiValue = (string) count($board['dirty'] ?? []);
         $kpiIcon  = 'bi-exclamation-circle';
         $kpiColor = 'text-bg-danger';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/housekeeping');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -57,7 +75,8 @@ ob_start();
         $kpiValue = (string) count($board['cleaning'] ?? []);
         $kpiIcon  = 'bi-arrow-repeat';
         $kpiColor = 'text-bg-warning';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/housekeeping');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -67,7 +86,8 @@ ob_start();
         $kpiValue = (string) count($board['clean'] ?? []);
         $kpiIcon  = 'bi-check-circle';
         $kpiColor = 'text-bg-success';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/housekeeping');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
@@ -77,11 +97,69 @@ ob_start();
         $kpiValue = (string) count($board['inspected'] ?? []);
         $kpiIcon  = 'bi-shield-check';
         $kpiColor = 'text-bg-info';
-        $kpiHint  = '';
+        $kpiHint  = t('dashboard.view_all');
+        $kpiHref  = url('/housekeeping');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
     </div>
 </div>
+
+<?php if ($myTasks !== []): ?>
+    <div class="row g-3 mb-4">
+        <div class="col-12">
+            <div class="card border-0 shadow-sm border-start border-4 border-success">
+                <div class="card-body">
+                    <div class="d-flex justify-content-between align-items-center mb-3">
+                        <h3 class="h6 text-uppercase text-muted mb-0">
+                            <i class="bi bi-person-check me-1 text-success"></i>
+                            <?= e(t('dashboard.my_tasks')) ?>
+                        </h3>
+                        <a href="<?= e(url('/housekeeping/my')) ?>" class="btn btn-sm btn-outline-success">
+                            <?= e(t('dashboard.view_all')) ?> (<?= count($myTasks) ?>)
+                        </a>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-sm align-middle mb-0">
+                            <thead class="text-muted small">
+                                <tr>
+                                    <th><?= e(t('rooms.room_number')) ?></th>
+                                    <th><?= e(t('common.status')) ?></th>
+                                    <th><?= e(t('common.created_at')) ?></th>
+                                    <th class="text-end"><?= e(t('common.actions')) ?></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                <?php foreach ($myTasks as $task): ?>
+                                    <tr>
+                                        <td>
+                                            <a class="fw-semibold text-decoration-none text-dark" href="<?= e(url('/rooms/' . (int) $task['room_id'])) ?>">
+                                                <i class="bi bi-door-closed me-1 text-muted"></i>
+                                                <?= e((string) $task['room_number']) ?>
+                                            </a>
+                                        </td>
+                                        <td>
+                                            <span class="badge text-bg-<?= (string) $task['status'] === 'in_progress' ? 'warning' : 'secondary' ?>">
+                                                <?= e((string) $task['status']) ?>
+                                            </span>
+                                        </td>
+                                        <td class="small text-muted">
+                                            <?= e((string) $task['created_at']) ?>
+                                        </td>
+                                        <td class="text-end">
+                                            <a class="btn btn-xs btn-outline-success py-0 px-2 small" href="<?= e(url('/housekeeping/my')) ?>">
+                                                <?= e(t('common.view')) ?>
+                                            </a>
+                                        </td>
+                                    </tr>
+                                <?php endforeach; ?>
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+<?php endif; ?>
 
 <div class="row g-3">
     <?php

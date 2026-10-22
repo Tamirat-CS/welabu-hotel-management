@@ -338,9 +338,12 @@ try {
         $dashRepo = new \App\Repositories\DashboardRepository(db());
         $summary  = $dashRepo->adminSummary();
 
-        $board = [];
+        $board   = [];
+        $myTasks = [];
         if ($role === 'housekeeping') {
             $board = $dashRepo->housekeepingBoard();
+            $hkRepo = new \App\Repositories\HousekeepingTaskRepository(db());
+            $myTasks = $hkRepo->myOpenTasks((int) ($user['id'] ?? 0), 10);
         }
 
         $viewFile = match ($role) {

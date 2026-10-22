@@ -210,6 +210,14 @@ return [
     'dashboard.no_maintenance'  => 'Gabaasni suphaa banaa hin jiru.',
     'dashboard.no_services'     => 'Ji\'a kana tajaajilli galmee hin jiru.',
     'dashboard.live_data'       => 'Odeeffannoo kallattii daataabeesii irraa',
+    'dashboard.my_tasks'        => 'Hojiiwwan koo',
+    'dashboard.no_tasks'        => 'Hojiin siif kenname hin jiru.',
+    'dashboard.record_payment'  => 'Kaffaltii galmeessi',
+    'dashboard.new_report'      => 'Gabaasa suphaa galchi',
+    'dashboard.open_board'      => 'Gabatee bani',
+    'dashboard.all_invoices'    => 'Nagaheewwan ilaali',
+    'dashboard.financial_overview' => 'Ibsa faayinaansii',
+    'dashboard.role_hub'        => 'Bakka Hojii',
 
     // ---------- Rooms ----------
     'rooms.title'            => 'Kutaalee',
