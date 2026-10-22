@@ -122,13 +122,15 @@ C:\xampp\htdocs\hotel_management
 - Phase 28 — fix My Tasks active nav; drop misleading Services/Payments sidebar entries  5132aaf
 - Phase 28 — dynamic page title for Arrivals / Departures filtered views  527a374
 - Phase 28 — app.css: warm Ethiopian hotel theme (deep green + gold, cream content)  a6ce0d5
+- Phase 28 — update PROJECT_STATUS (phase complete)              456ab0b
+- Phase 29 — MaintenanceService: audit logging wiring and QA test suite  e98f612
 
-## Current Phase: 28 — Navigation & Ethiopian Theme Polish
+## Current Phase: 29 — Maintenance Lifecycle Audit & QA
 Status: completed
 
 ## Next steps
-1. Run all QA regression scripts to ensure 100% passing baseline (confirmed: 14 test suites all green)
-2. Decide next target phase (e.g. Phase 29: Maintenance Management, Notifications, or Export capabilities)
+1. Run all 15 QA scripts to confirm green baseline
+2. Plan Phase 30 (e.g. Notifications system or Invoice/Receipt print & export templates)
 3. Continue following the conventions and lessons learned
 
 ## Conventions
