@@ -124,13 +124,15 @@ C:\xampp\htdocs\hotel_management
 - Phase 28 — app.css: warm Ethiopian hotel theme (deep green + gold, cream content)  a6ce0d5
 - Phase 28 — update PROJECT_STATUS (phase complete)              456ab0b
 - Phase 29 — MaintenanceService: audit logging wiring and QA test suite  e98f612
+- Phase 29 — update PROJECT_STATUS (phase complete)              64ad65e
+- Phase 30 — Role dashboards polish, interactive KPI links, myTasks integration, and QA  65ae70a
 
-## Current Phase: 29 — Maintenance Lifecycle Audit & QA
+## Current Phase: 30 — Role Dashboards Polish & Interactive Actions
 Status: completed
 
 ## Next steps
-1. Run all 15 QA scripts to confirm green baseline
-2. Plan Phase 30 (e.g. Notifications system or Invoice/Receipt print & export templates)
+1. Run all 16 QA scripts to confirm green baseline
+2. Plan Phase 31 (e.g. Notifications system or Invoice/Receipt print & export templates)
 3. Continue following the conventions and lessons learned
 
 ## Conventions
