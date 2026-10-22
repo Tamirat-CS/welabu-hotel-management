@@ -116,14 +116,20 @@ C:\xampp\htdocs\hotel_management
 - Phase 27 — route: cancel-with-refunds branch                   ca6e324
 - Phase 27 — translations (en/am/om) for cancel-with-refunds    81daff3
 - Phase 27 — QA regression test (cancel with refunds)            a3f4502
+- Phase 27 — update PROJECT_STATUS (phase complete)              a6cfd9f
+- Phase 28 — nav: fix dead links (arrivals/departures/services/payments)  5a73687
+- Phase 28 — translations: nav.arrivals, nav.departures, nav hint tooltips  4f6595e
+- Phase 28 — fix My Tasks active nav; drop misleading Services/Payments sidebar entries  5132aaf
+- Phase 28 — dynamic page title for Arrivals / Departures filtered views  527a374
+- Phase 28 — app.css: warm Ethiopian hotel theme (deep green + gold, cream content)  a6ce0d5
 
-## Current Phase: 28 — TBD
-Status: not started
+## Current Phase: 28 — Navigation & Ethiopian Theme Polish
+Status: completed
 
 ## Next steps
-1. Decide Phase 28 feature
-2. Update this file
-3. Run all 12 QA scripts to confirm baseline (37 / 72 / 74 / 105 / 140 / 43 / 34 / 32 / 20 / 40 / 35 / 24)
+1. Run all QA regression scripts to ensure 100% passing baseline (confirmed: 14 test suites all green)
+2. Decide next target phase (e.g. Phase 29: Maintenance Management, Notifications, or Export capabilities)
+3. Continue following the conventions and lessons learned
 
 ## Conventions
 - Views in views/<module>/<name>.php
