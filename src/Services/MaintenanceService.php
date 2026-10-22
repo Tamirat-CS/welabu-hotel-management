@@ -22,6 +22,9 @@ use App\Support\Validator;
  *
  * Result shape:
  *   ['ok' => bool, 'errors' => [...], ...extra]
+ *
+ * Audited lifecycle events (Phase 29):
+ *   maintenance.create / maintenance.start / maintenance.resolve / maintenance.cancel
  * =========================================================
  */
 final class MaintenanceService
@@ -29,14 +32,17 @@ final class MaintenanceService
     private MaintenanceRepository $reports;
     private RoomRepository $rooms;
     private Database $db;
+    private AuditService $audit;
 
     public function __construct(
         ?MaintenanceRepository $reports = null,
-        ?RoomRepository $rooms = null
+        ?RoomRepository $rooms = null,
+        ?AuditService $audit = null
     ) {
         $this->db      = Database::instance();
         $this->reports = $reports ?? new MaintenanceRepository($this->db);
         $this->rooms   = $rooms   ?? new RoomRepository($this->db);
+        $this->audit   = $audit   ?? new AuditService(null, $this->db);
     }
 
     // =================================================================
@@ -156,6 +162,15 @@ final class MaintenanceService
             $this->rooms->update((int) $room['id'], ['status' => 'maintenance']);
         }
 
+        $roomNumber = (string) ($room['room_number'] ?? $data['room_id']);
+        $this->audit->log(
+            $reporterId,
+            'maintenance',
+            'maintenance.create',
+            $id,
+            "Filed {$data['priority']} priority maintenance report for room {$roomNumber}"
+        );
+
         return ['ok' => true, 'errors' => [], 'id' => $id];
     }
 
@@ -164,7 +179,7 @@ final class MaintenanceService
      *
      * @return array{ok:bool,errors:array<string,string>}
      */
-    public function startProgress(int $id): array
+    public function startProgress(int $id, int $actorId = 0): array
     {
         $report = $this->reports->findById($id);
         if ($report === null) {
@@ -175,6 +190,15 @@ final class MaintenanceService
         }
 
         $this->reports->startProgress($id);
+
+        $this->audit->log(
+            $actorId,
+            'maintenance',
+            'maintenance.start',
+            $id,
+            "Started maintenance work on report #{$id}"
+        );
+
         return ['ok' => true, 'errors' => []];
     }
 
@@ -198,6 +222,14 @@ final class MaintenanceService
         $this->reports->resolve($id, $resolverId);
 
         $this->reevaluateRoomStatus((int) $report['room_id']);
+
+        $this->audit->log(
+            $resolverId,
+            'maintenance',
+            'maintenance.resolve',
+            $id,
+            "Resolved maintenance report #{$id}"
+        );
 
         return ['ok' => true, 'errors' => []];
     }
@@ -235,6 +267,14 @@ final class MaintenanceService
         $this->reports->cancel($id, $actorId);
 
         $this->reevaluateRoomStatus((int) $report['room_id']);
+
+        $this->audit->log(
+            $actorId,
+            'maintenance',
+            'maintenance.cancel',
+            $id,
+            "Cancelled maintenance report #{$id}: {$reason}"
+        );
 
         return ['ok' => true, 'errors' => []];
     }

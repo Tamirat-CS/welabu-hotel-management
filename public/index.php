@@ -2041,9 +2041,10 @@ try {
                 error_page(419);
             }
 
-            $id  = (int) $params['id'];
-            $svc = new \App\Services\MaintenanceService();
-            $result = $svc->startProgress($id);
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\MaintenanceService();
+            $result  = $svc->startProgress($id, $actorId);
 
             if (!$result['ok']) {
                 foreach ($result['errors'] as $msg) { flash('error', $msg); }
