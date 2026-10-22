@@ -126,13 +126,15 @@ C:\xampp\htdocs\hotel_management
 - Phase 29 — MaintenanceService: audit logging wiring and QA test suite  e98f612
 - Phase 29 — update PROJECT_STATUS (phase complete)              64ad65e
 - Phase 30 — Role dashboards polish, interactive KPI links, myTasks integration, and QA  65ae70a
+- Phase 30 — update PROJECT_STATUS (phase complete)              eb0f725
+- Phase 31 — Dedicated Arrivals & Departures view states with workflow actions & CSS enhancements  5faea1e
 
-## Current Phase: 30 — Role Dashboards Polish & Interactive Actions
+## Current Phase: 31 — Arrivals & Departures View Workflow & Visual Polish
 Status: completed
 
 ## Next steps
 1. Run all 16 QA scripts to confirm green baseline
-2. Plan Phase 31 (e.g. Notifications system or Invoice/Receipt print & export templates)
+2. Plan Phase 32 (e.g. In-app notifications or printable receipt templates)
 3. Continue following the conventions and lessons learned
 
 ## Conventions
