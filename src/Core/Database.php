@@ -83,7 +83,16 @@ final class Database
         ];
 
         // Optional TLS/SSL CA certificate for remote/public cloud MySQL databases
+        // Supports either a file path OR inline PEM text (e.g. Aiven/TiDB CA env var).
         $sslCa = trim((string) ($config['ssl_ca'] ?? ''));
+        if ($sslCa !== '' && str_contains($sslCa, '-----BEGIN ')) {
+            $pemText = str_replace('\n', "\n", $sslCa);
+            $pemFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'welabu_db_ca.pem';
+            if (!is_file($pemFile) || @file_get_contents($pemFile) !== $pemText) {
+                @file_put_contents($pemFile, $pemText);
+            }
+            $sslCa = $pemFile;
+        }
         if ($sslCa !== '' && is_file($sslCa)) {
             $sslCaAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_CA')
                 ? \Pdo\Mysql::ATTR_SSL_CA

@@ -61,6 +61,8 @@ $dbUser    = (string) Env::get('DB_USER', 'root');
 $dbPass    = (string) Env::get('DB_PASS', '');
 $dbCharset = (string) Env::get('DB_CHARSET', 'utf8mb4');
 $dbUrl     = (string) (Env::get('DATABASE_URL', '') ?: Env::get('MYSQL_URL', '') ?: Env::get('DB_URL', ''));
+$dbSslCa   = (string) Env::get('DB_SSL_CA', '');
+$dbSslVerify = (bool) Env::get('DB_SSL_VERIFY', true);
 if ($dbUrl !== '' && ($parsedDb = parse_url($dbUrl)) !== false && !empty($parsedDb['host'])) {
     $dbHost = (string) $parsedDb['host'];
     $dbPort = (int) ($parsedDb['port'] ?? 3306);
@@ -68,6 +70,21 @@ if ($dbUrl !== '' && ($parsedDb = parse_url($dbUrl)) !== false && !empty($parsed
     $dbPass = isset($parsedDb['pass']) ? rawurldecode((string) $parsedDb['pass']) : $dbPass;
     if (!empty($parsedDb['path'])) {
         $dbName = ltrim((string) $parsedDb['path'], '/');
+    }
+    if (!empty($parsedDb['query']) && $dbSslCa === '') {
+        parse_str((string) $parsedDb['query'], $dbQuery);
+        $sslMode = strtolower((string) ($dbQuery['ssl-mode'] ?? $dbQuery['sslmode'] ?? $dbQuery['ssl'] ?? ''));
+        if (in_array($sslMode, ['required', 'require', 'verify_ca', 'verify_identity', 'true', '1'], true)) {
+            foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
+                if (is_file($sysCa)) {
+                    $dbSslCa = $sysCa;
+                    break;
+                }
+            }
+            if (in_array($sslMode, ['required', 'require', 'true', '1'], true)) {
+                $dbSslVerify = false;
+            }
+        }
     }
 }
 
@@ -104,8 +121,8 @@ return [
         'user'       => $dbUser,
         'pass'       => $dbPass,
         'charset'    => $dbCharset,
-        'ssl_ca'     => (string) Env::get('DB_SSL_CA', ''),
-        'ssl_verify' => (bool) Env::get('DB_SSL_VERIFY', true),
+        'ssl_ca'     => $dbSslCa,
+        'ssl_verify' => $dbSslVerify,
     ],
 
     'session' => [

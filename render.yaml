@@ -1,0 +1,33 @@
+services:
+  - type: web
+    name: welabu-hotel-tulu-bolo
+    runtime: docker
+    plan: free
+    autoDeploy: true
+    envVars:
+      - key: APP_NAME
+        value: "Welabu Hotel"
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: APP_URL
+        value: auto
+      - key: APP_TIMEZONE
+        value: Africa/Addis_Ababa
+      - key: SESSION_SECURE
+        value: auto
+      - key: APP_KEY
+        generateValue: true
+      - key: LOG_LEVEL
+        value: warning
+      - key: DATABASE_URL
+        sync: false
+      - key: DB_SSL_CA
+        sync: false
+      - key: MAIL_DRIVER
+        value: webhook
+      - key: MAIL_WEBHOOK_URL
+        sync: false
+      - key: MAIL_FROM_NAME
+        value: "Welabu Hotel"

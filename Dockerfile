@@ -16,4 +16,4 @@ RUN mkdir -p /var/www/html/storage/logs /var/www/html/storage/cache /var/www/htm
 
 EXPOSE 80
 
-CMD ["/bin/sh", "-c", "LISTEN_PORT=${PORT:-80}; sed -i \"s/Listen 80/Listen ${LISTEN_PORT}/g\" /etc/apache2/ports.conf && sed -i \"s/:80/:${LISTEN_PORT}/g\" /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]
+CMD ["/bin/sh", "-c", "php /var/www/html/database/ensure_installed.php || true; LISTEN_PORT=${PORT:-80}; sed -i \"s/Listen 80/Listen ${LISTEN_PORT}/g\" /etc/apache2/ports.conf && sed -i \"s/:80/:${LISTEN_PORT}/g\" /etc/apache2/sites-available/000-default.conf && exec apache2-foreground"]
