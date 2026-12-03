@@ -23,9 +23,13 @@ ob_start();
 
 <div class="row g-3 mb-4">
     <div class="col-12">
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm dashboard-hero">
             <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
                 <div>
+                    <div class="hero-hotel-tag">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <?= e((string) setting('hotel.name', config('app.name', 'Welabu Hotel'))) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                    </div>
                     <h2 class="h4 mb-1">
                         <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
                     </h2>
@@ -34,17 +38,26 @@ ob_start();
                         <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
                     </p>
                 </div>
-                <div class="d-flex gap-2 flex-wrap">
-                    <?php if (\App\Core\Auth::can('reservations.create')): ?>
-                        <a class="btn btn-success" href="<?= e(url('/reservations/new')) ?>">
-                            <i class="bi bi-plus-circle me-1"></i><?= e(t('reservations.add')) ?>
+                <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
+                    <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <?php if (\App\Core\Auth::can('reservations.create')): ?>
+                            <a class="btn btn-success btn-sm" href="<?= e(url('/reservations/new')) ?>">
+                                <i class="bi bi-plus-circle me-1"></i><?= e(t('reservations.add')) ?>
+                            </a>
+                        <?php endif; ?>
+                        <?php if (\App\Core\Auth::can('guests.create')): ?>
+                            <a class="btn btn-outline-success btn-sm" href="<?= e(url('/guests/new')) ?>">
+                                <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+                            </a>
+                        <?php endif; ?>
+                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
                         </a>
-                    <?php endif; ?>
-                    <?php if (\App\Core\Auth::can('guests.create')): ?>
-                        <a class="btn btn-outline-success" href="<?= e(url('/guests/new')) ?>">
-                            <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                            <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>
-                    <?php endif; ?>
+                    </div>
                 </div>
             </div>
         </div>
@@ -97,6 +110,11 @@ ob_start();
         ?>
     </div>
 </div>
+
+<?php
+$remoteOrders = $summary['remote_orders'] ?? [];
+include __DIR__ . '/partials/remote_orders_list.php';
+?>
 
 <div class="row g-3 mb-4">
     <div class="col-lg-6">

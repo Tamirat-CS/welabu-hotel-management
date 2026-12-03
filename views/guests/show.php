@@ -358,15 +358,21 @@ ob_start();
     </div>
 </div>
 
-<!-- Reservation history (placeholder for Phase 11) -->
+<!-- Reservation history -->
 <div class="card border-0 shadow-sm mt-2">
     <div class="card-header bg-white border-bottom d-flex justify-content-between align-items-center">
         <h2 class="h6 mb-0 text-uppercase text-muted">
             <i class="bi bi-calendar-check me-1"></i>
             <?= e(t('guests.reservation_history')) ?>
         </h2>
+        <?php if (\App\Core\Auth::can('reservations.create')): ?>
+            <a href="<?= e(url('/reservations/new?guest_id=' . (int) $guest['id'])) ?>"
+               class="btn btn-sm btn-outline-success">
+                <i class="bi bi-plus-lg me-1"></i><?= e(t('reservations.add')) ?>
+            </a>
+        <?php endif; ?>
     </div>
-    <div class="card-body">
+    <div class="card-body <?= $reservations === [] ? '' : 'p-0' ?>">
         <?php if ($reservations === []): ?>
             <div class="text-center py-4">
                 <i class="bi bi-calendar-x text-muted" style="font-size:2.5rem;"></i>
@@ -375,7 +381,59 @@ ob_start();
                 </p>
             </div>
         <?php else: ?>
-            <!-- Will be filled in Phase 11 -->
+            <div class="table-responsive">
+                <table class="table table-hover align-middle mb-0">
+                    <thead class="table-light small">
+                        <tr>
+                            <th><?= e(t('reservations.no')) ?></th>
+                            <th><?= e(t('reservations.room')) ?></th>
+                            <th><?= e(t('reservations.check_in')) ?></th>
+                            <th><?= e(t('reservations.check_out')) ?></th>
+                            <th class="text-end"><?= e(t('common.total')) ?></th>
+                            <th class="text-end"><?= e(t('checkout.remaining')) ?></th>
+                            <th class="text-center"><?= e(t('common.status')) ?></th>
+                            <th class="text-end"><?= e(t('common.actions')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($reservations as $res):
+                            $status = (string) ($res['status'] ?? 'pending');
+                        ?>
+                            <tr>
+                                <td class="font-monospace small fw-semibold">
+                                    <a href="<?= e(url('/reservations/' . (int) $res['id'])) ?>" class="text-decoration-none">
+                                        <?= e((string) $res['reservation_no']) ?>
+                                    </a>
+                                </td>
+                                <td class="small">
+                                    <span class="fw-semibold"><?= e((string) $res['room_number']) ?></span>
+                                    <span class="text-muted">· <?= e((string) ($res['room_type_name'] ?? '')) ?></span>
+                                </td>
+                                <td class="small"><?= e((string) $res['check_in_date']) ?></td>
+                                <td class="small">
+                                    <?= e((string) $res['check_out_date']) ?>
+                                    <span class="text-muted">(<?= (int) ($res['nights'] ?? 0) ?>)</span>
+                                </td>
+                                <td class="text-end small fw-semibold">
+                                    ETB <?= e(number_format((float) ($res['total_amount'] ?? 0), 2)) ?>
+                                </td>
+                                <td class="text-end small <?= ((float) ($res['balance_amount'] ?? 0) > 0.01) ? 'text-danger fw-semibold' : 'text-success' ?>">
+                                    ETB <?= e(number_format((float) ($res['balance_amount'] ?? 0), 2)) ?>
+                                </td>
+                                <td class="text-center">
+                                    <?php require BASE_PATH . '/views/reservations/partials/status_badge.php'; ?>
+                                </td>
+                                <td class="text-end">
+                                    <a href="<?= e(url('/reservations/' . (int) $res['id'])) ?>"
+                                       class="btn btn-sm btn-outline-secondary">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
+                                </td>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
         <?php endif; ?>
     </div>
 </div>

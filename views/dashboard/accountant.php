@@ -23,9 +23,13 @@ ob_start();
 
 <div class="row g-3 mb-4">
     <div class="col-12">
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm dashboard-hero">
             <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
                 <div>
+                    <div class="hero-hotel-tag">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <?= e((string) setting('hotel.name', config('app.name', 'Welabu Hotel'))) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                    </div>
                     <h2 class="h4 mb-1">
                         <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
                     </h2>
@@ -34,13 +38,22 @@ ob_start();
                         <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
                     </p>
                 </div>
-                <div class="d-flex gap-2 flex-wrap">
-                    <a class="btn btn-outline-primary" href="<?= e(url('/invoices')) ?>">
-                        <i class="bi bi-receipt me-1"></i><?= e(t('dashboard.all_invoices')) ?>
-                    </a>
-                    <a class="btn btn-primary" href="<?= e(url('/reports')) ?>">
-                        <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
-                    </a>
+                <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
+                    <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/invoices')) ?>">
+                            <i class="bi bi-receipt me-1"></i><?= e(t('dashboard.all_invoices')) ?>
+                        </a>
+                        <a class="btn btn-primary btn-sm" href="<?= e(url('/reports')) ?>">
+                            <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
+                        </a>
+                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        </a>
+                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                            <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>
@@ -76,7 +89,7 @@ ob_start();
         $kpiValue = 'ETB ' . number_format((float) $summary['revenue_year'], 2);
         $kpiIcon  = 'bi-calendar3';
         $kpiColor = 'text-bg-info';
-        $kpiHint  = 'this year';
+        $kpiHint  = t('dashboard.this_year');
         $kpiHref  = url('/reports');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
@@ -100,11 +113,11 @@ ob_start();
             <div class="card-body">
                 <h3 class="h6 text-uppercase text-muted mb-3">
                     <i class="bi bi-bar-chart-line me-1"></i>
-                    Revenue — Last 7 days
+                    <?= e(t('dashboard.revenue_7days')) ?>
                 </h3>
                 <div class="revenue-bars">
                     <?php foreach ($revenue7 as $day => $amount):
-                        $pct = ($amount / $maxRevenue) * 100;
+                        $pct = $amount > 0 ? ($amount / $maxRevenue) * 100 : 0;
                         $pct = max(4, min(100, $pct));
                         ?>
                         <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">

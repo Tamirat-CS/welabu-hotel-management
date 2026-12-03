@@ -80,6 +80,61 @@ if (!function_exists('setting')) {
     }
 }
 
+if (!function_exists('service_config')) {
+    /**
+     * Read extended service configuration (`hotel_service_configs` table)
+     * for mail/OTP, online payment accounts, and Tulu Bolo geolocation settings.
+     */
+    function service_config(string $key, mixed $default = null, bool $refresh = false): mixed
+    {
+        static $cache = null;
+
+        if ($cache === null || $refresh) {
+            $cache = [];
+            try {
+                $rows = db()->fetchAll(
+                    'SELECT config_key, config_value FROM hotel_service_configs'
+                );
+                foreach ($rows as $row) {
+                    $cache[(string) $row['config_key']] = $row['config_value'];
+                }
+            } catch (\Throwable) {
+                $cache = [];
+            }
+        }
+
+        if (!array_key_exists($key, $cache) || $cache[$key] === null || $cache[$key] === '') {
+            return $default;
+        }
+        return $cache[$key];
+    }
+}
+
+if (!function_exists('hotel_initials')) {
+    /**
+     * Derive up to 2 uppercase initials for the hotel monogram badge.
+     */
+    function hotel_initials(?string $name = null): string
+    {
+        $name = trim($name ?? (string) setting('hotel.name', config('app.name', 'Welabu Hotel')));
+        if ($name === '') {
+            return 'WH';
+        }
+        $words = preg_split('/\s+/u', $name) ?: [];
+        $letters = '';
+        foreach ($words as $word) {
+            if ($word === '') {
+                continue;
+            }
+            $letters .= mb_strtoupper(mb_substr($word, 0, 1));
+            if (mb_strlen($letters) >= 2) {
+                break;
+            }
+        }
+        return $letters !== '' ? $letters : 'WH';
+    }
+}
+
 // ----------------------------------------------------------------
 // Localization
 // ----------------------------------------------------------------
@@ -142,7 +197,10 @@ if (!function_exists('url')) {
 if (!function_exists('asset')) {
     function asset(string $path): string
     {
-        return url('assets/' . ltrim($path, '/'));
+        $rel  = 'assets/' . ltrim($path, '/');
+        $disk = BASE_PATH . '/public/' . $rel;
+        $ver  = is_file($disk) ? ('?v=' . (string) filemtime($disk)) : '';
+        return url($rel) . $ver;
     }
 }
 
@@ -159,6 +217,64 @@ if (!function_exists('redirect')) {
         }
 
         exit;
+    }
+}
+
+if (!function_exists('safe_referer')) {
+    function safe_referer(string $fallback = '/'): string
+    {
+        $referer = $_SERVER['HTTP_REFERER'] ?? '';
+        if (!is_string($referer) || trim($referer) === '') {
+            return url($fallback);
+        }
+
+        $refParts = parse_url(trim($referer));
+        $appParts = parse_url(url('/'));
+        if (!is_array($refParts) || !is_array($appParts)) {
+            return url($fallback);
+        }
+
+        if (isset($refParts['user']) || isset($refParts['pass'])) {
+            return url($fallback);
+        }
+
+        $basePath = rtrim((string) ($appParts['path'] ?? ''), '/');
+        $query    = isset($refParts['query']) && $refParts['query'] !== '' ? ('?' . $refParts['query']) : '';
+
+        if (isset($refParts['host'])) {
+            $appHost = strtolower((string) ($appParts['host'] ?? ($_SERVER['HTTP_HOST'] ?? '')));
+            $refHost = strtolower((string) $refParts['host']);
+            if ($appHost === '' || $refHost !== $appHost) {
+                return url($fallback);
+            }
+            if (isset($appParts['port']) && isset($refParts['port']) && (int) $appParts['port'] !== (int) $refParts['port']) {
+                return url($fallback);
+            }
+
+            $refPath = (string) ($refParts['path'] ?? '/');
+            if ($basePath !== '') {
+                if ($refPath === $basePath || $refPath === $basePath . '/') {
+                    return url('/') . $query;
+                }
+                if (!str_starts_with($refPath, $basePath . '/')) {
+                    return url($fallback);
+                }
+                $relPath = substr($refPath, strlen($basePath));
+                return url($relPath) . $query;
+            }
+
+            return url($refPath) . $query;
+        }
+
+        $refPath = (string) ($refParts['path'] ?? '');
+        if ($refPath === '' || $refPath[0] !== '/' || str_starts_with($refPath, '//')) {
+            return url($fallback);
+        }
+        if ($basePath !== '' && str_starts_with($refPath, $basePath . '/')) {
+            $refPath = substr($refPath, strlen($basePath));
+        }
+
+        return url($refPath) . $query;
     }
 }
 
@@ -361,7 +477,7 @@ if (!function_exists('ago')) {
         $value    = $diff;
         $selected = $units[0];
         foreach ($units as $unit) {
-            if ($value < $unit['s'] * 60 || $unit['s'] === PHP_INT_MAX) {
+            if ($value < $unit['s'] || $unit['s'] === PHP_INT_MAX) {
                 $selected = $unit;
                 break;
             }

@@ -57,11 +57,14 @@ $d = static function (?string $date): string {
 
 // Action availability depends on status + permissions
 $canEditThis    = $canEdit   && in_array($status, ['pending', 'confirmed'], true);
+$canConfirmThis = $canEdit   && $status === 'pending';
+$canNoShowThis  = $canEdit   && in_array($status, ['pending', 'confirmed'], true);
 $canCancelThis  = $canCancel && in_array($status, ['pending', 'confirmed'], true);
 $canCheckInThis = $canCheckIn  && in_array($status, ['pending', 'confirmed'], true);
 $canCheckOutThis= $canCheckOut && $status === 'checked_in';
-$canPayThis     = $canPay    && in_array($status, ['checked_in', 'checked_out'], true) && $balance > 0.01;
+$canPayThis     = $canPay    && !in_array($status, ['cancelled', 'no_show'], true) && $balance > 0.01;
 $canTransferThis= $canEdit   && $status === 'checked_in';
+$canViewInvoice = !empty($invoice) && \App\Core\Auth::can('invoices.view');
 
 // Pre-flight check-in availability
 $canCheckInActually    = false;
@@ -340,6 +343,15 @@ ob_start();
                 </h2>
             </div>
             <div class="card-body d-grid gap-2">
+                <?php if ($canConfirmThis): ?>
+                    <form method="post" action="<?= e(url('/reservations/' . $resId . '/confirm')) ?>" class="d-grid">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-check2-circle me-1"></i><?= e(t('reservations.confirm')) ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
+
                 <?php if ($canCheckInThis && $canCheckInActually): ?>
                     <form method="post" action="<?= e(url('/reservations/' . $resId . '/checkin')) ?>" class="d-grid">
                         <?= csrf_field() ?>
@@ -369,9 +381,16 @@ ob_start();
                 <?php endif; ?>
 
                 <?php if ($canPayThis): ?>
-                    <a href="<?= e(url('/reservations/' . $resId . '/payments/new')) ?>"
+                    <a href="<?= e(url($canViewInvoice ? ('/invoices/' . (int) $invoice['id'] . '/payments/new') : ('/reservations/' . $resId . '/payments/new'))) ?>"
                        class="btn btn-outline-primary">
                         <i class="bi bi-cash-coin me-1"></i><?= e(t('payments.add')) ?>
+                    </a>
+                <?php endif; ?>
+
+                <?php if ($canViewInvoice): ?>
+                    <a href="<?= e(url('/invoices/' . (int) $invoice['id'])) ?>"
+                       class="btn btn-outline-success">
+                        <i class="bi bi-receipt me-1"></i><?= e(t('invoices.view')) ?> (<?= e((string) $invoice['invoice_no']) ?>)
                     </a>
                 <?php endif; ?>
 
@@ -379,6 +398,16 @@ ob_start();
                    class="btn btn-outline-secondary">
                     <i class="bi bi-basket me-1"></i><?= e(t('services.attached_list')) ?>
                 </a>
+
+                <?php if ($canNoShowThis): ?>
+                    <form method="post" action="<?= e(url('/reservations/' . $resId . '/no-show')) ?>" class="d-grid"
+                          data-confirm="<?= e(t('reservations.mark_no_show')) ?>?">
+                        <?= csrf_field() ?>
+                        <button type="submit" class="btn btn-outline-dark btn-sm">
+                            <i class="bi bi-person-slash me-1"></i><?= e(t('reservations.mark_no_show')) ?>
+                        </button>
+                    </form>
+                <?php endif; ?>
 
                 <?php if (!$canCheckInThis && !$canCheckOutThis && !$canPayThis && $status === 'pending'): ?>
                     <div class="alert alert-warning small mb-0 py-2">

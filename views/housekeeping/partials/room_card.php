@@ -52,7 +52,9 @@ $showWorkflow    = ($canStart || $canComplete || $canInspectThis);
 <div class="hk-card <?= $hasOpenMaint ? 'has-maintenance' : '' ?>">
 
     <div class="hk-card-header">
-        <div class="hk-room-number"><?= e((string) $room['room_number']) ?></div>
+        <a href="<?= e(url('/housekeeping/room/' . (int) $room['id'])) ?>" class="hk-room-number text-decoration-none text-reset">
+            <?= e((string) $room['room_number']) ?>
+        </a>
         <div class="hk-room-meta">
             <span class="text-muted small">
                 <i class="bi bi-layers me-1"></i><?= e((string) $room['floor_number']) ?>
@@ -165,9 +167,10 @@ $showWorkflow    = ($canStart || $canComplete || $canInspectThis);
         </div>
     <?php endif; ?>
 
-    <?php if ($canAssign || $canReport): ?>
+    <?php $showAssignBtn = $canAssign && !empty($staff); ?>
+    <?php if ($showAssignBtn || $canReport): ?>
         <div class="hk-card-footer">
-            <?php if ($canAssign): ?>
+            <?php if ($showAssignBtn): ?>
                 <button type="button"
                         class="btn btn-sm btn-link text-decoration-none p-0"
                         data-bs-toggle="modal"

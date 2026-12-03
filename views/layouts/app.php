@@ -14,13 +14,16 @@ use App\Core\Translator;
 
 $user = Auth::user() ?? [];
 
-$appName   = (string) config('app.name', 'Hotel Management System');
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appMonogram = hotel_initials($appName);
 $pageTitle = isset($pageTitle) && $pageTitle !== ''
     ? $pageTitle . ' — ' . $appName
     : $appName;
 $content   = $content ?? '';
 $activeNav = $activeNav ?? '';
-$bodyClass = trim('layout-app ' . ($bodyClass ?? ''));
+$roleSlug  = preg_replace('/[^a-z0-9-]+/', '-', strtolower((string) ($user['role_code'] ?? 'staff')));
+$navSlug   = preg_replace('/[^a-z0-9-]+/', '-', strtolower($activeNav !== '' ? $activeNav : 'dashboard'));
+$bodyClass = trim('layout-app role-' . $roleSlug . ' page-dashboard-' . $roleSlug . ' nav-' . $navSlug . ' ' . ($bodyClass ?? ''));
 
 $userName    = (string) ($user['full_name'] ?? 'User');
 $userInitial = mb_strtoupper(mb_substr($userName, 0, 1));
@@ -45,6 +48,7 @@ $menu = [
         ['key' => 'guests',       'label' => 'nav.guests',       'url' => '/guests',       'icon' => 'bi-people',             'permission' => 'guests.view'],
         ['key' => 'checkin',      'label' => 'nav.arrivals',     'url' => '/reservations?status=confirmed', 'icon' => 'bi-box-arrow-in-right', 'permission' => 'reservations.checkin'],
         ['key' => 'checkout',     'label' => 'nav.departures',   'url' => '/reservations?status=checked_in', 'icon' => 'bi-box-arrow-right',   'permission' => 'reservations.checkout'],
+        ['key' => 'remote_orders','label' => 'nav.remote_orders','url' => '/remote-orders','icon' => 'bi-bag-heart',          'permission' => 'remote_orders.view'],
     ],
     'hotel' => [
         ['key' => 'floors',       'label' => 'nav.floors',       'url' => '/floors',       'icon' => 'bi-layers',        'permission' => 'floors.view'],
@@ -98,6 +102,10 @@ $groupTitles = [
 
     <title><?= e($pageTitle) ?></title>
 
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
     <link
         href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css"
         rel="stylesheet"
@@ -117,7 +125,7 @@ $groupTitles = [
     <aside class="app-sidebar" id="appSidebar">
 
         <div class="app-sidebar-brand">
-            <div class="brand-mark-sm">AH</div>
+            <div class="brand-mark-sm"><?= e($appMonogram) ?></div>
             <div class="brand-text">
                 <div class="brand-name"><?= e($appName) ?></div>
                 <div class="brand-sub"><?= e(t('app.footer')) ?></div>
@@ -153,7 +161,10 @@ $groupTitles = [
         </nav>
 
         <div class="app-sidebar-footer">
-            <div class="sidebar-version"><?= e(t('app.version')) ?> 0.5.0</div>
+            <div class="sidebar-version"><?= e(t('app.version')) ?> 1.0.0</div>
+            <div class="sidebar-dev-credit">
+                <?php $devBrandVariant = 'sidebar'; $devShowRole = false; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+            </div>
         </div>
     </aside>
 
@@ -181,7 +192,7 @@ $groupTitles = [
                         <?php foreach (Translator::languages() as $code => $meta): ?>
                             <li>
                                 <a class="dropdown-item <?= $code === lang() ? 'active' : '' ?>"
-                                   href="<?= e(url('/?lang=' . $code)) ?>">
+                                   href="<?= e(url('/language/switch?to=' . $code)) ?>">
                                     <?= e((string) $meta['flag']) ?>
                                     <?= e((string) $meta['native_name']) ?>
                                 </a>
@@ -258,8 +269,10 @@ $groupTitles = [
         </main>
 
         <footer class="app-footer">
-            <div>&copy; <?= date('Y') ?> <?= e($appName) ?></div>
-            <div class="text-muted small"><?= e(t('app.footer')) ?></div>
+            <div>&copy; <?= date('Y') ?> <?= e($appName) ?> · <?= e(t('app.footer')) ?></div>
+            <div class="d-flex align-items-center gap-2 flex-wrap">
+                <?php $devBrandVariant = 'light'; $devShowRole = false; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+            </div>
         </footer>
     </div>
 

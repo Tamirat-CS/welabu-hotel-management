@@ -86,8 +86,8 @@ final class Auth
         }
 
         $user = self::repo()->findByIdWithRole($id);
-        if ($user === null) {
-            // User was deleted or soft-deleted since login — force logout.
+        if ($user === null || (int) ($user['is_active'] ?? 0) !== 1) {
+            // User was deleted, soft-deleted, or deactivated since login — force logout.
             self::logout();
             return self::$cachedUser = null;
         }

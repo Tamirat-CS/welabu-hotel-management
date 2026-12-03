@@ -1,22 +1,30 @@
 <?php
 declare(strict_types=1);
 
-/** @var array<string,mixed> $invoice */
+/** @var ?array<string,mixed> $invoice */
 /** @var array<string,mixed> $reservation */
 /** @var array<int,array<string,mixed>> $methods */
 /** @var array<string,mixed> $old */
 
-$invNo     = (string) ($invoice['invoice_no'] ?? '');
-$guestSvc  = new \App\Services\GuestService();
-$guestName = $guestSvc->formatName($invoice);
-$resId     = (int) ($invoice['reservation_id'] ?? 0);
+$isInvoice = !empty($invoice);
+$entity    = $isInvoice ? $invoice : $reservation;
 
-$total     = (float) ($invoice['total_amount'] ?? 0);
-$paid      = (float) ($invoice['paid_amount'] ?? 0);
-$balance   = (float) ($invoice['balance_amount'] ?? 0);
+$invNo     = (string) ($invoice['invoice_no'] ?? '');
+$resId     = (int) ($reservation['id'] ?? ($invoice['reservation_id'] ?? 0));
+$resNo     = (string) ($reservation['reservation_no'] ?? ($invoice['reservation_no'] ?? ''));
+
+$guestSvc  = new \App\Services\GuestService();
+$guestName = $guestSvc->formatName(!empty($entity['given_name']) ? $entity : $reservation);
+
+$total     = (float) ($entity['total_amount']   ?? 0);
+$paid      = (float) ($entity['paid_amount']    ?? 0);
+$balance   = (float) ($entity['balance_amount'] ?? 0);
+
+$backUrl    = $isInvoice ? url('/invoices/' . (int) $invoice['id']) : url('/reservations/' . $resId);
+$formAction = $isInvoice ? url('/invoices/' . (int) $invoice['id'] . '/payments') : url('/reservations/' . $resId . '/payments');
 
 $pageTitle = t('payments.add');
-$activeNav = 'invoices';
+$activeNav = $isInvoice ? 'invoices' : 'reservations';
 $bodyClass = 'page-payments page-payments-form';
 
 ob_start();
@@ -28,19 +36,19 @@ ob_start();
         <h1 class="h3 mb-0">
             <i class="bi bi-cash-coin me-2"></i><?= e(t('payments.add')) ?>
         </h1>
-        <a href="<?= e(url('/invoices/' . (int) $invoice['id'])) ?>"
+        <a href="<?= e($backUrl) ?>"
            class="btn btn-outline-secondary btn-sm">
             <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
         </a>
     </div>
 
-    <!-- Invoice summary -->
+    <!-- Summary -->
     <div class="card shadow-sm mb-3">
         <div class="card-body">
             <div class="row g-3">
                 <div class="col-md-3">
-                    <div class="text-muted small"><?= e(t('invoices.no')) ?></div>
-                    <div class="font-monospace fw-semibold"><?= e($invNo) ?></div>
+                    <div class="text-muted small"><?= e(t($isInvoice ? 'invoices.no' : 'invoices.reservation_no')) ?></div>
+                    <div class="font-monospace fw-semibold"><?= e($isInvoice ? $invNo : $resNo) ?></div>
                 </div>
                 <div class="col-md-3">
                     <div class="text-muted small"><?= e(t('reservations.guest')) ?></div>
@@ -64,7 +72,7 @@ ob_start();
 
     <!-- Form -->
     <form method="post"
-          action="<?= e(url('/invoices/' . (int) $invoice['id'] . '/payments')) ?>"
+          action="<?= e($formAction) ?>"
           class="card shadow-sm">
         <?= csrf_field() ?>
 
@@ -125,7 +133,7 @@ ob_start();
         </div>
 
         <div class="card-footer bg-white d-flex justify-content-end gap-2">
-            <a href="<?= e(url('/invoices/' . (int) $invoice['id'])) ?>"
+            <a href="<?= e($backUrl) ?>"
                class="btn btn-outline-secondary">
                 <?= e(t('common.cancel')) ?>
             </a>

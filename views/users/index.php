@@ -111,11 +111,13 @@ ob_start();
                         <tr>
                             <th><?= e(t('users.col_username')) ?></th>
                             <th><?= e(t('users.col_name')) ?></th>
-                            <th style="width: 160px;"><?= e(t('users.role')) ?></th>
-                            <th class="text-center" style="width: 130px;"><?= e(t('users.col_status')) ?></th>
-                            <th class="text-end" style="width: 180px;"><?= e(t('users.col_last_login')) ?></th>
+                            <th><?= e(t('users.email')) ?></th>
+                            <th><?= e(t('users.phone')) ?></th>
+                            <th style="width: 140px;"><?= e(t('users.role')) ?></th>
+                            <th class="text-center" style="width: 105px;"><?= e(t('users.col_status')) ?></th>
+                            <th class="text-end" style="width: 150px;"><?= e(t('users.col_last_login')) ?></th>
                             <?php if ($canUpdate || $canDelete): ?>
-                                <th class="text-end" style="width: 220px;"><?= e(t('common.actions')) ?></th>
+                                <th class="text-end" style="width: 180px;"><?= e(t('common.actions')) ?></th>
                             <?php endif; ?>
                         </tr>
                     </thead>
@@ -130,11 +132,30 @@ ob_start();
                                     <?php if ($isSelf): ?>
                                         <span class="badge text-bg-info ms-1"><?= e(t('nav.profile')) ?></span>
                                     <?php endif; ?>
-                                    <?php if (!empty($u['email'])): ?>
-                                        <div class="small text-muted"><?= e((string) $u['email']) ?></div>
-                                    <?php endif; ?>
                                 </td>
                                 <td><?= e((string) $u['full_name']) ?></td>
+                                <td>
+                                    <?php if (!empty($u['email'])): ?>
+                                        <a href="mailto:<?= e((string) $u['email']) ?>" class="small text-decoration-none d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-envelope text-success"></i>
+                                            <span><?= e((string) $u['email']) ?></span>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="badge text-bg-danger bg-opacity-10 text-danger border border-danger-subtle">
+                                            <i class="bi bi-exclamation-triangle me-1"></i><?= e(t('profile.email_missing')) ?>
+                                        </span>
+                                    <?php endif; ?>
+                                </td>
+                                <td>
+                                    <?php if (!empty($u['phone'])): ?>
+                                        <a href="tel:<?= e((string) $u['phone']) ?>" class="small text-decoration-none text-dark d-inline-flex align-items-center gap-1">
+                                            <i class="bi bi-telephone text-success"></i>
+                                            <span><?= e((string) $u['phone']) ?></span>
+                                        </a>
+                                    <?php else: ?>
+                                        <span class="text-muted small">—</span>
+                                    <?php endif; ?>
+                                </td>
                                 <td>
                                     <span class="badge text-bg-secondary"><?= e((string) $u['role_name']) ?></span>
                                 </td>
@@ -179,6 +200,65 @@ ob_start();
                                         <?php endif; ?>
                                     </td>
                                 <?php endif; ?>
+                            </tr>
+                        <?php endforeach; ?>
+                    </tbody>
+                </table>
+            </div>
+        <?php endif; ?>
+    </div>
+</div>
+
+<!-- Joined Customer Portal Accounts (visible to Admin) -->
+<?php $customersList = $customers ?? []; ?>
+<div class="card border-0 shadow-sm mt-4">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="h6 mb-0">
+            <i class="bi bi-person-hearts text-success me-2"></i>Registered Customer Accounts
+        </h2>
+        <span class="badge text-bg-success"><?= count($customersList) ?> customer(s)</span>
+    </div>
+    <div class="card-body p-0">
+        <?php if ($customersList === []): ?>
+            <div class="text-center py-4 px-3">
+                <p class="text-muted small mb-0">No customers have registered online yet.</p>
+            </div>
+        <?php else: ?>
+            <div class="table-responsive">
+                <table class="table align-middle mb-0">
+                    <thead class="table-light">
+                        <tr>
+                            <th><?= e(t('users.col_username')) ?></th>
+                            <th><?= e(t('users.col_name')) ?></th>
+                            <th><?= e(t('users.email')) ?></th>
+                            <th><?= e(t('users.phone')) ?></th>
+                            <th><?= e(t('users.role')) ?></th>
+                            <th class="text-center">Orders</th>
+                            <th class="text-end"><?= e(t('users.col_last_login')) ?></th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        <?php foreach ($customersList as $cu): ?>
+                            <tr>
+                                <td class="fw-semibold">@<?= e((string) $cu['username']) ?></td>
+                                <td><?= e((string) $cu['full_name']) ?></td>
+                                <td>
+                                    <a href="mailto:<?= e((string) $cu['email']) ?>" class="small text-decoration-none">
+                                        <i class="bi bi-envelope text-success me-1"></i><?= e((string) $cu['email']) ?>
+                                    </a>
+                                </td>
+                                <td>
+                                    <a href="tel:<?= e((string) $cu['phone']) ?>" class="small text-decoration-none text-dark">
+                                        <i class="bi bi-telephone text-success me-1"></i><?= e((string) $cu['phone']) ?>
+                                    </a>
+                                </td>
+                                <td><span class="badge text-bg-success">Customer</span></td>
+                                <td class="text-center">
+                                    <span class="badge text-bg-info"><?= (int) ($cu['order_count'] ?? 0) ?></span>
+                                </td>
+                                <td class="text-end small text-muted">
+                                    <?= !empty($cu['last_login_at']) ? e(ago((string) $cu['last_login_at'])) : '—' ?>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

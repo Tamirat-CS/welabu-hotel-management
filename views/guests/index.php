@@ -69,7 +69,7 @@ ob_start();
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body">
         <form method="get" action="<?= e(url('/guests')) ?>" class="row g-2 align-items-end">
-            <div class="col-md-6 col-lg-7">
+            <div class="col-md-6 col-lg-5">
                 <label for="f-q" class="form-label small text-muted mb-1">
                     <?= e(t('common.search')) ?>
                 </label>
@@ -93,7 +93,7 @@ ob_start();
                        value="<?= e((string) ($filters['country'] ?? '')) ?>">
             </div>
 
-            <div class="col-md-3 col-lg-2">
+            <div class="col-md-3 col-lg-3">
                 <label for="f-idtype" class="form-label small text-muted mb-1"><?= e(t('guests.id_type')) ?></label>
                 <select name="id_type" id="f-idtype" class="form-select form-select-sm">
                     <option value=""><?= e(t('common.select')) ?></option>
@@ -106,7 +106,7 @@ ob_start();
                 </select>
             </div>
 
-            <div class="col-md-12 col-lg-1 d-flex gap-1">
+            <div class="col-md-12 col-lg-2 d-flex gap-2">
                 <button type="submit" class="btn btn-sm btn-primary flex-fill">
                     <i class="bi bi-funnel"></i>
                 </button>

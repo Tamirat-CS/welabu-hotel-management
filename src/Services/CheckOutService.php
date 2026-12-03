@@ -7,6 +7,7 @@ namespace App\Services;
 use App\Core\Database;
 use App\Exceptions\CheckOutException;
 use App\Repositories\InvoiceRepository;
+use App\Repositories\PaymentRepository;
 use App\Repositories\ReservationRepository;
 use App\Repositories\RoomRepository;
 
@@ -28,18 +29,21 @@ final class CheckOutService
     private RoomRepository $rooms;
     private InvoiceRepository $invoices;
     private AuditService $audit;
+    private PaymentRepository $payments;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
         ?RoomRepository $rooms = null,
         ?InvoiceRepository $invoices = null,
-        ?AuditService $audit = null
+        ?AuditService $audit = null,
+        ?PaymentRepository $payments = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
         $this->rooms        = $rooms        ?? new RoomRepository($this->db);
         $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
         $this->audit        = $audit        ?? new AuditService(null, $this->db);
+        $this->payments     = $payments     ?? new PaymentRepository($this->db);
     }
 
     /**
@@ -242,14 +246,7 @@ final class CheckOutService
 
     private function sumPaidForReservation(int $reservationId): float
     {
-        return (float) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(amount), 0)
-               FROM payments
-              WHERE reservation_id = ?
-                AND status IN ('paid', 'partially_paid')",
-            [$reservationId],
-            0.0
-        );
+        return $this->payments->sumPaidByReservation($reservationId);
     }
 
     private function requestHousekeepingCleaning(int $roomId, int $actorUserId): void

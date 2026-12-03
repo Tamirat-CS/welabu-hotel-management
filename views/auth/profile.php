@@ -24,6 +24,26 @@ $bodyClass = 'page-profile';
 ob_start();
 ?>
 
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1"><i class="bi bi-person-badge text-success me-2"></i><?= e(t('nav.profile')) ?></h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item"><a href="<?= e(url('/dashboard')) ?>"><?= e(t('nav.dashboard')) ?></a></li>
+                <li class="breadcrumb-item active" aria-current="page"><?= e(t('nav.profile')) ?></li>
+            </ol>
+        </nav>
+    </div>
+    <div class="d-flex align-items-center gap-2 flex-wrap">
+        <span class="badge text-bg-light border">
+            <i class="bi bi-shield-check text-success me-1"></i><?= e((string) ($user['role_name'] ?? '')) ?>
+        </span>
+        <a href="<?= e(url('/dashboard')) ?>" class="btn btn-sm btn-outline-secondary">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+        </a>
+    </div>
+</div>
+
 <div class="row g-3">
 
     <!-- ==================== Left column: identity ==================== -->
@@ -92,6 +112,19 @@ ob_start();
                     <?= e(t('settings.title')) ?>
                 </h3>
 
+                <?php if (has_flash('error')): ?>
+                    <div class="alert alert-danger d-flex align-items-start mb-3" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2 mt-1"></i>
+                        <div><?= e((string) flash('error')) ?></div>
+                    </div>
+                <?php endif; ?>
+                <?php if (has_flash('success')): ?>
+                    <div class="alert alert-success d-flex align-items-start mb-3" role="alert">
+                        <i class="bi bi-check-circle-fill me-2 mt-1"></i>
+                        <div><?= e((string) flash('success')) ?></div>
+                    </div>
+                <?php endif; ?>
+
                 <form method="post" action="<?= e(url('/profile/preferences')) ?>" novalidate>
 
                     <?= csrf_field() ?>
@@ -111,22 +144,48 @@ ob_start();
                             <?php endforeach; ?>
                         </select>
                         <div class="form-text">
-                            This becomes your default language when you sign in on a new device.
+                            <?= e(t('profile.lang_help')) ?>
                         </div>
+                    </div>
+
+                    <!-- Email — required for password-reset OTP -->
+                    <div class="mb-3">
+                        <label for="profile_email" class="form-label fw-semibold">
+                            <?= e(t('users.email')) ?>
+                            <span class="badge text-bg-warning ms-1 fw-normal" style="font-size:.7em;">
+                                <i class="bi bi-key me-1"></i><?= e(t('profile.email_otp_note')) ?>
+                            </span>
+                        </label>
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-envelope"></i></span>
+                            <input
+                                type="email"
+                                name="email"
+                                id="profile_email"
+                                class="form-control"
+                                value="<?= e((string) old('email', $user['email'] ?? '')) ?>"
+                                placeholder="you@example.com"
+                                maxlength="120"
+                                autocomplete="email">
+                        </div>
+                        <div class="form-text"><?= e(t('profile.email_help')) ?></div>
                     </div>
 
                     <div class="mb-4">
                         <label for="phone" class="form-label">
                             <?= e(t('users.phone')) ?>
                         </label>
-                        <input
-                            type="text"
-                            name="phone"
-                            id="phone"
-                            class="form-control"
-                            value="<?= e((string) ($user['phone'] ?? '')) ?>"
-                            placeholder="+251 9XX XXX XXX"
-                            maxlength="20">
+                        <div class="input-group">
+                            <span class="input-group-text"><i class="bi bi-telephone"></i></span>
+                            <input
+                                type="text"
+                                name="phone"
+                                id="phone"
+                                class="form-control"
+                                value="<?= e((string) old('phone', $user['phone'] ?? '')) ?>"
+                                placeholder="+251 9XX XXX XXX"
+                                maxlength="20">
+                        </div>
                     </div>
 
                     <div class="d-flex gap-2 flex-wrap">

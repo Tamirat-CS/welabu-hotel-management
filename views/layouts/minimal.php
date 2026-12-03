@@ -15,7 +15,17 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) config('app.name', 'Hotel Management System');
+$appName   = (string) config('app.name', 'Welabu Hotel');
+if (function_exists('setting')) {
+    try {
+        $dbHotelName = (string) setting('hotel.name', '');
+        if ($dbHotelName !== '') {
+            $appName = $dbHotelName;
+        }
+    } catch (\Throwable) {
+        // Fallback safely during DB/error screens
+    }
+}
 $pageTitle = isset($pageTitle) && $pageTitle !== ''
     ? $pageTitle . ' — ' . $appName
     : $appName;
@@ -35,6 +45,11 @@ $content   = $content ?? '';
     <meta name="theme-color" content="#0b6e3a">
 
     <title><?= e($pageTitle) ?></title>
+
+    <!-- Google Fonts: Poppins for login headings, Inter for body -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Ethiopic:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&family=Poppins:wght@600;700;800&display=swap" rel="stylesheet">
 
     <!-- Bootstrap 5 (CDN for now; vendored later in Phase 19) -->
     <link
@@ -87,8 +102,10 @@ $content   = $content ?? '';
     <footer class="minimal-footer">
         <div class="container">
             <span>&copy; <?= date('Y') ?> <?= e($appName) ?></span>
-            <span class="sep">·</span>
+            <span class="sep">&middot;</span>
             <span><?= e(t('app.footer')) ?></span>
+            <span class="sep">&middot;</span>
+            <?php $devBrandVariant = 'sidebar'; $devShowRole = false; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
         </div>
     </footer>
 

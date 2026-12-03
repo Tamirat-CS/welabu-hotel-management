@@ -315,31 +315,41 @@ final class DashboardRepository
     // =================================================================
 
     /**
-     * Sum of successful payments on a given date.
+     * Net sum of payments (received minus refunded) on a given date.
      */
     public function revenueToday(?string $asOf = null): float
     {
         $date = $asOf ?? date('Y-m-d');
         return (float) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(amount), 0)
+            "SELECT COALESCE(SUM(
+                CASE
+                    WHEN status IN ('paid', 'partially_paid') THEN amount
+                    WHEN status = 'refunded'                  THEN -amount
+                    ELSE 0
+                END
+             ), 0)
                FROM payments
-              WHERE status IN ('paid', 'partially_paid')
-                AND DATE(paid_at) = ?",
+              WHERE DATE(paid_at) = ?",
             [$date],
             0.0
         );
     }
 
     /**
-     * Sum of successful payments this calendar month.
+     * Net sum of payments (received minus refunded) this calendar month.
      */
     public function revenueThisMonth(): float
     {
         return (float) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(amount), 0)
+            "SELECT COALESCE(SUM(
+                CASE
+                    WHEN status IN ('paid', 'partially_paid') THEN amount
+                    WHEN status = 'refunded'                  THEN -amount
+                    ELSE 0
+                END
+             ), 0)
                FROM payments
-              WHERE status IN ('paid', 'partially_paid')
-                AND YEAR(paid_at)  = YEAR(CURDATE())
+              WHERE YEAR(paid_at)  = YEAR(CURDATE())
                 AND MONTH(paid_at) = MONTH(CURDATE())",
             [],
             0.0
@@ -347,22 +357,27 @@ final class DashboardRepository
     }
 
     /**
-     * Sum of successful payments this calendar year.
+     * Net sum of payments (received minus refunded) this calendar year.
      */
     public function revenueThisYear(): float
     {
         return (float) $this->db->fetchValue(
-            "SELECT COALESCE(SUM(amount), 0)
+            "SELECT COALESCE(SUM(
+                CASE
+                    WHEN status IN ('paid', 'partially_paid') THEN amount
+                    WHEN status = 'refunded'                  THEN -amount
+                    ELSE 0
+                END
+             ), 0)
                FROM payments
-              WHERE status IN ('paid', 'partially_paid')
-                AND YEAR(paid_at) = YEAR(CURDATE())",
+              WHERE YEAR(paid_at) = YEAR(CURDATE())",
             [],
             0.0
         );
     }
 
     /**
-     * Per-day totals for the last 7 days (including today).
+     * Per-day net totals for the last 7 days (including today).
      * Returns array keyed by 'YYYY-MM-DD', values in ETB.
      *
      * @return array<string,float>
@@ -371,10 +386,15 @@ final class DashboardRepository
     {
         $rows = $this->db->fetchAll(
             "SELECT DATE(paid_at) AS day,
-                    COALESCE(SUM(amount), 0) AS total
+                    COALESCE(SUM(
+                        CASE
+                            WHEN status IN ('paid', 'partially_paid') THEN amount
+                            WHEN status = 'refunded'                  THEN -amount
+                            ELSE 0
+                        END
+                    ), 0) AS total
                FROM payments
-              WHERE status IN ('paid', 'partially_paid')
-                AND paid_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
+              WHERE paid_at >= DATE_SUB(CURDATE(), INTERVAL 6 DAY)
               GROUP BY DATE(paid_at)
               ORDER BY day ASC"
         );
@@ -544,6 +564,30 @@ final class DashboardRepository
             'recent'        => $this->recentReservations(5),
             'top_services'  => $this->topServices(5),
             'maintenance'   => $this->maintenanceOpen(5),
+            'remote_orders' => (new RemoteOrderRepository($this->db))->dashboardSummary(8),
         ];
+    }
+
+    /**
+     * Active room types with current available room count for Customer Portal.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function availableRoomTypesCatalog(): array
+    {
+        return $this->db->fetchAll(
+            "SELECT rt.id, rt.code, rt.name, rt.description, rt.base_price,
+                    rt.capacity_adults, rt.capacity_children,
+                    COUNT(r.id) AS available_count
+               FROM room_types rt
+               LEFT JOIN rooms r
+                      ON r.room_type_id = rt.id
+                     AND r.is_active = 1
+                     AND r.status = 'available'
+              WHERE rt.is_active = 1
+              GROUP BY rt.id, rt.code, rt.name, rt.description, rt.base_price,
+                       rt.capacity_adults, rt.capacity_children
+              ORDER BY rt.base_price ASC"
+        );
     }
 }

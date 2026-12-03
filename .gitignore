@@ -41,6 +41,8 @@ package-lock.json
 # ---------- Uploads ----------
 /public/uploads/*
 !/public/uploads/.gitkeep
+/storage/uploads/payment_screenshots/*
+!/storage/uploads/payment_screenshots/.gitkeep
 
 # ---------- Logs & temp ----------
 *.log
@@ -50,6 +52,7 @@ package-lock.json
 # ---------- Database dumps (never commit real data) ----------
 *.sql.gz
 *.sql.zip
+/database/welabu_hotel_complete_dump.sql
 /backups/
 
 # ---------- PHPUnit / test artifacts ----------

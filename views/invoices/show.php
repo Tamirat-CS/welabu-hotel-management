@@ -58,12 +58,26 @@ ob_start();
     <!-- Header -->
     <div class="d-flex justify-content-between align-items-start mb-4">
         <div>
-            <h1 class="h3 mb-1"><?= e(config('app.name')) ?></h1>
+            <h1 class="h3 mb-1"><?= e((string) setting('hotel.name', config('app.name'))) ?></h1>
             <div class="text-muted small">
                 <?= e((string) setting('hotel.address', '')) ?><br>
                 <?= e((string) setting('hotel.phone', '')) ?>
                 &middot;
                 <?= e((string) setting('hotel.email', '')) ?>
+                <?php
+                $tin     = trim((string) setting('hotel.tin', ''));
+                $license = trim((string) setting('hotel.license', ''));
+                if ($tin !== '' || $license !== ''):
+                ?>
+                    <br>
+                    <?php if ($tin !== ''): ?>
+                        <span>TIN: <?= e($tin) ?></span>
+                    <?php endif; ?>
+                    <?php if ($tin !== '' && $license !== ''): ?> &middot; <?php endif; ?>
+                    <?php if ($license !== ''): ?>
+                        <span><?= e($license) ?></span>
+                    <?php endif; ?>
+                <?php endif; ?>
             </div>
         </div>
         <div class="text-end">
@@ -241,57 +255,57 @@ ob_start();
                             </td>
                         </tr>
 
-                        <?php if ($canRefund && $pStatus === 'paid'): ?>
-                            <!-- Refund modal for payment #<?= (int) $p['id'] ?> -->
-                            <tr class="d-none">
-                                <td colspan="6" class="p-0 border-0">
-                                    <div class="modal fade" id="refundModal<?= (int) $p['id'] ?>" tabindex="-1" aria-hidden="true">
-                                        <div class="modal-dialog modal-dialog-centered">
-                                            <div class="modal-content">
-                                                <form method="post"
-                                                      action="<?= e(url('/payments/' . (int) $p['id'] . '/refund')) ?>">
-                                                    <?= csrf_field() ?>
-                                                    <div class="modal-header">
-                                                        <h5 class="modal-title">
-                                                            <i class="bi bi-arrow-counterclockwise me-1"></i><?= e(t('refund.title')) ?>
-                                                        </h5>
-                                                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                                                    </div>
-                                                    <div class="modal-body">
-                                                        <p class="small text-muted mb-3">
-                                                            <strong><?= e((string) $p['payment_no']) ?></strong>
-                                                            &middot;
-                                                            ETB <?= e(number_format($pAmount, 2)) ?>
-                                                            &middot;
-                                                            <?= e((string) ($p['method_name'] ?? '—')) ?>
-                                                        </p>
-                                                        <label for="refundReason<?= (int) $p['id'] ?>" class="form-label small">
-                                                            <?= e(t('refund.reason')) ?> <span class="text-danger">*</span>
-                                                        </label>
-                                                        <textarea name="reason" id="refundReason<?= (int) $p['id'] ?>"
-                                                                  class="form-control" rows="3" required maxlength="255"
-                                                                  placeholder="<?= e(t('refund.reason_placeholder')) ?>"></textarea>
-                                                    </div>
-                                                    <div class="modal-footer">
-                                                        <button type="button" class="btn btn-outline-secondary"
-                                                                data-bs-dismiss="modal">
-                                                            <?= e(t('common.cancel')) ?>
-                                                        </button>
-                                                        <button type="submit" class="btn btn-danger">
-                                                            <i class="bi bi-check2 me-1"></i><?= e(t('refund.confirm')) ?>
-                                                        </button>
-                                                    </div>
-                                                </form>
-                                            </div>
-                                        </div>
-                                    </div>
-                                </td>
-                            </tr>
-                        <?php endif; ?>
                     <?php endforeach; ?>
                     </tbody>
                 </table>
             </div>
+
+            <?php foreach ($payments as $p):
+                $pStatus = (string) ($p['status'] ?? '');
+                $pAmount = (float) ($p['amount'] ?? 0);
+                if (!($canRefund && $pStatus === 'paid')) { continue; }
+            ?>
+                <div class="modal fade" id="refundModal<?= (int) $p['id'] ?>" tabindex="-1" aria-hidden="true">
+                    <div class="modal-dialog modal-dialog-centered">
+                        <div class="modal-content">
+                            <form method="post"
+                                  action="<?= e(url('/payments/' . (int) $p['id'] . '/refund')) ?>">
+                                <?= csrf_field() ?>
+                                <div class="modal-header">
+                                    <h5 class="modal-title">
+                                        <i class="bi bi-arrow-counterclockwise me-1"></i><?= e(t('refund.title')) ?>
+                                    </h5>
+                                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+                                </div>
+                                <div class="modal-body">
+                                    <p class="small text-muted mb-3">
+                                        <strong><?= e((string) $p['payment_no']) ?></strong>
+                                        &middot;
+                                        ETB <?= e(number_format($pAmount, 2)) ?>
+                                        &middot;
+                                        <?= e((string) ($p['method_name'] ?? '—')) ?>
+                                    </p>
+                                    <label for="refundReason<?= (int) $p['id'] ?>" class="form-label small">
+                                        <?= e(t('refund.reason')) ?> <span class="text-danger">*</span>
+                                    </label>
+                                    <textarea name="reason" id="refundReason<?= (int) $p['id'] ?>"
+                                              class="form-control" rows="3" required maxlength="255"
+                                              placeholder="<?= e(t('refund.reason_placeholder')) ?>"></textarea>
+                                </div>
+                                <div class="modal-footer">
+                                    <button type="button" class="btn btn-outline-secondary"
+                                            data-bs-dismiss="modal">
+                                        <?= e(t('common.cancel')) ?>
+                                    </button>
+                                    <button type="submit" class="btn btn-danger">
+                                        <i class="bi bi-check2 me-1"></i><?= e(t('refund.confirm')) ?>
+                                    </button>
+                                </div>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+            <?php endforeach; ?>
         <?php endif; ?>
     </div>
 

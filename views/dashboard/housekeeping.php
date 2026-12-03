@@ -28,9 +28,13 @@ ob_start();
 
 <div class="row g-3 mb-4">
     <div class="col-12">
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm dashboard-hero">
             <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
                 <div>
+                    <div class="hero-hotel-tag">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <?= e((string) setting('hotel.name', config('app.name', 'Welabu Hotel'))) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                    </div>
                     <h2 class="h4 mb-1">
                         <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
                     </h2>
@@ -39,18 +43,24 @@ ob_start();
                         <?= e(t('users.role')) ?>: <?= e((string) ($user['role_name'] ?? '')) ?>
                     </p>
                 </div>
-                <div class="d-flex gap-2 flex-wrap">
-                    <a class="btn btn-outline-success" href="<?= e(url('/housekeeping/my')) ?>">
-                        <i class="bi bi-person-check me-1"></i><?= e(t('nav.my_tasks')) ?>
-                    </a>
-                    <a class="btn btn-success" href="<?= e(url('/housekeeping')) ?>">
-                        <i class="bi bi-kanban me-1"></i><?= e(t('dashboard.open_board')) ?>
-                    </a>
-                    <?php if (\App\Core\Auth::can('maintenance.create')): ?>
-                        <a class="btn btn-outline-warning" href="<?= e(url('/maintenance/new')) ?>">
-                            <i class="bi bi-tools me-1"></i><?= e(t('dashboard.new_report')) ?>
+                <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
+                    <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/housekeeping/my')) ?>">
+                            <i class="bi bi-person-check me-1"></i><?= e(t('nav.my_tasks')) ?>
                         </a>
-                    <?php endif; ?>
+                        <a class="btn btn-success btn-sm" href="<?= e(url('/housekeeping')) ?>">
+                            <i class="bi bi-kanban me-1"></i><?= e(t('dashboard.open_board')) ?>
+                        </a>
+                        <?php if (\App\Core\Auth::can('maintenance.create')): ?>
+                            <a class="btn btn-outline-warning btn-sm" href="<?= e(url('/maintenance/new')) ?>">
+                                <i class="bi bi-tools me-1"></i><?= e(t('dashboard.new_report')) ?>
+                            </a>
+                        <?php endif; ?>
+                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                            <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
+                        </a>
+                    </div>
                 </div>
             </div>
         </div>

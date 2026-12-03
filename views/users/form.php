@@ -187,6 +187,9 @@ ob_start();
                         </div>
                         <div class="col-12">
                             <div class="form-check form-switch">
+                                <?php if (!$isSelf): ?>
+                                    <input type="hidden" name="is_active" value="0">
+                                <?php endif; ?>
                                 <input class="form-check-input"
                                        type="checkbox"
                                        role="switch"

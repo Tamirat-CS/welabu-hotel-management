@@ -77,7 +77,7 @@ declare(strict_types=1);
         var sel = document.getElementById('assignStaff');
         if (sel) {
             for (var i = 0; i < sel.options.length; i++) {
-                sel.options[i].selected = (sel.options[i].value === assignedTo);
+                sel.options[i].selected = (sel.options[i].value === assignedId);
             }
         }
     });

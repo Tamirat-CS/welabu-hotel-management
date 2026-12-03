@@ -82,6 +82,7 @@ INSERT INTO `permissions` (`code`, `module`, `action`, `description`) VALUES
   -- Housekeeping & maintenance
   ('housekeeping.view',    'housekeeping', 'view',    'View housekeeping board'),
   ('housekeeping.update',  'housekeeping', 'update',  'Update cleaning status'),
+  ('housekeeping.inspect', 'housekeeping', 'inspect', 'Approve or reject cleaned rooms'),
   ('maintenance.view',     'maintenance', 'view',     'View maintenance reports'),
   ('maintenance.create',   'maintenance', 'create',   'Report maintenance'),
   ('maintenance.resolve',  'maintenance', 'resolve',  'Resolve maintenance'),
@@ -90,9 +91,15 @@ INSERT INTO `permissions` (`code`, `module`, `action`, `description`) VALUES
   ('reports.view',         'reports', 'view',    'View operational reports'),
   ('reports.financial',    'reports', 'financial', 'View financial reports'),
 
-  -- Audit
+  -- Remote Orders & Delivery
+  ('remote_orders.view',   'remote_orders', 'view',   'View online remote orders and payment screenshots'),
+  ('remote_orders.manage', 'remote_orders', 'manage', 'Verify payment screenshots and update delivery status'),
+
+  -- Roles & Audit
+  ('roles.view',           'roles', 'view',    'View roles and permission matrix'),
+  ('roles.manage',         'roles', 'manage',  'Edit role permission assignments'),
   ('audit.view',           'audit', 'view',    'View audit logs')
-ON DUPLICATE KEY UPDATE `module` = VALUES(`module`), `action` = VALUES(`action`);
+ON DUPLICATE KEY UPDATE `module` = VALUES(`module`), `action` = VALUES(`action`), `description` = VALUES(`description`);
 
 -- =====================================================================
 -- 3. ROLE-PERMISSION MAPPINGS (per Phase 1 matrix)
@@ -119,7 +126,8 @@ JOIN `permissions` p ON p.code IN (
   'reservations.view','reservations.create','reservations.update','reservations.cancel',
   'services.view','services.attach',
   'payments.view','invoices.view',
-  'housekeeping.view','maintenance.view','maintenance.create',
+  'housekeeping.view','housekeeping.inspect','maintenance.view','maintenance.create',
+  'remote_orders.view','remote_orders.manage',
   'reports.view','reports.financial',
   'audit.view'
 )
@@ -138,6 +146,7 @@ JOIN `permissions` p ON p.code IN (
   'services.view','services.attach',
   'payments.view','payments.create',
   'invoices.view','invoices.generate',
+  'remote_orders.view','remote_orders.manage',
   'housekeeping.view','maintenance.view','maintenance.create'
 )
 WHERE r.code = 'receptionist'
@@ -154,6 +163,7 @@ JOIN `permissions` p ON p.code IN (
   'services.view',
   'payments.view','payments.create','payments.refund',
   'invoices.view','invoices.generate',
+  'remote_orders.view','remote_orders.manage',
   'reports.view','reports.financial',
   'audit.view'
 )
@@ -181,29 +191,29 @@ ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
 -- NOTE: Change all passwords immediately in production.
 
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role_id`, `full_name`, `phone`, `preferred_lang`, `is_active`)
-SELECT 'admin', 'admin@abayhorizon.et', '$2y$10$YQZ6y8s9xF8mY8q7ZmK5HuXQ8xLkZ9vN2wT4bR6cJ8dP0aS2eF4gO', r.id, 'System Administrator', '+251911000001', 'en', 1
+SELECT 'admin', 'admin@abayhorizon.et', '$2y$10$CQQi2.f1vJt4rsEZ8UZ0rOFGZG2iIvTQgFd1m2pfCtvecDoluSRCu', r.id, 'System Administrator', '+251911000001', 'en', 1
 FROM `roles` r WHERE r.code = 'admin'
-ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
+ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`), `password_hash` = VALUES(`password_hash`);
 
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role_id`, `full_name`, `phone`, `preferred_lang`, `is_active`)
-SELECT 'manager', 'manager@abayhorizon.et', '$2y$10$YQZ6y8s9xF8mY8q7ZmK5HuXQ8xLkZ9vN2wT4bR6cJ8dP0aS2eF4gO', r.id, 'Hanna Tesfaye', '+251911000002', 'am', 1
+SELECT 'manager', 'manager@abayhorizon.et', '$2y$10$CQQi2.f1vJt4rsEZ8UZ0rOFGZG2iIvTQgFd1m2pfCtvecDoluSRCu', r.id, 'Hanna Tesfaye', '+251911000002', 'am', 1
 FROM `roles` r WHERE r.code = 'manager'
-ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
+ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`), `password_hash` = VALUES(`password_hash`);
 
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role_id`, `full_name`, `phone`, `preferred_lang`, `is_active`)
-SELECT 'reception', 'reception@abayhorizon.et', '$2y$10$YQZ6y8s9xF8mY8q7ZmK5HuXQ8xLkZ9vN2wT4bR6cJ8dP0aS2eF4gO', r.id, 'Dawit Bekele', '+251911000003', 'am', 1
+SELECT 'reception', 'reception@abayhorizon.et', '$2y$10$CQQi2.f1vJt4rsEZ8UZ0rOFGZG2iIvTQgFd1m2pfCtvecDoluSRCu', r.id, 'Dawit Bekele', '+251911000003', 'am', 1
 FROM `roles` r WHERE r.code = 'receptionist'
-ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
+ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`), `password_hash` = VALUES(`password_hash`);
 
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role_id`, `full_name`, `phone`, `preferred_lang`, `is_active`)
-SELECT 'accountant', 'accounting@abayhorizon.et', '$2y$10$YQZ6y8s9xF8mY8q7ZmK5HuXQ8xLkZ9vN2wT4bR6cJ8dP0aS2eF4gO', r.id, 'Selam Girma', '+251911000004', 'en', 1
+SELECT 'accountant', 'accounting@abayhorizon.et', '$2y$10$CQQi2.f1vJt4rsEZ8UZ0rOFGZG2iIvTQgFd1m2pfCtvecDoluSRCu', r.id, 'Selam Girma', '+251911000004', 'en', 1
 FROM `roles` r WHERE r.code = 'accountant'
-ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
+ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`), `password_hash` = VALUES(`password_hash`);
 
 INSERT INTO `users` (`username`, `email`, `password_hash`, `role_id`, `full_name`, `phone`, `preferred_lang`, `is_active`)
-SELECT 'hk_staff', 'hk@abayhorizon.et', '$2y$10$YQZ6y8s9xF8mY8q7ZmK5HuXQ8xLkZ9vN2wT4bR6cJ8dP0aS2eF4gO', r.id, 'Marta Alemu', '+251911000005', 'om', 1
+SELECT 'hk_staff', 'hk@abayhorizon.et', '$2y$10$CQQi2.f1vJt4rsEZ8UZ0rOFGZG2iIvTQgFd1m2pfCtvecDoluSRCu', r.id, 'Marta Alemu', '+251911000005', 'om', 1
 FROM `roles` r WHERE r.code = 'housekeeping'
-ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`);
+ON DUPLICATE KEY UPDATE `full_name` = VALUES(`full_name`), `password_hash` = VALUES(`password_hash`);
 
 -- =====================================================================
 -- 5. STAFF (link user accounts to HR records)
@@ -239,26 +249,45 @@ ON DUPLICATE KEY UPDATE `position` = VALUES(`position`);
 -- =====================================================================
 
 INSERT INTO `settings` (`setting_key`, `setting_value`, `setting_type`) VALUES
-  ('hotel.name',           'Abay Horizon Hotel',                          'string'),
-  ('hotel.logo',           '',                                            'string'),
-  ('hotel.address',        'Bole Sub-city, Woreda 03',                    'string'),
-  ('hotel.region',         'Addis Ababa',                                 'string'),
-  ('hotel.city',           'Addis Ababa',                                 'string'),
-  ('hotel.phone',          '+251 11 555 0100',                            'string'),
-  ('hotel.email',          'info@abayhorizon.et',                         'string'),
-  ('hotel.tin',            '0001234567',                                  'string'),
-  ('hotel.license',        'AA-HTL-2024-001',                             'string'),
-  ('currency.code',        'ETB',                                         'string'),
-  ('currency.symbol',      'ETB',                                         'string'),
-  ('tax.vat_percent',      '15.00',                                       'decimal'),
-  ('tax.service_percent',  '10.00',                                       'decimal'),
-  ('checkin.time',         '14:00',                                       'string'),
-  ('checkout.time',        '12:00',                                       'string'),
-  ('reservation.prefix',   'RES-',                                        'string'),
-  ('invoice.prefix',       'INV-',                                        'string'),
-  ('payment.prefix',       'PAY-',                                        'string'),
-  ('guest.prefix',         'G-',                                          'string')
+  ('hotel.name',           'Welabu Hotel',                                                    'string'),
+  ('hotel.logo',           '',                                                                'string'),
+  ('hotel.address',        'Tulu Bolo Town, Addis-Jimma Main Road (Between Asgori & Waliso)','string'),
+  ('hotel.region',         'Oromia (South West Shewa)',                                       'string'),
+  ('hotel.city',           'Tulu Bolo',                                                       'string'),
+  ('hotel.phone',          '+251 93 090 9214',                                                'string'),
+  ('hotel.email',          'info@welabuhotel.et',                                             'string'),
+  ('hotel.tin',            '0001234567',                                                      'string'),
+  ('hotel.license',        'OR-TB-HTL-2024-001',                                              'string'),
+  ('currency.code',        'ETB',                                                             'string'),
+  ('currency.symbol',      'ETB',                                                             'string'),
+  ('tax.vat_percent',      '15.00',                                                           'decimal'),
+  ('tax.service_percent',  '10.00',                                                           'decimal'),
+  ('checkin.time',         '14:00',                                                           'string'),
+  ('checkout.time',        '12:00',                                                           'string'),
+  ('reservation.prefix',   'RES-',                                                            'string'),
+  ('invoice.prefix',       'INV-',                                                            'string'),
+  ('payment.prefix',       'PAY-',                                                            'string'),
+  ('guest.prefix',         'G-',                                                              'string')
 ON DUPLICATE KEY UPDATE `setting_value` = VALUES(`setting_value`);
+
+INSERT INTO `hotel_service_configs` (`config_key`, `config_value`) VALUES
+  ('hotel.lat',              '8.6667'),
+  ('hotel.lng',              '38.2167'),
+  ('payment.cbe_account',    '1000371325836'),
+  ('payment.telebirr_number','0930909214'),
+  ('delivery.tulu_bolo_fee', '50.00'),
+  ('delivery.corridor_fee',  '150.00'),
+  ('mail.driver',            'log'),
+  ('mail.from_address',      'noreply@welabuhotel.et'),
+  ('mail.from_name',         'Welabu Hotel'),
+  ('mail.brevo_api_key',     ''),
+  ('mail.webhook_url',       ''),
+  ('mail.smtp_host',         'smtp.gmail.com'),
+  ('mail.smtp_port',         '587'),
+  ('mail.smtp_username',     ''),
+  ('mail.smtp_password',     ''),
+  ('mail.smtp_encryption',   'tls')
+ON DUPLICATE KEY UPDATE `config_value` = VALUES(`config_value`);
 
 -- =====================================================================
 -- 7. FLOORS (4 floors)
@@ -459,13 +488,17 @@ ON DUPLICATE KEY UPDATE `status` = VALUES(`status`);
 -- =====================================================================
 
 INSERT INTO `services` (`code`, `name`, `description`, `price`, `is_active`) VALUES
-  ('REST',    'Restaurant',       'Breakfast, lunch, dinner at hotel restaurant', 350.00, 1),
-  ('ROOMSVC', 'Room Service',     'In-room dining service',                       450.00, 1),
-  ('LAUNDRY', 'Laundry Service',  'Wash, dry, and iron (per kg)',                  200.00, 1),
-  ('AIRPORT', 'Airport Pickup',   'Pickup from Bole International Airport',       800.00, 1),
-  ('SPA',     'Spa & Massage',    'Relaxing massage and spa treatments',         1200.00, 1),
-  ('CONF',    'Conference Room',  'Full-day conference room rental',             5000.00, 1)
-ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `price` = VALUES(`price`);
+  ('REST',    'Restaurant',       'Breakfast, lunch, dinner at Welabu Hotel Tulu Bolo', 350.00, 1),
+  ('ROOMSVC', 'Room Service',     'In-room dining service',                             450.00, 1),
+  ('LAUNDRY', 'Laundry Service',  'Wash, dry, and iron (per kg)',                        200.00, 1),
+  ('AIRPORT', 'Airport Pickup',   'Transfer between Bole Airport / Addis & Tulu Bolo',  1500.00, 1),
+  ('SPA',     'Spa & Massage',    'Relaxing massage and spa treatments',               1200.00, 1),
+  ('CONF',    'Conference Room',  'Full-day conference room rental',                   5000.00, 1),
+  ('TIBS',    'Welabu Special Tibs & Injera', 'Hot sizzling beef tibs with fresh injera for dine-in or delivery', 480.00, 1),
+  ('FIRFIR',  'Special Firfir & Buna Ceremony', 'Traditional spiced firfir with Ethiopian coffee service', 260.00, 1),
+  ('DORO',    'Doro Wat Family Platter', 'Traditional Ethiopian chicken stew platter (serves 2-3)', 950.00, 1),
+  ('MEALBOX', 'Executive Delivery Lunch Box', 'Freshly packed hot meal, salad, juice & water (Tulu Bolo / Asgori-Waliso)', 380.00, 1)
+ON DUPLICATE KEY UPDATE `name` = VALUES(`name`), `description` = VALUES(`description`), `price` = VALUES(`price`);
 
 -- Service translations
 INSERT INTO `service_translations` (`service_id`, `lang`, `name`, `description`)
@@ -721,6 +754,12 @@ FROM `users` u WHERE u.username = 'admin';
 INSERT INTO `audit_logs` (`user_id`, `action`, `module`, `description`, `ip_address`)
 SELECT u.id, 'reservation.create', 'reservations', 'Created demo reservations during seed', '127.0.0.1'
 FROM `users` u WHERE u.username = 'reception';
+
+-- =====================================================================
+-- 20. DEFAULT CUSTOMER PORTAL ACCOUNT (demo login)
+-- =====================================================================
+INSERT IGNORE INTO `customers` (`username`, `email`, `phone`, `full_name`, `password_hash`, `preferred_lang`, `is_active`)
+VALUES ('customer', 'customer@welabuhotel.et', '+251930909215', 'Welabu Customer', '$2y$11$TwjbljuREMnvBtcz3PXFo.08DOrokaH1MrCcSkNpE1HNt7yjHFAsy', 'en', 1);
 
 -- =====================================================================
 -- END OF SEED

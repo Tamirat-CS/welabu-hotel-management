@@ -100,7 +100,7 @@ ob_start();
 <div class="card border-0 shadow-sm mb-3">
     <div class="card-body">
         <form method="get" action="<?= e(url('/maintenance')) ?>" class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-md-3 col-lg-2">
                 <label for="f-status" class="form-label small text-muted mb-1"><?= e(t('common.status')) ?></label>
                 <select name="status" id="f-status" class="form-select form-select-sm">
                     <option value=""><?= e(t('common.select')) ?></option>
@@ -111,7 +111,7 @@ ob_start();
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 col-lg-2">
                 <label for="f-priority" class="form-label small text-muted mb-1"><?= e(t('maintenance.priority')) ?></label>
                 <select name="priority" id="f-priority" class="form-select form-select-sm">
                     <option value=""><?= e(t('common.select')) ?></option>
@@ -122,7 +122,7 @@ ob_start();
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-3">
+            <div class="col-md-3 col-lg-3">
                 <label for="f-room" class="form-label small text-muted mb-1"><?= e(t('rooms.room_number')) ?></label>
                 <select name="room" id="f-room" class="form-select form-select-sm">
                     <option value=""><?= e(t('common.select')) ?></option>
@@ -133,12 +133,12 @@ ob_start();
                     <?php endforeach; ?>
                 </select>
             </div>
-            <div class="col-md-2">
+            <div class="col-md-3 col-lg-3">
                 <label for="f-q" class="form-label small text-muted mb-1"><?= e(t('common.search')) ?></label>
                 <input type="text" name="q" id="f-q" class="form-control form-control-sm"
                        value="<?= e((string) ($filters['q'] ?? '')) ?>">
             </div>
-            <div class="col-md-1 d-flex gap-1">
+            <div class="col-md-12 col-lg-2 d-flex gap-2">
                 <button type="submit" class="btn btn-sm btn-primary flex-fill">
                     <i class="bi bi-funnel"></i>
                 </button>

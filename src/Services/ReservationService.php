@@ -9,8 +9,10 @@ use App\Exceptions\DoubleBookingException;
 use App\Exceptions\RefundCancelException;
 use App\Exceptions\RefundException;
 use App\Repositories\GuestRepository;
+use App\Repositories\InvoiceRepository;
 use App\Repositories\PaymentRepository;
 use App\Repositories\ReservationRepository;
+use App\Repositories\ReservationServiceRepository;
 use App\Repositories\RoomRepository;
 use App\Repositories\RoomTypeRepository;
 use App\Support\Validator;
@@ -45,6 +47,8 @@ final class ReservationService
     private RoomTypeRepository $roomTypes;
     private AvailabilityService $availability;
     private PaymentRepository $payments;
+    private ReservationServiceRepository $serviceLines;
+    private InvoiceRepository $invoices;
     private Database $db;
     private AuditService $audit;
 
@@ -55,7 +59,9 @@ final class ReservationService
         ?RoomTypeRepository $roomTypes = null,
         ?AvailabilityService $availability = null,
         ?PaymentRepository $payments = null,
-        ?AuditService $audit = null
+        ?AuditService $audit = null,
+        ?ReservationServiceRepository $serviceLines = null,
+        ?InvoiceRepository $invoices = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
@@ -65,6 +71,8 @@ final class ReservationService
         $this->availability = $availability ?? new AvailabilityService($this->reservations);
         $this->payments     = $payments     ?? new PaymentRepository($this->db);
         $this->audit        = $audit        ?? new AuditService(null, $this->db);
+        $this->serviceLines = $serviceLines ?? new ReservationServiceRepository($this->db);
+        $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
     }
 
     // =================================================================
@@ -146,6 +154,13 @@ final class ReservationService
             return [
                 'ok'          => false,
                 'errors'      => ['room_id' => t('reservations.room_inactive')],
+                'reservation' => null,
+            ];
+        }
+        if (in_array((string) $room['status'], ['maintenance', 'out_of_service'], true)) {
+            return [
+                'ok'          => false,
+                'errors'      => ['room_id' => t('reservations.room_unavailable')],
                 'reservation' => null,
             ];
         }
@@ -252,10 +267,22 @@ final class ReservationService
             ];
         }
 
+        $created = $this->reservations->findByIdWithMeta($id);
+        if ($created !== null) {
+            $resNo = (string) ($created['reservation_no'] ?? ('#' . $id));
+            $this->audit->log(
+                $createdBy,
+                'reservations',
+                'reservation.create',
+                $id,
+                "Created reservation {$resNo}"
+            );
+        }
+
         return [
             'ok'          => true,
             'errors'      => [],
-            'reservation' => $this->reservations->findByIdWithMeta($id),
+            'reservation' => $created,
         ];
     }
 
@@ -278,8 +305,9 @@ final class ReservationService
             ];
         }
 
-        $status = (string) $existing['status'];
+        $status        = (string) $existing['status'];
         $canChangeCore = in_array($status, ['pending', 'confirmed'], true);
+        $isFinished    = in_array($status, ['checked_out', 'cancelled', 'no_show'], true);
 
         $data = $this->prepareData($input);
 
@@ -291,11 +319,17 @@ final class ReservationService
                 $data[$f] = $existing[$f];
             }
         }
+        if ($isFinished) {
+            $data['discount_amount'] = (float) ($existing['discount_amount'] ?? 0);
+            unset($data['tax_percent'], $data['service_percent']);
+        }
 
         $result = Validator::validate($data, $this->rules($id));
         if (!$result['valid']) {
             return ['ok' => false, 'errors' => $result['errors'], 'reservation' => null];
         }
+
+        $servicesTotal = $this->serviceLines->sumByReservation($id);
 
         if ($canChangeCore) {
             $roomId   = (int) $data['room_id'];
@@ -310,11 +344,36 @@ final class ReservationService
                     'reservation' => null,
                 ];
             }
-            $roomType = $this->roomTypes->findById((int) $room['room_type_id']);
-            if ($roomType === null) {
+            if ((int) $room['is_active'] !== 1) {
                 return [
                     'ok'          => false,
-                    'errors'      => ['room_id' => t('validation.exists')],
+                    'errors'      => ['room_id' => t('reservations.room_inactive')],
+                    'reservation' => null,
+                ];
+            }
+            if (in_array((string) $room['status'], ['maintenance', 'out_of_service'], true)) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['room_id' => t('reservations.room_unavailable')],
+                    'reservation' => null,
+                ];
+            }
+            $roomType = $this->roomTypes->findById((int) $room['room_type_id']);
+            if ($roomType === null || (int) $roomType['is_active'] !== 1) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['room_id' => t('reservations.room_type_inactive')],
+                    'reservation' => null,
+                ];
+            }
+
+            $adults   = (int) $data['adults'];
+            $children = (int) $data['children'];
+            if ($adults > (int) $roomType['capacity_adults']
+                || $children > (int) $roomType['capacity_children']) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['adults' => t('reservations.exceeds_capacity')],
                     'reservation' => null,
                 ];
             }
@@ -329,8 +388,12 @@ final class ReservationService
             }
 
             $roomRate       = (float) $roomType['base_price'];
-            $taxPercent     = (float) ($existing['tax_percent']    ?: setting('tax.vat_percent', 15.0));
-            $servicePercent = (float) ($existing['service_percent'] ?: setting('tax.service_percent', 10.0));
+            $taxPercent     = isset($existing['tax_percent'])
+                ? (float) $existing['tax_percent']
+                : (float) setting('tax.vat_percent', 15.0);
+            $servicePercent = isset($existing['service_percent'])
+                ? (float) $existing['service_percent']
+                : (float) setting('tax.service_percent', 10.0);
             $discount       = (float) ($data['discount_amount'] ?? 0);
 
             $pricing = self::computePricing(
@@ -339,13 +402,13 @@ final class ReservationService
                 discount: $discount,
                 taxPercent: $taxPercent,
                 servicePercent: $servicePercent,
-                servicesTotal: 0.0
+                servicesTotal: $servicesTotal
             );
 
             try {
                 $this->db->transaction(function (Database $db) use (
                     $id, $data, $room, $checkIn, $checkOut, $nights,
-                    $roomRate, $taxPercent, $servicePercent, $discount, $pricing, $existing
+                    $roomRate, $discount, $pricing
                 ): void {
                     $this->reservations->lockRoom((int) $room['id']);
 
@@ -357,6 +420,8 @@ final class ReservationService
                         );
                     }
 
+                    $paidAmount             = $this->payments->sumPaidByReservation($id);
+                    $balanceAmount          = round($pricing['total_amount'] - $paidAmount, 2);
                     $data['room_type_id']   = (int) $room['room_type_id'];
                     $data['nights']         = $nights;
                     $data['room_rate']      = $roomRate;
@@ -364,9 +429,11 @@ final class ReservationService
                     $data['tax_amount']     = $pricing['tax_amount'];
                     $data['service_amount'] = $pricing['service_amount'];
                     $data['total_amount']   = $pricing['total_amount'];
-                    $data['balance_amount'] = round($pricing['total_amount'] - (float) $existing['paid_amount'], 2);
+                    $data['paid_amount']    = $paidAmount;
+                    $data['balance_amount'] = $balanceAmount;
 
                     $this->reservations->update($id, $data);
+                    $this->syncInvoicePricing($id, $pricing, $discount, $paidAmount, $balanceAmount);
                 });
             } catch (DoubleBookingException $e) {
                 return [
@@ -381,15 +448,91 @@ final class ReservationService
                     'reservation' => null,
                 ];
             }
+        } elseif ($status === 'checked_in') {
+            $roomRate       = (float) $existing['room_rate'];
+            $nights         = (int) $existing['nights'];
+            $taxPercent     = (float) ($existing['tax_percent'] ?? 0);
+            $servicePercent = (float) ($existing['service_percent'] ?? 0);
+            $discount       = (float) ($data['discount_amount'] ?? 0);
+
+            $pricing = self::computePricing(
+                roomRate: $roomRate,
+                nights: $nights,
+                discount: $discount,
+                taxPercent: $taxPercent,
+                servicePercent: $servicePercent,
+                servicesTotal: $servicesTotal
+            );
+
+            try {
+                $this->db->transaction(function () use ($id, $data, $pricing, $discount): void {
+                    $paidAmount             = $this->payments->sumPaidByReservation($id);
+                    $balanceAmount          = round($pricing['total_amount'] - $paidAmount, 2);
+                    $data['subtotal']       = $pricing['subtotal'];
+                    $data['tax_amount']     = $pricing['tax_amount'];
+                    $data['service_amount'] = $pricing['service_amount'];
+                    $data['total_amount']   = $pricing['total_amount'];
+                    $data['paid_amount']    = $paidAmount;
+                    $data['balance_amount'] = $balanceAmount;
+
+                    $this->reservations->update($id, $data);
+                    $this->syncInvoicePricing($id, $pricing, $discount, $paidAmount, $balanceAmount);
+                });
+            } catch (\Throwable $e) {
+                return [
+                    'ok'          => false,
+                    'errors'      => ['_global' => t('reservations.update_failed')],
+                    'reservation' => null,
+                ];
+            }
         } else {
-            $this->reservations->update($id, $data);
+            // Finished reservations (checked_out / cancelled / no_show) only allow notes updates.
+            $this->reservations->update($id, ['notes' => $data['notes']]);
         }
+
+        $resNo   = (string) ($existing['reservation_no'] ?? ('#' . $id));
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $this->audit->log(
+            $actorId,
+            'reservations',
+            'reservation.update',
+            $id,
+            "Updated reservation {$resNo}"
+        );
 
         return [
             'ok'          => true,
             'errors'      => [],
             'reservation' => $this->reservations->findByIdWithMeta($id),
         ];
+    }
+
+    /**
+     * Keep an existing invoice aligned when reservation pricing changes.
+     *
+     * @param array{subtotal:float,tax_amount:float,service_amount:float,total_amount:float} $pricing
+     */
+    private function syncInvoicePricing(
+        int $reservationId,
+        array $pricing,
+        float $discount,
+        float $paidAmount,
+        float $balanceAmount
+    ): void {
+        $invoice = $this->invoices->findByReservationId($reservationId);
+        if ($invoice === null) {
+            return;
+        }
+
+        $this->invoices->update((int) $invoice['id'], [
+            'subtotal'        => $pricing['subtotal'],
+            'discount_amount' => $discount,
+            'tax_amount'      => $pricing['tax_amount'],
+            'service_amount'  => $pricing['service_amount'],
+            'total_amount'    => $pricing['total_amount'],
+            'paid_amount'     => $paidAmount,
+            'balance_amount'  => $balanceAmount,
+        ]);
     }
 
     // =================================================================
@@ -586,6 +729,18 @@ final class ReservationService
         }
 
         $this->reservations->update($id, ['status' => $to]);
+
+        $resNo   = (string) ($existing['reservation_no'] ?? ('#' . $id));
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $action  = $to === 'confirmed' ? 'reservation.confirm' : 'reservation.' . $to;
+        $this->audit->log(
+            $actorId,
+            'reservations',
+            $action,
+            $id,
+            "Changed reservation {$resNo} status from {$from} to {$to}"
+        );
+
         return ['ok' => true, 'errors' => []];
     }
 

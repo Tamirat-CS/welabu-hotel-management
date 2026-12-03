@@ -26,7 +26,10 @@ ob_start();
 
 <div class="card-elevated">
 
-    <div class="brand-mark" aria-hidden="true">AH</div>
+    <div class="brand-mark" aria-hidden="true"><?= e(hotel_initials()) ?></div>
+    <div class="text-center small fw-semibold text-muted mb-2">
+        <?= e((string) setting('hotel.name', config('app.name', 'Welabu Hotel'))) ?>
+    </div>
 
     <h1 class="text-center"><?= e(t('language.select_title')) ?></h1>
     <p class="lead text-center"><?= e(t('language.select_hint')) ?></p>

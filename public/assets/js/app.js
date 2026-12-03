@@ -5,13 +5,25 @@
 (function () {
     'use strict';
 
-    // Auto-dismiss alerts after 6 seconds
-    document.querySelectorAll('.alert[role="alert"]').forEach(function (el) {
+    // Auto-dismiss flash alerts (only dismissible alerts, never static notices)
+    document.querySelectorAll('.app-content > .alert.alert-dismissible[role="alert"]').forEach(function (el) {
         setTimeout(function () {
-            el.style.transition = 'opacity 0.4s ease';
+            if (!document.body.contains(el)) return;
+            el.style.transition = 'opacity 0.4s ease, transform 0.4s ease';
             el.style.opacity = '0';
+            el.style.transform = 'translateY(-4px)';
             setTimeout(function () { el.remove(); }, 400);
         }, 6000);
+    });
+
+    // Confirmation dialog for forms/links carrying data-confirm="..."
+    document.addEventListener('submit', function (event) {
+        var form = event.target;
+        if (!(form instanceof HTMLFormElement)) return;
+        var msg = form.getAttribute('data-confirm');
+        if (msg && !window.confirm(msg)) {
+            event.preventDefault();
+        }
     });
 
     // Expose CSRF token for future AJAX calls

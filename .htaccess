@@ -9,8 +9,8 @@ DirectoryIndex index.php
 <IfModule mod_rewrite.c>
     RewriteEngine On
 
-    # Skip rewriting if the URL already targets /public/
-    RewriteCond %{REQUEST_URI} !^/hotel_management/public/
+    # Skip rewriting if the URL already targets /public/ (works both in subpath & root domain)
+    RewriteCond %{REQUEST_URI} !/public/
 
     # Send everything else into /public/
     RewriteRule ^(.*)$ public/$1 [L]

@@ -34,7 +34,8 @@ final class Env
     private static bool $loaded = false;
 
     /**
-     * Load and parse a .env file.
+     * Load and parse a .env file if present (optional in cloud/container deployments
+     * where variables are supplied via process environment).
      * Calling twice does nothing (idempotent).
      */
     public static function load(string $path): void
@@ -44,7 +45,9 @@ final class Env
         }
 
         if (!is_file($path) || !is_readable($path)) {
-            throw new \RuntimeException("Env file not found or unreadable: {$path}");
+            // In public cloud hosts (Render/Railway/Docker), OS env vars replace .env
+            self::$loaded = true;
+            return;
         }
 
         $lines = file($path, FILE_IGNORE_NEW_LINES | FILE_SKIP_EMPTY_LINES);
@@ -80,11 +83,22 @@ final class Env
     }
 
     /**
-     * Get an env value.
-     * Returns $default if the key does not exist.
+     * Get an env value. Checks OS/process env first (cloud/public host),
+     * then loaded .env values, then $default.
      */
     public static function get(string $key, mixed $default = null): mixed
     {
+        $sys = getenv($key);
+        if ($sys !== false) {
+            return self::cast((string) $sys);
+        }
+        if (array_key_exists($key, $_ENV)) {
+            return is_string($_ENV[$key]) ? self::cast($_ENV[$key]) : $_ENV[$key];
+        }
+        if (array_key_exists($key, $_SERVER) && is_string($_SERVER[$key])) {
+            return self::cast($_SERVER[$key]);
+        }
+
         return self::$values[$key] ?? $default;
     }
 
@@ -94,10 +108,11 @@ final class Env
      */
     public static function required(string $key): mixed
     {
-        if (!array_key_exists($key, self::$values) || self::$values[$key] === '') {
+        $val = self::get($key, null);
+        if ($val === null || $val === '') {
             throw new \RuntimeException("Required env var missing: {$key}");
         }
-        return self::$values[$key];
+        return $val;
     }
 
     /**

@@ -178,6 +178,7 @@ ob_start();
                         <?php if ($isEdit): ?>
                             <div class="col-12">
                                 <div class="form-check form-switch">
+                                    <input type="hidden" name="is_active" value="0">
                                     <input
                                         type="checkbox"
                                         id="is_active"

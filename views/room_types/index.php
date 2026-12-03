@@ -109,20 +109,23 @@ ob_start();
                                     <?php endif; ?>
                                 </td>
                                 <td class="text-end">
-                                    <?php if ($canManage && (int) $rt['is_active'] === 1): ?>
+                                    <?php if ($canManage): ?>
                                         <a href="<?= e(url('/room-types/' . $rt['id'] . '/edit')) ?>"
-                                           class="btn btn-sm btn-outline-primary">
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="<?= e(t('common.edit')) ?>">
                                             <i class="bi bi-pencil"></i>
                                         </a>
-                                        <button type="button"
-                                                class="btn btn-sm btn-outline-danger"
-                                                data-bs-toggle="modal"
-                                                data-bs-target="#deleteRoomTypeModal"
-                                                data-delete-action="<?= e(url('/room-types/' . $rt['id'] . '/delete')) ?>"
-                                                data-delete-name="<?= e((string) $rt['code']) ?> — <?= e((string) $rt['name']) ?>"
-                                                data-delete-extra="<?= (int) $rt['room_count'] > 0 ? e(t('room_types.cannot_delete_has_rooms')) : '' ?>">
-                                            <i class="bi bi-slash-circle"></i>
-                                        </button>
+                                        <?php if ((int) $rt['is_active'] === 1): ?>
+                                            <button type="button"
+                                                    class="btn btn-sm btn-outline-danger"
+                                                    data-bs-toggle="modal"
+                                                    data-bs-target="#deleteRoomTypeModal"
+                                                    data-delete-action="<?= e(url('/room-types/' . $rt['id'] . '/delete')) ?>"
+                                                    data-delete-name="<?= e((string) $rt['code']) ?> — <?= e((string) $rt['name']) ?>"
+                                                    data-delete-extra="<?= (int) $rt['room_count'] > 0 ? e(t('room_types.cannot_delete_has_rooms')) : '' ?>">
+                                                <i class="bi bi-slash-circle"></i>
+                                            </button>
+                                        <?php endif; ?>
                                     <?php endif; ?>
                                 </td>
                             </tr>

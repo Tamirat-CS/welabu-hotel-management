@@ -6,7 +6,9 @@ namespace App\Services;
 
 use App\Core\Auth;
 use App\Core\Database;
+use App\Core\Mailer;
 use App\Core\Rbac;
+use App\Repositories\PasswordResetRepository;
 use App\Repositories\UserRepository;
 
 /**
@@ -29,18 +31,28 @@ final class AuthService
 {
     private const MAX_FAILED_ATTEMPTS = 5;
     private const LOCKOUT_MINUTES     = 15;
+    private const OTP_EXPIRY_MINUTES  = 10;
+    private const OTP_MAX_ATTEMPTS    = 5;
+    private const OTP_RATE_LIMIT      = 5;
+    private const OTP_RATE_WINDOW_MIN = 15;
 
     private UserRepository $users;
+    private PasswordResetRepository $otps;
     private Database $db;
     private AuditService $audit;
+    private Mailer $mailer;
 
     public function __construct(
         ?UserRepository $users = null,
-        ?AuditService $audit = null
+        ?AuditService $audit = null,
+        ?PasswordResetRepository $otps = null,
+        ?Mailer $mailer = null
     ) {
-        $this->db    = Database::instance();
-        $this->users = $users ?? new UserRepository($this->db);
-        $this->audit = $audit ?? new AuditService(null, $this->db);
+        $this->db     = Database::instance();
+        $this->users  = $users ?? new UserRepository($this->db);
+        $this->audit  = $audit ?? new AuditService(null, $this->db);
+        $this->otps   = $otps ?? new PasswordResetRepository($this->db);
+        $this->mailer = $mailer ?? new Mailer();
     }
 
     /**
@@ -197,6 +209,234 @@ final class AuthService
         );
 
         return ['ok' => true, 'reason' => 'ok'];
+    }
+
+    // -----------------------------------------------------------------
+    // Forgot Password via Email OTP
+    // -----------------------------------------------------------------
+
+    /**
+     * Request a 6-digit email OTP to reset a forgotten password.
+     * Uses neutral success response for unknown/inactive emails to avoid enumeration.
+     *
+     * @return array{
+     *   ok: bool,
+     *   reason: 'ok'|'invalid_email'|'rate_limited'|'mail_failed',
+     *   dispatched: bool,
+     *   driver: string,
+     *   dev_otp: ?string
+     * }
+     */
+    public function requestPasswordResetOtp(string $email, ?string $ip = null): array
+    {
+        $email = strtolower(trim($email));
+        $ip    = $ip ?? $this->clientIp();
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
+            return [
+                'ok'         => false,
+                'reason'     => 'invalid_email',
+                'dispatched' => false,
+                'driver'     => 'none',
+                'dev_otp'    => null,
+            ];
+        }
+
+        if ($this->otps->countRecentRequests($email, $ip, self::OTP_RATE_WINDOW_MIN) >= self::OTP_RATE_LIMIT) {
+            return [
+                'ok'         => false,
+                'reason'     => 'rate_limited',
+                'dispatched' => false,
+                'driver'     => 'none',
+                'dev_otp'    => null,
+            ];
+        }
+
+        $user = $this->users->findByEmailWithRole($email);
+        if ($user === null || (int) ($user['is_active'] ?? 0) !== 1) {
+            return [
+                'ok'         => true,
+                'reason'     => 'ok',
+                'dispatched' => false,
+                'driver'     => 'none',
+                'dev_otp'    => null,
+            ];
+        }
+
+        $userId = (int) $user['id'];
+        $otp    = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+        $hash   = password_hash($otp, PASSWORD_BCRYPT, ['cost' => 10]);
+        $exp    = date('Y-m-d H:i:s', time() + (self::OTP_EXPIRY_MINUTES * 60));
+
+        $this->otps->invalidateActiveForUser($userId);
+        $otpId = $this->otps->createOtp($userId, $email, $hash, $exp, $ip);
+
+        $hotelName = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+        $fullName  = (string) ($user['full_name'] ?? $user['username'] ?? '');
+        $subject   = t('auth.otp.email_subject', ['hotel' => $hotelName]);
+
+        $html = $this->renderOtpEmailHtml($hotelName, $fullName, $otp, self::OTP_EXPIRY_MINUTES);
+        $text = t('auth.otp.email_greeting', ['name' => $fullName]) . "\n\n"
+            . t('auth.otp.email_body', ['otp' => $otp, 'minutes' => (string) self::OTP_EXPIRY_MINUTES]) . "\n\n"
+            . t('auth.otp.email_ignore') . "\n\n"
+            . "-- {$hotelName}\n";
+
+        $send = $this->mailer->send($email, $fullName, $subject, $html, $text);
+        if (!$send['ok']) {
+            $this->otps->markUsed($otpId);
+            return [
+                'ok'         => false,
+                'reason'     => 'mail_failed',
+                'dispatched' => false,
+                'driver'     => (string) $send['driver'],
+                'dev_otp'    => null,
+            ];
+        }
+
+        $this->audit->log(
+            $userId,
+            'auth',
+            'password_reset.requested',
+            $userId,
+            "Password reset OTP sent to '{$email}' via {$send['driver']}"
+        );
+
+        $showDevOtp = $send['driver'] === 'log' && (bool) config('app.debug', false);
+
+        return [
+            'ok'         => true,
+            'reason'     => 'ok',
+            'dispatched' => true,
+            'driver'     => (string) $send['driver'],
+            'dev_otp'    => $showDevOtp ? $otp : null,
+        ];
+    }
+
+    /**
+     * Verify a 6-digit email OTP code before allowing the user to set a new password.
+     *
+     * @return array{
+     *   ok: bool,
+     *   reason: 'ok'|'invalid_otp'|'expired'|'too_many_attempts'|'missing',
+     *   otp_id: ?int,
+     *   user_id: ?int,
+     *   email: string
+     * }
+     */
+    public function verifyPasswordResetOtp(string $email, string $otp): array
+    {
+        $email = strtolower(trim($email));
+        $otp   = preg_replace('/\s+/', '', trim($otp)) ?? '';
+
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || !preg_match('/^\d{6}$/', $otp)) {
+            return ['ok' => false, 'reason' => 'invalid_otp', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+        }
+
+        $row = $this->otps->findLatestUnusedByEmail($email);
+        if ($row === null) {
+            return ['ok' => false, 'reason' => 'missing', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+        }
+
+        $otpId = (int) $row['id'];
+        if (!$this->isFuture((string) $row['expires_at'])) {
+            $this->otps->markUsed($otpId);
+            return ['ok' => false, 'reason' => 'expired', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+        }
+
+        if ((int) $row['attempts'] >= self::OTP_MAX_ATTEMPTS) {
+            $this->otps->markUsed($otpId);
+            return ['ok' => false, 'reason' => 'too_many_attempts', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+        }
+
+        if (!password_verify($otp, (string) $row['otp_hash'])) {
+            $newAttempts = $this->otps->incrementAttempts($otpId);
+            if ($newAttempts >= self::OTP_MAX_ATTEMPTS) {
+                $this->otps->markUsed($otpId);
+                return ['ok' => false, 'reason' => 'too_many_attempts', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+            }
+            return ['ok' => false, 'reason' => 'invalid_otp', 'otp_id' => null, 'user_id' => null, 'email' => $email];
+        }
+
+        return [
+            'ok'      => true,
+            'reason'  => 'ok',
+            'otp_id'  => $otpId,
+            'user_id' => (int) $row['user_id'],
+            'email'   => $email,
+        ];
+    }
+
+    /**
+     * Complete password reset after OTP verification and unlock any login lockout.
+     *
+     * @return array{ok:bool, reason:'ok'|'empty'|'too_short'|'mismatch'|'expired'|'not_found'}
+     */
+    public function completePasswordResetOtp(int $otpId, int $userId, string $newPassword, string $confirmPassword): array
+    {
+        if ($newPassword === '' || $confirmPassword === '') {
+            return ['ok' => false, 'reason' => 'empty'];
+        }
+        if (strlen($newPassword) < 8) {
+            return ['ok' => false, 'reason' => 'too_short'];
+        }
+        if ($newPassword !== $confirmPassword) {
+            return ['ok' => false, 'reason' => 'mismatch'];
+        }
+
+        $otpRow = $this->otps->findByIdRaw($otpId);
+        if (
+            $otpRow === null
+            || (int) $otpRow['user_id'] !== $userId
+            || $otpRow['used_at'] !== null
+            || !$this->isFuture((string) $otpRow['expires_at'])
+            || (int) $otpRow['attempts'] >= self::OTP_MAX_ATTEMPTS
+        ) {
+            return ['ok' => false, 'reason' => 'expired'];
+        }
+
+        $user = $this->users->findByIdWithRole($userId);
+        if ($user === null || (int) ($user['is_active'] ?? 0) !== 1) {
+            return ['ok' => false, 'reason' => 'not_found'];
+        }
+
+        $newHash = $this->users->hashPassword($newPassword);
+
+        $this->db->transaction(function () use ($userId, $otpId, $newHash): void {
+            $this->users->update($userId, ['password_hash' => $newHash]);
+            $this->users->resetFailedAttempts($userId);
+            $this->otps->markUsed($otpId);
+        });
+
+        $this->audit->log(
+            $userId,
+            'auth',
+            'password_reset.completed',
+            $userId,
+            "Password reset completed via email OTP for user #{$userId}"
+        );
+
+        return ['ok' => true, 'reason' => 'ok'];
+    }
+
+    private function renderOtpEmailHtml(string $hotelName, string $fullName, string $otp, int $minutes): string
+    {
+        $h = htmlspecialchars($hotelName, ENT_QUOTES, 'UTF-8');
+        $n = htmlspecialchars($fullName, ENT_QUOTES, 'UTF-8');
+        $c = htmlspecialchars($otp, ENT_QUOTES, 'UTF-8');
+        $g = htmlspecialchars(t('auth.otp.email_greeting', ['name' => $fullName]), ENT_QUOTES, 'UTF-8');
+        $b = htmlspecialchars(t('auth.otp.email_body', ['otp' => $otp, 'minutes' => (string) $minutes]), ENT_QUOTES, 'UTF-8');
+        $i = htmlspecialchars(t('auth.otp.email_ignore'), ENT_QUOTES, 'UTF-8');
+
+        return "<div style=\"font-family:Inter,Arial,sans-serif;max-width:520px;margin:0 auto;padding:24px;background:#f8f6f1;border-radius:12px;border:1px solid #e7e2d6\">"
+            . "<div style=\"background:#0b6e3a;color:#fff;padding:16px 20px;border-radius:8px 8px 0 0;font-weight:700;font-size:18px\">{$h}</div>"
+            . "<div style=\"background:#fff;padding:24px;border-radius:0 0 8px 8px;color:#1f2937\">"
+            . "<p style=\"margin-top:0\">{$g}</p>"
+            . "<p>{$b}</p>"
+            . "<div style=\"margin:20px 0;padding:14px;text-align:center;font-size:28px;font-weight:800;letter-spacing:8px;background:#f2ede3;border:1px dashed #d4a017;border-radius:8px;color:#052f18\">{$c}</div>"
+            . "<p style=\"font-size:13px;color:#6b7280\">{$i}</p>"
+            . "<hr style=\"border:none;border-top:1px solid #e7e2d6;margin:18px 0\">"
+            . "<p style=\"font-size:12px;color:#6b7280;margin-bottom:0\">&copy; " . date('Y') . " {$h} &middot; Dev. Tamirat A.</p>"
+            . "</div></div>";
     }
 
     // -----------------------------------------------------------------

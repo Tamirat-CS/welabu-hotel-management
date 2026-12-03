@@ -20,15 +20,63 @@ $root = dirname(__DIR__);
 // Manually require the Env class — no autoloader yet (added Phase 5)
 require_once $root . '/src/Core/Env.php';
 
-// Load .env
+// Load .env (optional when env vars are injected by hosting platform)
 Env::load($root . '/.env');
+
+// Auto-resolve public/web URL when APP_URL is empty/'auto' or accessed from a non-localhost domain
+$configuredUrl = trim((string) Env::get('APP_URL', ''));
+$appUrl        = $configuredUrl;
+$isHttpsReq    = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+    || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
+    || (($_SERVER['SERVER_PORT'] ?? '') === '443');
+
+if (!empty($_SERVER['HTTP_HOST'])) {
+    $scheme      = $isHttpsReq ? 'https' : 'http';
+    $reqHost     = (string) ($_SERVER['HTTP_X_FORWARDED_HOST'] ?? $_SERVER['HTTP_HOST']);
+    $configuredH = strtolower((string) (parse_url($configuredUrl, PHP_URL_HOST) ?: ''));
+    $actualH     = strtolower((string) preg_replace('/:\d+$/', '', $reqHost));
+
+    if ($configuredUrl === '' || strtolower($configuredUrl) === 'auto'
+        || ($configuredH === 'localhost' && $actualH !== 'localhost' && $actualH !== '127.0.0.1')) {
+        $scriptDir = str_replace('\\', '/', dirname((string) ($_SERVER['SCRIPT_NAME'] ?? '/index.php')));
+        $scriptDir = rtrim($scriptDir, '/');
+        if ($scriptDir === '.') {
+            $scriptDir = '';
+        }
+        if (str_ends_with($scriptDir, '/public')) {
+            $scriptDir = substr($scriptDir, 0, -7);
+        }
+        $appUrl = $scheme . '://' . $reqHost . $scriptDir;
+    }
+}
+if ($appUrl === '') {
+    $appUrl = 'http://localhost';
+}
+
+// Parse cloud/public DATABASE_URL or MYSQL_URL if present (e.g. mysql://user:pass@host:port/db)
+$dbHost    = (string) Env::get('DB_HOST', '127.0.0.1');
+$dbPort    = (int) Env::get('DB_PORT', 3306);
+$dbName    = (string) Env::get('DB_NAME', 'ethio_hms');
+$dbUser    = (string) Env::get('DB_USER', 'root');
+$dbPass    = (string) Env::get('DB_PASS', '');
+$dbCharset = (string) Env::get('DB_CHARSET', 'utf8mb4');
+$dbUrl     = (string) (Env::get('DATABASE_URL', '') ?: Env::get('MYSQL_URL', '') ?: Env::get('DB_URL', ''));
+if ($dbUrl !== '' && ($parsedDb = parse_url($dbUrl)) !== false && !empty($parsedDb['host'])) {
+    $dbHost = (string) $parsedDb['host'];
+    $dbPort = (int) ($parsedDb['port'] ?? 3306);
+    $dbUser = isset($parsedDb['user']) ? rawurldecode((string) $parsedDb['user']) : $dbUser;
+    $dbPass = isset($parsedDb['pass']) ? rawurldecode((string) $parsedDb['pass']) : $dbPass;
+    if (!empty($parsedDb['path'])) {
+        $dbName = ltrim((string) $parsedDb['path'], '/');
+    }
+}
 
 return [
     'app' => [
-        'name'        => Env::get('APP_NAME', 'Hotel Management System'),
+        'name'        => Env::get('APP_NAME', 'Welabu Hotel'),
         'env'         => Env::get('APP_ENV', 'production'),
         'debug'       => (bool) Env::get('APP_DEBUG', false),
-        'url'         => Env::get('APP_URL', 'http://localhost'),
+        'url'         => rtrim($appUrl, '/'),
         'timezone'    => Env::get('APP_TIMEZONE', 'Africa/Addis_Ababa'),
         'locale'      => Env::get('APP_LOCALE', 'en'),
         'fallback'    => Env::get('APP_FALLBACK_LOCALE', 'en'),
@@ -36,19 +84,36 @@ return [
         'root'        => $root,
     ],
 
+    'mail' => [
+        'driver'        => strtolower((string) Env::get('MAIL_DRIVER', 'log')),
+        'brevo_api_key' => (string) Env::get('BREVO_API_KEY', ''),
+        'webhook_url'   => (string) Env::get('MAIL_WEBHOOK_URL', ''),
+        'host'          => (string) Env::get('MAIL_HOST', 'localhost'),
+        'port'          => (int) Env::get('MAIL_PORT', 587),
+        'username'      => (string) Env::get('MAIL_USERNAME', ''),
+        'password'      => (string) Env::get('MAIL_PASSWORD', ''),
+        'encryption'    => strtolower((string) Env::get('MAIL_ENCRYPTION', 'tls')),
+        'from_address'  => (string) Env::get('MAIL_FROM_ADDRESS', 'noreply@welabuhotel.et'),
+        'from_name'     => (string) Env::get('MAIL_FROM_NAME', Env::get('APP_NAME', 'Welabu Hotel')),
+    ],
+
     'db' => [
-        'host'    => Env::get('DB_HOST', '127.0.0.1'),
-        'port'    => (int) Env::get('DB_PORT', 3306),
-        'name'    => Env::get('DB_NAME', 'ethio_hms'),
-        'user'    => Env::get('DB_USER', 'root'),
-        'pass'    => Env::get('DB_PASS', ''),
-        'charset' => Env::get('DB_CHARSET', 'utf8mb4'),
+        'host'       => $dbHost,
+        'port'       => $dbPort,
+        'name'       => $dbName,
+        'user'       => $dbUser,
+        'pass'       => $dbPass,
+        'charset'    => $dbCharset,
+        'ssl_ca'     => (string) Env::get('DB_SSL_CA', ''),
+        'ssl_verify' => (bool) Env::get('DB_SSL_VERIFY', true),
     ],
 
     'session' => [
         'name'     => Env::get('SESSION_NAME', 'ethio_hms_session'),
         'lifetime' => (int) Env::get('SESSION_LIFETIME', 120),
-        'secure'   => (bool) Env::get('SESSION_SECURE', false),
+        'secure'   => (is_string($sec = Env::get('SESSION_SECURE', 'auto')) && strtolower($sec) === 'auto')
+            ? $isHttpsReq
+            : (bool) $sec,
     ],
 
     'log' => [

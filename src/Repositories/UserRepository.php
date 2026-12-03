@@ -61,6 +61,32 @@ final class UserRepository extends Repository
     }
 
     /**
+     * Find a user by email address (case-insensitive), including role info.
+     * Does NOT filter by is_active so callers can inspect state cleanly.
+     *
+     * @return array<string,mixed>|null
+     */
+    public function findByEmailWithRole(string $email): ?array
+    {
+        $email = trim($email);
+        if ($email === '') {
+            return null;
+        }
+
+        return $this->db->fetchOne(
+            'SELECT u.*,
+                    r.code        AS role_code,
+                    r.name        AS role_name
+               FROM users u
+               JOIN roles r ON r.id = u.role_id
+              WHERE LOWER(u.email) = LOWER(?)
+                AND u.deleted_at IS NULL
+              LIMIT 1',
+            [$email]
+        );
+    }
+
+    /**
      * Find a user by id, including role code and name.
      *
      * @return array<string,mixed>|null
@@ -102,8 +128,9 @@ final class UserRepository extends Repository
 
         $q = trim((string) ($filters['q'] ?? ''));
         if ($q !== '') {
-            $sql .= ' AND (u.username LIKE ? OR u.full_name LIKE ? OR u.email LIKE ?)';
+            $sql .= ' AND (u.username LIKE ? OR u.full_name LIKE ? OR u.email LIKE ? OR u.phone LIKE ?)';
             $like = '%' . $q . '%';
+            $params[] = $like;
             $params[] = $like;
             $params[] = $like;
             $params[] = $like;

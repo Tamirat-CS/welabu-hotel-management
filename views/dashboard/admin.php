@@ -35,31 +35,50 @@ ob_start();
 ?>
 
 <!-- Welcome row -->
-<!-- Welcome row -->
 <div class="row g-3 mb-4">
     <div class="col-12">
-        <div class="card border-0 shadow-sm">
+        <div class="card border-0 shadow-sm dashboard-hero">
             <div class="card-body d-flex justify-content-between align-items-center flex-wrap gap-3">
                 <div>
+                    <div class="hero-hotel-tag">
+                        <i class="bi bi-geo-alt-fill"></i>
+                        <?= e((string) setting('hotel.name', config('app.name', 'Welabu Hotel'))) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                    </div>
                     <h2 class="h4 mb-1">
                         <?= e(t('dashboard.welcome', ['name' => (string) ($user['full_name'] ?? '')])) ?>
                     </h2>
-                    <p class="text-muted mb-0">
+                    <p class="text-muted mb-2">
                         <i class="bi bi-person-badge me-1"></i>
                         <strong><?= e(t('users.role')) ?>:</strong>
                         <?= e((string) ($user['role_name'] ?? '')) ?>
                     </p>
+                    <div class="d-flex gap-2 flex-wrap">
+                        <a class="btn btn-sm btn-success" href="<?= e(url('/users')) ?>">
+                            <i class="bi bi-people-fill me-1"></i><?= e(t('nav.users')) ?>
+                        </a>
+                        <a class="btn btn-sm btn-outline-success" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        </a>
+                        <a class="btn btn-sm btn-outline-primary" href="<?= e(url('/settings')) ?>">
+                            <i class="bi bi-gear me-1"></i><?= e(t('nav.settings')) ?>
+                        </a>
+                        <a class="btn btn-sm btn-outline-secondary" href="<?= e(url('/profile')) ?>">
+                            <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
+                        </a>
+                    </div>
                 </div>
-                <div class="text-end">
-                    <div class="badge text-bg-success mb-1">
-                        <i class="bi bi-broadcast me-1"></i><?= e(t('dashboard.live_data')) ?>
+                <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
+                    <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
+                    <div class="text-md-end">
+                        <span class="badge text-bg-success mb-1">
+                            <i class="bi bi-broadcast me-1"></i><?= e(t('dashboard.live_data')) ?>
+                        </span>
+                        <div class="text-muted small">
+                            <i class="bi bi-clock-history me-1"></i>
+                            <?= e(t('dashboard.last_refreshed')) ?>:
+                            <?= e(date('Y-m-d H:i')) ?> &middot; <strong><?= e(date('D, d M Y')) ?></strong>
+                        </div>
                     </div>
-                    <div class="text-muted small">
-                        <i class="bi bi-clock-history me-1"></i>
-                        <?= e(t('dashboard.last_refreshed')) ?>:
-                        <?= e(date('Y-m-d H:i')) ?>
-                    </div>
-                    <div class="fw-semibold mt-1"><?= e(date('D, d M Y')) ?></div>
                 </div>
             </div>
         </div>
@@ -96,7 +115,7 @@ ob_start();
         $kpiValue = (string) $guests['total'];
         $kpiIcon  = 'bi-people';
         $kpiColor = 'text-bg-info';
-        $kpiHint  = '+' . $guests['new_this_month'] . ' ' . t('dashboard.revenue_month');
+        $kpiHint  = '+' . $guests['new_this_month'] . ' ' . t('dashboard.new_this_month');
         $kpiHref  = url('/guests');
         include __DIR__ . '/partials/kpi_card.php';
         ?>
@@ -150,11 +169,6 @@ ob_start();
         ?>
     </div>
 </div>
-        $kpiHint  = '';
-        include __DIR__ . '/partials/kpi_card.php';
-        ?>
-    </div>
-</div>
 
 <!-- 7-day revenue chart (CSS bars, no JS library) -->
 <div class="row g-3 mb-4">
@@ -163,11 +177,11 @@ ob_start();
             <div class="card-body">
                 <h3 class="h6 text-uppercase text-muted mb-3">
                     <i class="bi bi-bar-chart-line me-1"></i>
-                    Revenue — Last 7 days
+                    <?= e(t('dashboard.revenue_7days')) ?>
                 </h3>
                 <div class="revenue-bars">
                     <?php foreach ($revenue7 as $day => $amount):
-                        $pct = ($amount / $maxRevenue) * 100;
+                        $pct = $amount > 0 ? ($amount / $maxRevenue) * 100 : 0;
                         $pct = max(4, min(100, $pct)); // min 4% so empty days still show
                         ?>
                         <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">
@@ -187,6 +201,12 @@ ob_start();
         </div>
     </div>
 </div>
+
+<!-- Incoming Customer Service Orders -->
+<?php
+$remoteOrders = $summary['remote_orders'] ?? [];
+include __DIR__ . '/partials/remote_orders_list.php';
+?>
 
 <!-- Operational lists -->
 <div class="row g-3 mb-4">

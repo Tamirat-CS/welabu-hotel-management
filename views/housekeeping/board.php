@@ -125,7 +125,7 @@ ob_start();
     <div class="card-body">
         <h3 class="h6 text-uppercase text-muted mb-3">
             <i class="bi bi-clock-history me-1"></i>
-            Recent HK activity
+            <?= e(t('housekeeping.recent_activity')) ?>
         </h3>
 
         <?php if ($activity === []): ?>

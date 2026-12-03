@@ -156,7 +156,9 @@ ob_start();
                         ?>
                             <tr class="<?= $isActive ? '' : 'opacity-50' ?>">
                                 <td>
-                                    <span class="badge text-bg-dark fs-6"><?= e((string) $r['room_number']) ?></span>
+                                    <a href="<?= e(url('/rooms/' . (int) $r['id'])) ?>" class="text-decoration-none">
+                                        <span class="badge text-bg-dark fs-6"><?= e((string) $r['room_number']) ?></span>
+                                    </a>
                                     <?php if (!$isActive): ?>
                                         <div class="small text-muted mt-1"><?= e(t('room_types.inactive')) ?></div>
                                     <?php endif; ?>
@@ -184,9 +186,15 @@ ob_start();
                                     </span>
                                 </td>
                                 <td class="text-end">
+                                    <a href="<?= e(url('/rooms/' . (int) $r['id'])) ?>"
+                                       class="btn btn-sm btn-outline-secondary"
+                                       title="<?= e(t('common.view')) ?>">
+                                        <i class="bi bi-eye"></i>
+                                    </a>
                                     <?php if ($canEdit): ?>
                                         <a href="<?= e(url('/rooms/' . $r['id'] . '/edit')) ?>"
-                                           class="btn btn-sm btn-outline-primary">
+                                           class="btn btn-sm btn-outline-primary"
+                                           title="<?= e(t('common.edit')) ?>">
                                             <i class="bi bi-pencil"></i>
                                         </a>
                                     <?php endif; ?>

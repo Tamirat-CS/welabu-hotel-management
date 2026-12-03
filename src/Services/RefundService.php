@@ -107,13 +107,20 @@ final class RefundService
 
                 $reservationId = (int) $original['reservation_id'];
 
-                // --- 3. Lock the invoice ---
-                $invoice = $this->invoices->findByReservationId($reservationId);
-                if ($invoice === null) {
-                    throw new RefundException('no_invoice', $paymentId);
+                // --- 3. Lock the reservation (and invoice if one exists) ---
+                $reservation = $db->fetchOne(
+                    'SELECT * FROM reservations WHERE id = ? FOR UPDATE',
+                    [$reservationId]
+                );
+                if ($reservation === null) {
+                    throw new RefundException('reservation_not_found', $paymentId);
                 }
-                $invoiceId = (int) $invoice['id'];
-                $db->fetchOne('SELECT id FROM invoices WHERE id = ? FOR UPDATE', [$invoiceId]);
+
+                $invoice   = $this->invoices->findByReservationId($reservationId);
+                $invoiceId = $invoice !== null ? (int) $invoice['id'] : null;
+                if ($invoiceId !== null) {
+                    $db->fetchOne('SELECT id FROM invoices WHERE id = ? FOR UPDATE', [$invoiceId]);
+                }
 
                 // --- 4. Insert the refund row ---
                 $refundNo = $this->payments->generatePaymentNo();
@@ -133,15 +140,19 @@ final class RefundService
                     throw new RefundException('insert_failed', $paymentId);
                 }
 
-                // --- 5. Recalc invoice money (uses new net sum) ---
+                // --- 5. Recalc invoice & reservation money (uses net sum) ---
                 $newPaid    = round($this->payments->sumPaidByReservation($reservationId), 2);
-                $totalDue   = round((float) $invoice['total_amount'], 2);
+                $totalDue   = $invoice !== null
+                    ? round((float) $invoice['total_amount'], 2)
+                    : round((float) $reservation['total_amount'], 2);
                 $newBalance = round(max(0.0, $totalDue - $newPaid), 2);
 
-                $this->invoices->update($invoiceId, [
-                    'paid_amount'    => $newPaid,
-                    'balance_amount' => $newBalance,
-                ]);
+                if ($invoiceId !== null) {
+                    $this->invoices->update($invoiceId, [
+                        'paid_amount'    => $newPaid,
+                        'balance_amount' => $newBalance,
+                    ]);
+                }
 
                 // --- 6. Recalc reservation money ---
                 $this->reservations->update($reservationId, [
@@ -152,8 +163,10 @@ final class RefundService
                 // --- 7. Return fresh state ---
                 return [
                     'ok'          => true,
-                    'refund'      => $this->payments->findByIdWithMeta($refundId)      ?? [],
-                    'invoice'     => $this->invoices->findByIdWithMeta($invoiceId)     ?? [],
+                    'refund'      => $this->payments->findByIdWithMeta($refundId) ?? [],
+                    'invoice'     => $invoiceId !== null
+                        ? ($this->invoices->findByIdWithMeta($invoiceId) ?? [])
+                        : [],
                     'reservation' => $this->reservations->findByIdWithMeta($reservationId) ?? [],
                 ];
             });

@@ -34,6 +34,7 @@ require BASE_PATH . '/includes/router.php';
 if (session_status() !== PHP_SESSION_ACTIVE) {
     $secure = (bool) ($config['session']['secure'] ?? false);
     $isHttps = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off')
+        || (strtolower((string) ($_SERVER['HTTP_X_FORWARDED_PROTO'] ?? '')) === 'https')
         || (($_SERVER['SERVER_PORT'] ?? '') === '443');
 
     session_name((string) $config['session']['name']);
@@ -174,9 +175,53 @@ try {
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/login') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+            redirect('/customer/dashboard');
+        }
         redirect_if_authenticated('/dashboard');
+
+        $roleOrder = ['admin' => 1, 'manager' => 2, 'accountant' => 3, 'receptionist' => 4, 'housekeeping' => 5];
+        $staffAccounts = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
+        usort($staffAccounts, static function (array $a, array $b) use ($roleOrder): int {
+            $pa = $roleOrder[(string) ($a['role_code'] ?? '')] ?? 99;
+            $pb = $roleOrder[(string) ($b['role_code'] ?? '')] ?? 99;
+            return $pa !== $pb ? ($pa <=> $pb) : ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
+        });
+        $customerAccounts = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
+
         require BASE_PATH . '/views/auth/login.php';
         exit;
+    }
+
+    if ($method === 'GET' && $path === '/register') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null) {
+            redirect('/customer/dashboard');
+        }
+        redirect_if_authenticated('/dashboard');
+        $errors = $_SESSION['_register_errors'] ?? [];
+        unset($_SESSION['_register_errors']);
+        require BASE_PATH . '/views/auth/register.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/register') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        store_old($_POST);
+        $custAuth = new \App\Services\CustomerAuthService();
+        $res      = $custAuth->register($_POST);
+
+        if (!$res['ok']) {
+            $_SESSION['_register_errors'] = $res['errors'];
+            redirect('/register');
+        }
+
+        clear_old();
+        flash('success', t('customer.welcome_registered'));
+        redirect('/customer/dashboard');
     }
 
     if ($method === 'POST' && $path === '/login') {
@@ -191,6 +236,7 @@ try {
         $result = auth_service()->login($username, $password);
 
         if ($result['ok']) {
+            \App\Services\CustomerAuthService::logout();
             clear_old();
             $user = $result['user'] ?? [];
             flash('success', t('auth.login_success', [
@@ -215,6 +261,23 @@ try {
             redirect($destination);
         }
 
+        // Fallback: check registered Customer accounts on the same login screen
+        if ($result['reason'] === 'invalid') {
+            $custAuth = new \App\Services\CustomerAuthService();
+            $custRes  = $custAuth->attemptLogin($username, $password);
+            if ($custRes['ok']) {
+                clear_old();
+                $cust = $custRes['customer'] ?? [];
+                flash('success', t('auth.login_success', [
+                    'name' => (string) ($cust['full_name'] ?? $username),
+                ]));
+                redirect('/customer/dashboard');
+            }
+            if ($custRes['reason'] === 'disabled') {
+                $result['reason'] = 'disabled';
+            }
+        }
+
         store_old($_POST);
         $reason = (string) $result['reason'];
         $message = match ($reason) {
@@ -231,6 +294,7 @@ try {
         if (!verify_csrf(is_string($token) ? $token : null)) {
             error_page(419);
         }
+        \App\Services\CustomerAuthService::logout();
         auth_service()->logout();
         flash('success', t('auth.logout_success'));
         redirect('/login');
@@ -252,16 +316,30 @@ try {
             error_page(419);
         }
 
-        $userId = (int) (\App\Core\Auth::id() ?? 0);
+        $userId   = (int) (\App\Core\Auth::id() ?? 0);
         $newLang  = (string) ($_POST['preferred_lang'] ?? '');
         $newPhone = trim((string) ($_POST['phone'] ?? ''));
+        $newEmail = strtolower(trim((string) ($_POST['email'] ?? '')));
 
         $errors = [];
+
         if (!\App\Core\Translator::isSupported($newLang)) {
             $errors[] = t('language.invalid');
         }
         if (mb_strlen($newPhone) > 20) {
             $errors[] = t('validation.max_length', ['max' => '20']);
+        }
+
+        // Email validation
+        if ($newEmail !== '' && !filter_var($newEmail, FILTER_VALIDATE_EMAIL)) {
+            $errors[] = t('profile.email_invalid');
+        } elseif (mb_strlen($newEmail) > 120) {
+            $errors[] = t('profile.email_too_long');
+        } else {
+            $repo = new \App\Repositories\UserRepository(db());
+            if ($newEmail !== '' && $repo->emailExists($newEmail, $userId)) {
+                $errors[] = t('profile.email_taken');
+            }
         }
 
         if ($errors !== []) {
@@ -271,16 +349,20 @@ try {
         }
 
         $repo = new \App\Repositories\UserRepository(db());
-        $repo->update($userId, [
+        $updateData = [
             'preferred_lang' => $newLang,
             'phone'          => $newPhone === '' ? null : $newPhone,
-        ]);
+        ];
+        if ($newEmail !== '') {
+            $updateData['email'] = $newEmail;
+        }
+        $repo->update($userId, $updateData);
 
         \App\Core\Translator::setLanguage($newLang);
         \App\Core\Translator::remember();
         \App\Core\Auth::refresh();
 
-        flash('success', t('settings.saved'));
+        flash('success', t('profile.saved'));
         clear_old();
         redirect('/profile');
     }
@@ -330,6 +412,9 @@ try {
     }
 
     if ($method === 'GET' && $path === '/dashboard') {
+        if (!\App\Core\Auth::check() && \App\Services\CustomerAuthService::sessionCustomerId() !== null) {
+            redirect('/customer/dashboard');
+        }
         require_auth();
 
         $user = \App\Core\Auth::user() ?? [];
@@ -817,6 +902,7 @@ try {
                     'invalid_status'   => 'services.err_invalid_status',
                     'service_inactive' => 'services.err_inactive',
                     'invalid_quantity' => 'services.err_qty',
+                    'invalid_date'     => 'services.err_invalid_date',
                     default            => 'services.err_generic',
                 };
                 flash('error', t($key));
@@ -984,6 +1070,7 @@ try {
             if ($reservation === null) { error_page(404); }
 
             $guestSvc    = new \App\Services\GuestService();
+            $invoice     = (new \App\Repositories\InvoiceRepository(db()))->findByReservationId($id);
             $canEdit     = \App\Core\Auth::can('reservations.update');
             $canCancel   = \App\Core\Auth::can('reservations.cancel');
             $canCheckIn  = \App\Core\Auth::can('reservations.checkin');
@@ -1091,6 +1178,91 @@ try {
             }
 
             redirect('/invoices/' . $invoiceId);
+        }
+    }
+
+    // --- GET /reservations/{id}/payments/new — pre-checkout payment form ---
+    if ($method === 'GET') {
+        $params = match_route('/reservations/{id}/payments/new', $path);
+        if ($params !== null) {
+            require_permission('payments.create');
+
+            $reservationId = (int) $params['id'];
+            $resSvc        = new \App\Services\ReservationService();
+            $reservation   = $resSvc->getReservation($reservationId);
+
+            if ($reservation === null) { error_page(404); }
+
+            $invRepo = new \App\Repositories\InvoiceRepository(db());
+            $existingInvoice = $invRepo->findByReservationId($reservationId);
+            if ($existingInvoice !== null) {
+                redirect('/invoices/' . (int) $existingInvoice['id'] . '/payments/new');
+            }
+
+            if (in_array((string) $reservation['status'], ['cancelled', 'no_show'], true)) {
+                flash('error', t('payments.invalid_status'));
+                redirect('/reservations/' . $reservationId);
+            }
+
+            if ((float) ($reservation['balance_amount'] ?? 0) <= 0.01) {
+                flash('warning', t('payments.already_settled'));
+                redirect('/reservations/' . $reservationId);
+            }
+
+            $invoice = null;
+            $methods = db()->fetchAll(
+                'SELECT id, code, name FROM payment_methods WHERE is_active = 1 ORDER BY id'
+            );
+
+            $old = $_SESSION['_old'] ?? [];
+            unset($_SESSION['_old']);
+
+            require BASE_PATH . '/views/payments/form.php';
+            exit;
+        }
+    }
+
+    // --- POST /reservations/{id}/payments — record pre-checkout payment ---
+    if ($method === 'POST') {
+        $params = match_route('/reservations/{id}/payments', $path);
+        if ($params !== null) {
+            require_permission('payments.create');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $reservationId = (int) $params['id'];
+            $actorId       = (int) (\App\Core\Auth::id() ?? 0);
+
+            $svc    = new \App\Services\PaymentService();
+            $result = $svc->recordForReservation($reservationId, $_POST, $actorId);
+
+            if (!$result['ok']) {
+                store_old($_POST);
+                $reason = (string) ($result['reason'] ?? 'invalid_amount');
+                $key = match ($reason) {
+                    'reservation_not_found' => 'reservations.not_found',
+                    'invalid_status'        => 'payments.invalid_status',
+                    'invalid_amount'        => 'payments.invalid_amount',
+                    'exceeds_balance'       => 'payments.amount_exceeds_balance',
+                    'invalid_method'        => 'payments.invalid_method',
+                    default                 => 'payments.invalid_amount',
+                };
+                flash('error', t($key));
+                redirect('/reservations/' . $reservationId . '/payments/new');
+            }
+
+            clear_old();
+            flash('success', t('payments.recorded'));
+
+            $newBalance = (float) ($result['reservation']['balance_amount'] ?? 0);
+            if ($newBalance <= 0.01) {
+                flash('info', t('payments.settled'));
+            }
+
+            redirect('/reservations/' . $reservationId);
         }
     }
 
@@ -1637,6 +1809,43 @@ try {
         }
     }
 
+    if ($method === 'GET') {
+        $params = match_route('/rooms/{id}', $path);
+        if ($params !== null) {
+            require_permission('rooms.view');
+
+            $id      = (int) $params['id'];
+            $service = new \App\Services\RoomService();
+            $room    = $service->getRoom($id);
+
+            if ($room === null) { error_page(404); }
+
+            $roomType = (new \App\Repositories\RoomTypeRepository(db()))->findById((int) $room['room_type_id']);
+            $amenities = db()->fetchAll(
+                'SELECT DISTINCT a.code, a.name, a.icon
+                   FROM amenities a
+                  WHERE a.id IN (
+                        SELECT amenity_id FROM room_amenities WHERE room_id = ?
+                        UNION
+                        SELECT amenity_id FROM room_type_amenities WHERE room_type_id = ?
+                  )
+                  ORDER BY a.name ASC',
+                [$id, (int) $room['room_type_id']]
+            );
+            $reservations = (new \App\Repositories\ReservationRepository(db()))->forRoom($id, 15);
+            $hkTasks      = (new \App\Repositories\HousekeepingTaskRepository(db()))->recentForRoom($id, 10);
+            $maintenance  = (new \App\Repositories\MaintenanceRepository(db()))->listWithFilters(['room_id' => $id], 20);
+
+            $canEdit      = \App\Core\Auth::can('rooms.update');
+            $canHk        = \App\Core\Auth::can('housekeeping.view');
+            $canMaint     = \App\Core\Auth::can('maintenance.view');
+            $canMaintNew  = \App\Core\Auth::can('maintenance.create');
+
+            require BASE_PATH . '/views/rooms/show.php';
+            exit;
+        }
+    }
+
     if ($method === 'POST') {
         $params = match_route('/rooms/{id}', $path);
         if ($params !== null) {
@@ -1852,7 +2061,8 @@ try {
             $canEdit   = \App\Core\Auth::can('guests.update');
             $canDelete = \App\Core\Auth::can('guests.delete');
 
-            $reservations = [];
+            $resSvc       = new \App\Services\ReservationService();
+            $reservations = $resSvc->listForGuest($id, 50);
 
             require BASE_PATH . '/views/guests/show.php';
             exit;
@@ -2069,10 +2279,11 @@ try {
             }
 
             $id      = (int) $params['id'];
+            $note    = trim((string) ($_POST['note'] ?? ''));
             $actorId = (int) (\App\Core\Auth::id() ?? 0);
 
             $svc    = new \App\Services\MaintenanceService();
-            $result = $svc->resolve($id, $actorId);
+            $result = $svc->resolve($id, $actorId, $note !== '' ? $note : null);
 
             if (!$result['ok']) {
                 foreach ($result['errors'] as $msg) { flash('error', $msg); }
@@ -2126,8 +2337,9 @@ try {
                               : null,
         ];
 
-        $users = $svc->list($filters);
-        $roles = $svc->allRoles();
+        $users         = $svc->list($filters);
+        $roles         = $svc->allRoles();
+        $customers     = (new \App\Repositories\CustomerRepository(db()))->listAllWithStats($filters['q']);
 
         $canCreate     = \App\Core\Auth::can('users.create');
         $canUpdate     = \App\Core\Auth::can('users.update');
@@ -2417,7 +2629,7 @@ try {
             } catch (\App\Exceptions\HousekeepingException $e) {
                 flash('error', t('housekeeping.err_' . $e->reason));
             }
-            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+            redirect(safe_referer('/housekeeping'));
         }
     }
 
@@ -2442,7 +2654,7 @@ try {
             } catch (\App\Exceptions\HousekeepingException $e) {
                 flash('error', t('housekeeping.err_' . $e->reason));
             }
-            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+            redirect(safe_referer('/housekeeping'));
         }
     }
 
@@ -2467,7 +2679,7 @@ try {
             } catch (\App\Exceptions\HousekeepingException $e) {
                 flash('error', t('housekeeping.err_' . $e->reason));
             }
-            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+            redirect(safe_referer('/housekeeping'));
         }
     }
 
@@ -2492,7 +2704,7 @@ try {
             } catch (\App\Exceptions\HousekeepingException $e) {
                 flash('error', t('housekeeping.err_' . $e->reason));
             }
-            redirect($_SERVER['HTTP_REFERER'] ?? '/housekeeping');
+            redirect(safe_referer('/housekeeping'));
         }
     }
 
@@ -2528,9 +2740,20 @@ try {
         $actorId = (int) (\App\Core\Auth::id() ?? 0);
         $svc     = new \App\Services\SettingsService();
 
-        // Strip CSRF token from the payload we hand to the service
-        $input = $_POST;
-        unset($input['_token']);
+        // Map PHP's dot-to-underscore POST key translation back to canonical setting keys
+        $rawPost = $_POST;
+        unset($rawPost['_token']);
+        $input = [];
+        foreach (array_keys($svc->all()) as $knownKey) {
+            if (array_key_exists($knownKey, $rawPost)) {
+                $input[$knownKey] = $rawPost[$knownKey];
+            } else {
+                $phpKey = str_replace('.', '_', $knownKey);
+                if (array_key_exists($phpKey, $rawPost)) {
+                    $input[$knownKey] = $rawPost[$phpKey];
+                }
+            }
+        }
 
         try {
             $svc->save($input, $actorId);
@@ -2539,7 +2762,7 @@ try {
             flash('success', t('settings.saved'));
             redirect('/settings');
         } catch (\App\Exceptions\SettingsException $e) {
-            store_old($_POST);
+            store_old($input);
 
             // Translate every per-field error key into a message
             $translated = [];
@@ -2554,6 +2777,108 @@ try {
         }
     }
 
+    if ($method === 'POST' && $path === '/settings/service-config') {
+        require_permission('settings.update');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $actorId = (int) (\App\Core\Auth::id() ?? 0);
+        $allowedDrivers = ['brevo', 'webhook', 'smtp', 'mail', 'log'];
+        $driver = strtolower(trim((string) ($_POST['mail_driver'] ?? 'log')));
+        if (!in_array($driver, $allowedDrivers, true)) {
+            $driver = 'log';
+        }
+
+        $enc = strtolower(trim((string) ($_POST['mail_smtp_encryption'] ?? 'tls')));
+        if (!in_array($enc, ['tls', 'ssl', 'none'], true)) {
+            $enc = 'tls';
+        }
+
+        $pairs = [
+            'mail.driver'             => $driver,
+            'mail.from_address'       => trim((string) ($_POST['mail_from_address'] ?? 'noreply@welabuhotel.et')),
+            'mail.from_name'          => trim((string) ($_POST['mail_from_name'] ?? 'Welabu Hotel')),
+            'mail.webhook_url'        => trim((string) ($_POST['mail_webhook_url'] ?? '')),
+            'mail.smtp_host'          => trim((string) ($_POST['mail_smtp_host'] ?? '')),
+            'mail.smtp_port'          => (string) max(1, (int) ($_POST['mail_smtp_port'] ?? 587)),
+            'mail.smtp_username'      => trim((string) ($_POST['mail_smtp_username'] ?? '')),
+            'mail.smtp_encryption'    => $enc,
+            'hotel.lat'               => trim((string) ($_POST['hotel_lat'] ?? '8.6667')),
+            'hotel.lng'               => trim((string) ($_POST['hotel_lng'] ?? '38.2167')),
+            'payment.cbe_account'     => trim((string) ($_POST['payment_cbe_account'] ?? '1000371325836')),
+            'payment.telebirr_number' => trim((string) ($_POST['payment_telebirr_number'] ?? '0930909214')),
+            'delivery.tulu_bolo_fee'  => number_format(max(0.0, (float) ($_POST['delivery_tulu_bolo_fee'] ?? 50)), 2, '.', ''),
+            'delivery.corridor_fee'   => number_format(max(0.0, (float) ($_POST['delivery_corridor_fee'] ?? 150)), 2, '.', ''),
+        ];
+
+        // Only overwrite secrets if the admin typed a new one
+        $newBrevo = trim((string) ($_POST['mail_brevo_api_key'] ?? ''));
+        if ($newBrevo !== '') {
+            $pairs['mail.brevo_api_key'] = $newBrevo;
+        }
+        $newSmtpPass = trim((string) ($_POST['mail_smtp_password'] ?? ''));
+        if ($newSmtpPass !== '') {
+            $pairs['mail.smtp_password'] = $newSmtpPass;
+        }
+
+        foreach ($pairs as $k => $v) {
+            db()->execute(
+                'INSERT INTO hotel_service_configs (config_key, config_value, updated_by)
+                 VALUES (?, ?, ?)
+                 ON DUPLICATE KEY UPDATE config_value = VALUES(config_value), updated_by = VALUES(updated_by)',
+                [$k, $v, $actorId > 0 ? $actorId : null]
+            );
+        }
+
+        (new \App\Services\AuditService(null, db()))->log(
+            $actorId,
+            'settings',
+            'settings.service_config',
+            null,
+            "Updated email/location/payment config (mail driver: {$driver})"
+        );
+
+        flash('success', t('settings.saved'));
+        redirect('/settings');
+    }
+
+    if ($method === 'POST' && $path === '/settings/test-email') {
+        require_permission('settings.update');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $toEmail = trim((string) ($_POST['test_email'] ?? ''));
+        if (!filter_var($toEmail, FILTER_VALIDATE_EMAIL)) {
+            flash('error', t('profile.email_invalid'));
+            redirect('/settings');
+        }
+
+        $mailer = new \App\Core\Mailer();
+        $hotel  = (string) setting('hotel.name', 'Welabu Hotel');
+        $res    = $mailer->send(
+            $toEmail,
+            'Test Recipient',
+            "{$hotel} (Tulu Bolo) — Test Email OTP Delivery",
+            "<p>Hello,</p><p>Your email delivery configuration for <strong>{$hotel}, Tulu Bolo</strong> is working! Sample OTP: <strong>123456</strong>.</p>"
+        );
+
+        if ($res['ok']) {
+            $note = $res['driver'] === 'log'
+                ? 'Logged locally to storage/logs/mail.log (switch Mail Driver to Brevo API, Webhook, or SMTP to send to real inboxes).'
+                : "Test email sent successfully via {$res['driver']} to {$toEmail}!";
+            flash('success', $note);
+        } else {
+            flash('error', "Email test failed ({$res['driver']}): " . (string) ($res['error'] ?? 'Unknown error'));
+        }
+        redirect('/settings');
+    }
+
     // ---------------------------------------------------------
     // 10l. Language routes
     // ---------------------------------------------------------
@@ -2565,8 +2890,7 @@ try {
             \App\Core\Translator::remember();
             $_SESSION['lang_seen'] = true;
         }
-        $back = $_SERVER['HTTP_REFERER'] ?? url('/');
-        redirect($back);
+        redirect(safe_referer('/'));
     }
 
     if ($method === 'GET' && $path === '/language') {
@@ -2602,6 +2926,385 @@ try {
             redirect('/language');
         }
         redirect('/dashboard');
+    }
+
+    // ---------------------------------------------------------
+    // 10x. Authenticated Customer Portal Routes
+    // ---------------------------------------------------------
+
+    if ($method === 'GET' && $path === '/customer/dashboard') {
+        $custAuth = new \App\Services\CustomerAuthService();
+        $customer = $custAuth->currentCustomer();
+        if ($customer === null) {
+            redirect('/login');
+        }
+
+        $orderSvc  = new \App\Services\RemoteOrderService();
+        $orderRepo = new \App\Repositories\RemoteOrderRepository(db());
+        $dashRepo  = new \App\Repositories\DashboardRepository(db());
+
+        $myOrders  = $orderRepo->listForCustomer(
+            (int) $customer['id'],
+            (string) ($customer['phone'] ?? ''),
+            (string) ($customer['email'] ?? '')
+        );
+        $catalog   = $orderSvc->catalog();
+        $roomTypes = $dashRepo->availableRoomTypesCatalog();
+
+        require BASE_PATH . '/views/dashboard/customer.php';
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/customer/profile') {
+        $custAuth = new \App\Services\CustomerAuthService();
+        $customer = $custAuth->currentCustomer();
+        if ($customer === null) {
+            redirect('/login');
+        }
+        require BASE_PATH . '/views/customer/profile.php';
+        exit;
+    }
+
+    if ($method === 'POST' && $path === '/customer/profile') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+        $custAuth = new \App\Services\CustomerAuthService();
+        $customer = $custAuth->currentCustomer();
+        if ($customer === null) {
+            redirect('/login');
+        }
+        $res = $custAuth->updateProfile((int) $customer['id'], $_POST);
+        if (!$res['ok']) {
+            flash('error', implode(' ', $res['errors']));
+        } else {
+            if (!empty($_POST['preferred_lang']) && \App\Core\Translator::isSupported((string) $_POST['preferred_lang'])) {
+                \App\Core\Translator::setLanguage((string) $_POST['preferred_lang']);
+                \App\Core\Translator::remember();
+            }
+            flash('success', t('profile.saved'));
+        }
+        redirect('/customer/profile');
+    }
+
+    if ($method === 'POST' && $path === '/customer/profile/password') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+        $custAuth = new \App\Services\CustomerAuthService();
+        $customer = $custAuth->currentCustomer();
+        if ($customer === null) {
+            redirect('/login');
+        }
+        $res = $custAuth->changePassword(
+            (int) $customer['id'],
+            (string) ($_POST['current_password'] ?? ''),
+            (string) ($_POST['new_password'] ?? ''),
+            (string) ($_POST['confirm_password'] ?? '')
+        );
+        if (!$res['ok']) {
+            flash('error', (string) ($res['error'] ?? 'Could not change password.'));
+        } else {
+            flash('success', t('profile.password.changed'));
+        }
+        redirect('/customer/profile');
+    }
+
+    // ---------------------------------------------------------
+    // 10y. Public Remote Ordering & Staff Verification (Tulu Bolo / Asgori-Waliso)
+    // ---------------------------------------------------------
+
+    // GET /order — public online remote ordering portal
+    if ($method === 'GET' && $path === '/order') {
+        $custAuth       = new \App\Services\CustomerAuthService();
+        $loggedCustomer = $custAuth->currentCustomer();
+        $orderSvc       = new \App\Services\RemoteOrderService();
+        $locSvc         = new \App\Services\LocationService();
+        $catalog        = $orderSvc->catalog();
+        $accounts       = $orderSvc->paymentAccounts();
+        $checkpoints    = \App\Services\LocationService::corridorCheckpoints();
+        $hotelCoords    = $locSvc->hotelCoordinates();
+        $errors         = $_SESSION['_remote_order_errors'] ?? [];
+        unset($_SESSION['_remote_order_errors']);
+
+        require BASE_PATH . '/views/orders/create.php';
+        exit;
+    }
+
+    // POST /order — submit remote order + payment receipt (photo or PDF)
+    if ($method === 'POST' && $path === '/order') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        store_old($_POST);
+        $custAuth       = new \App\Services\CustomerAuthService();
+        $loggedCustomer = $custAuth->currentCustomer();
+        $customerId     = $loggedCustomer !== null ? (int) $loggedCustomer['id'] : null;
+
+        $orderSvc = new \App\Services\RemoteOrderService();
+        $res      = $orderSvc->submitOrder($_POST, $_FILES, $customerId);
+
+        if (!$res['ok']) {
+            $_SESSION['_remote_order_errors'] = $res['errors'];
+            redirect('/order');
+        }
+
+        clear_old();
+        flash('success', t('orders.submitted_ok', ['order_no' => (string) $res['order_no']]));
+        if ($loggedCustomer !== null) {
+            redirect('/customer/dashboard');
+        }
+        $phone = urlencode((string) ($_POST['customer_phone'] ?? ''));
+        redirect('/order/track?order_no=' . urlencode((string) $res['order_no']) . '&phone=' . $phone);
+    }
+
+    // GET /order/track — public order tracker
+    if ($method === 'GET' && $path === '/order/track') {
+        $loggedCustomer = (new \App\Services\CustomerAuthService())->currentCustomer();
+        $orderNo        = trim((string) ($_GET['order_no'] ?? ''));
+        $phone          = trim((string) ($_GET['phone'] ?? ''));
+        $searched       = ($orderNo !== '' && $phone !== '');
+        $order          = null;
+        if ($searched) {
+            $repo  = new \App\Repositories\RemoteOrderRepository(db());
+            $order = $repo->findByOrderNoAndPhone($orderNo, $phone);
+        }
+        require BASE_PATH . '/views/orders/track.php';
+        exit;
+    }
+
+    // GET /remote-orders — staff management queue
+    if ($method === 'GET' && $path === '/remote-orders') {
+        require_permission('remote_orders.view');
+
+        $filters = [
+            'q'              => trim((string) ($_GET['q'] ?? '')),
+            'status'         => trim((string) ($_GET['status'] ?? '')),
+            'payment_method' => trim((string) ($_GET['payment_method'] ?? '')),
+        ];
+
+        $repo      = new \App\Repositories\RemoteOrderRepository(db());
+        $orders    = $repo->listFiltered($filters);
+        $canManage = \App\Core\Auth::can('remote_orders.manage');
+
+        require BASE_PATH . '/views/orders/manage.php';
+        exit;
+    }
+
+    // GET /remote-orders/{id}/screenshot — authenticated screenshot stream
+    if ($method === 'GET') {
+        $params = match_route('/remote-orders/{id}/screenshot', $path);
+        if ($params !== null) {
+            require_permission('remote_orders.view');
+            $orderSvc = new \App\Services\RemoteOrderService();
+            $file     = $orderSvc->screenshotFile((int) $params['id']);
+            if ($file === null) {
+                error_page(404);
+            }
+            header('Content-Type: ' . $file['mime']);
+            header('Content-Length: ' . filesize($file['path']));
+            header('X-Content-Type-Options: nosniff');
+            readfile($file['path']);
+            exit;
+        }
+    }
+
+    // GET /remote-orders/{id} — staff detail view
+    if ($method === 'GET') {
+        $params = match_route('/remote-orders/{id}', $path);
+        if ($params !== null) {
+            require_permission('remote_orders.view');
+            $repo  = new \App\Repositories\RemoteOrderRepository(db());
+            $order = $repo->findWithItems((int) $params['id']);
+            if ($order === null) {
+                error_page(404);
+            }
+            $canManage = \App\Core\Auth::can('remote_orders.manage');
+            require BASE_PATH . '/views/orders/show.php';
+            exit;
+        }
+    }
+
+    // POST /remote-orders/{id}/status — verify payment / update delivery status
+    if ($method === 'POST') {
+        $params = match_route('/remote-orders/{id}/status', $path);
+        if ($params !== null) {
+            require_permission('remote_orders.manage');
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $orderId   = (int) $params['id'];
+            $newStatus = trim((string) ($_POST['status'] ?? ''));
+            $reason    = trim((string) ($_POST['reason'] ?? ''));
+            $actorId   = (int) (\App\Core\Auth::id() ?? 0);
+
+            $orderSvc = new \App\Services\RemoteOrderService();
+            $res      = $orderSvc->updateStatus($orderId, $newStatus, $actorId, $reason);
+
+            if ($res['ok']) {
+                flash('success', t('orders.status_updated'));
+            } else {
+                flash('error', (string) ($res['error'] ?? 'Could not update order status.'));
+            }
+            $returnTo = trim((string) ($_POST['return_to'] ?? ''));
+            if ($returnTo === '/dashboard' || $returnTo === '/remote-orders') {
+                redirect($returnTo);
+            }
+            redirect('/remote-orders/' . $orderId);
+        }
+    }
+
+    // ---------------------------------------------------------
+    // 10z. Forgot Password / OTP Reset (Staff + Customer Real Email OTP)
+    // ---------------------------------------------------------
+
+    // GET /forgot-password — show email form
+    if ($method === 'GET' && $path === '/forgot-password') {
+        redirect_if_authenticated('/dashboard');
+        require BASE_PATH . '/views/auth/forgot_password.php';
+        exit;
+    }
+
+    // POST /forgot-password — request OTP (checks Staff users first, then Customer accounts)
+    if ($method === 'POST' && $path === '/forgot-password') {
+        redirect_if_authenticated('/dashboard');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        store_old($_POST);
+        $email = trim((string) ($_POST['email'] ?? ''));
+        $ip    = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
+
+        $custRepo = new \App\Repositories\CustomerRepository(db());
+        $isCust   = ($custRepo->findByEmail($email) !== null);
+
+        if ($isCust) {
+            $custAuth = new \App\Services\CustomerAuthService();
+            $result   = $custAuth->requestPasswordResetOtp($email, $ip);
+            $_SESSION['_otp_scope'] = 'customer';
+        } else {
+            $result = auth_service()->requestPasswordResetOtp($email, $ip);
+            $_SESSION['_otp_scope'] = 'staff';
+        }
+
+        if (!$result['ok']) {
+            $reason = (string) ($result['reason'] ?? '');
+            if ($reason === 'invalid_email') {
+                flash('error', t('profile.email_invalid'));
+                redirect('/forgot-password');
+            }
+            if ($reason === 'rate_limited') {
+                flash('error', t('auth.otp.rate_limited'));
+                redirect('/forgot-password');
+            }
+            if ($reason === 'mail_failed') {
+                $msg = t('auth.otp.mail_failed');
+                if ($isDebug) {
+                    $msg .= ' (' . ($result['driver'] ?? 'mail') . ' — configure Brevo/Apps Script Webhook/SMTP in Settings)';
+                }
+                flash('error', $msg);
+                redirect('/forgot-password');
+            }
+        }
+
+        if (($result['driver'] ?? 'log') === 'log') {
+            flash('error', 'Real email delivery is not configured yet (Email Driver is currently set to Local Log). Please ask Admin to configure Google Apps Script (Free Gmail), Brevo API, or Gmail SMTP in Settings -> Email OTP Delivery.');
+            redirect('/forgot-password');
+        }
+
+        // Neutral message (OTP is delivered strictly to the user's real email inbox, never shown on screen)
+        flash('info', t('auth.otp.sent'));
+
+        $_SESSION['_otp_email'] = $email;
+        clear_old();
+        redirect('/forgot-password/verify');
+    }
+
+    // GET /forgot-password/verify — show OTP + new-password form
+    if ($method === 'GET' && $path === '/forgot-password/verify') {
+        redirect_if_authenticated('/dashboard');
+        $email = (string) ($_SESSION['_otp_email'] ?? ($_GET['email'] ?? ''));
+        require BASE_PATH . '/views/auth/forgot_password_verify.php';
+        exit;
+    }
+
+    // POST /forgot-password/verify — validate OTP + set new password
+    if ($method === 'POST' && $path === '/forgot-password/verify') {
+        redirect_if_authenticated('/dashboard');
+
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $email   = (string) ($_SESSION['_otp_email'] ?? '');
+        $scope   = (string) ($_SESSION['_otp_scope'] ?? 'staff');
+        $otp     = trim((string) ($_POST['otp'] ?? ''));
+        $newPw   = (string) ($_POST['new_password'] ?? '');
+        $confirm = (string) ($_POST['confirm_password'] ?? '');
+
+        if ($email === '' || $otp === '') {
+            flash('error', t('auth.otp.invalid'));
+            redirect('/forgot-password/verify');
+        }
+
+        if ($scope === 'customer') {
+            $custAuth = new \App\Services\CustomerAuthService();
+            $verify   = $custAuth->verifyOtp($email, $otp);
+        } else {
+            $verify = auth_service()->verifyPasswordResetOtp($email, $otp);
+        }
+
+        if (!$verify['ok']) {
+            $key = match ((string) ($verify['reason'] ?? '')) {
+                'expired'           => 'auth.otp.expired',
+                'too_many_attempts' => 'auth.otp.too_many_attempts',
+                'rate_limited'      => 'auth.otp.rate_limited',
+                default             => 'auth.otp.invalid',
+            };
+            flash('error', t($key));
+            redirect('/forgot-password/verify');
+        }
+
+        if ($scope === 'customer') {
+            $result = $custAuth->completePasswordResetOtp(
+                (int) $verify['otp_id'],
+                (int) $verify['customer_id'],
+                $newPw,
+                $confirm
+            );
+        } else {
+            $result = auth_service()->completePasswordResetOtp(
+                (int) $verify['otp_id'],
+                (int) $verify['user_id'],
+                $newPw,
+                $confirm
+            );
+        }
+
+        if (!$result['ok']) {
+            $key = match ((string) ($result['reason'] ?? '')) {
+                'mismatch' => 'auth.otp.mismatch',
+                'too_short',
+                'empty'    => 'auth.otp.too_short',
+                default    => 'auth.otp.expired',
+            };
+            flash('error', t($key));
+            redirect('/forgot-password/verify');
+        }
+
+        unset($_SESSION['_otp_email'], $_SESSION['_otp_scope']);
+        flash('success', t('auth.otp.success'));
+        redirect('/login');
     }
 
     // ---------------------------------------------------------

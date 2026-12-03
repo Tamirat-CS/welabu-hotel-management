@@ -35,13 +35,15 @@ final class ServiceChargeService
     private ServiceRepository $services;
     private InvoiceRepository $invoices;
     private PaymentRepository $payments;
+    private AuditService $audit;
 
     public function __construct(
         ?ReservationRepository $reservations = null,
         ?ReservationServiceRepository $lines = null,
         ?ServiceRepository $services = null,
         ?InvoiceRepository $invoices = null,
-        ?PaymentRepository $payments = null
+        ?PaymentRepository $payments = null,
+        ?AuditService $audit = null
     ) {
         $this->db           = Database::instance();
         $this->reservations = $reservations ?? new ReservationRepository($this->db);
@@ -49,6 +51,7 @@ final class ServiceChargeService
         $this->services     = $services     ?? new ServiceRepository($this->db);
         $this->invoices     = $invoices     ?? new InvoiceRepository($this->db);
         $this->payments     = $payments     ?? new PaymentRepository($this->db);
+        $this->audit        = $audit        ?? new AuditService(null, $this->db);
     }
 
     /**
@@ -64,7 +67,7 @@ final class ServiceChargeService
         int $actorUserId
     ): array {
         try {
-            return $this->db->transaction(function (Database $db) use (
+            $result = $this->db->transaction(function (Database $db) use (
                 $reservationId, $serviceId, $quantity, $serviceDate, $actorUserId
             ): array {
                 // 1. Lock reservation
@@ -87,15 +90,22 @@ final class ServiceChargeService
                     throw new ServiceChargeException('service_inactive', $reservationId);
                 }
 
-                // 3. Validate quantity
+                // 3. Validate quantity & date
                 if ($quantity <= 0) {
                     throw new ServiceChargeException('invalid_quantity', $reservationId);
+                }
+
+                $date = trim((string) $serviceDate);
+                if ($date === '') {
+                    $date = date('Y-m-d');
+                } elseif (!preg_match('/^(\d{4})-(\d{2})-(\d{2})$/', $date, $m)
+                    || !checkdate((int) $m[2], (int) $m[3], (int) $m[1])) {
+                    throw new ServiceChargeException('invalid_date', $reservationId);
                 }
 
                 // 4. Insert line item
                 $unitPrice = round((float) $service['price'], 2);
                 $amount    = round($unitPrice * $quantity, 2);
-                $date      = !empty($serviceDate) ? $serviceDate : date('Y-m-d');
 
                 $lineId = $this->lines->insert([
                     'reservation_id' => $reservationId,
@@ -123,6 +133,21 @@ final class ServiceChargeService
                     'line'        => $freshLine        ?? [],
                 ];
             });
+
+            if (!empty($result['ok'])) {
+                $svcName = (string) ($result['line']['service_name'] ?? ('#' . $serviceId));
+                $amt     = (float) ($result['line']['amount'] ?? 0);
+                $resNo   = (string) ($result['reservation']['reservation_no'] ?? ('#' . $reservationId));
+                $this->audit->log(
+                    $actorUserId,
+                    'services',
+                    'service.attach',
+                    (int) ($result['line']['id'] ?? 0) ?: null,
+                    "Attached {$svcName} (" . number_format($amt, 2) . " ETB) to {$resNo}"
+                );
+            }
+
+            return $result;
         } catch (ServiceChargeException $e) {
             return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {
@@ -137,8 +162,9 @@ final class ServiceChargeService
     public function detach(int $reservationId, int $lineId, int $actorUserId): array
     {
         try {
-            return $this->db->transaction(function (Database $db) use (
-                $reservationId, $lineId, $actorUserId
+            $removedInfo = [];
+            $result = $this->db->transaction(function (Database $db) use (
+                $reservationId, $lineId, $actorUserId, &$removedInfo
             ): array {
                 $reservation = $db->fetchOne(
                     'SELECT * FROM reservations WHERE id = ? FOR UPDATE',
@@ -161,6 +187,8 @@ final class ServiceChargeService
                     throw new ServiceChargeException('line_not_found', $reservationId);
                 }
 
+                $removedInfo = $this->lines->findByIdWithMeta($lineId) ?? $line;
+
                 $db->execute('DELETE FROM reservation_services WHERE id = ?', [$lineId]);
 
                 $this->recomputeMoney($reservationId, $actorUserId);
@@ -170,6 +198,21 @@ final class ServiceChargeService
                     'reservation' => $this->reservations->findByIdWithMeta($reservationId) ?? [],
                 ];
             });
+
+            if (!empty($result['ok'])) {
+                $svcName = (string) ($removedInfo['service_name'] ?? ('#' . $lineId));
+                $amt     = (float) ($removedInfo['amount'] ?? 0);
+                $resNo   = (string) ($result['reservation']['reservation_no'] ?? ('#' . $reservationId));
+                $this->audit->log(
+                    $actorUserId,
+                    'services',
+                    'service.detach',
+                    $lineId,
+                    "Removed {$svcName} (" . number_format($amt, 2) . " ETB) from {$resNo}"
+                );
+            }
+
+            return $result;
         } catch (ServiceChargeException $e) {
             return ['ok' => false, 'reason' => $e->reason, 'message' => $e->getMessage()];
         } catch (\Throwable $e) {

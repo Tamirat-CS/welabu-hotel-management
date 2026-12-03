@@ -1,0 +1,340 @@
+<?php
+
+declare(strict_types=1);
+
+/**
+ * tests/phase32_qa.php
+ * =========================================================
+ * Phase 32 QA — Tulu Bolo Location, Remote Ordering & CBE/Telebirr
+ * Screenshot Verification, Admin Staff Directory, Public DB/Env,
+ * and Mailer Drivers.
+ * =========================================================
+ */
+
+define('BASE_PATH', dirname(__DIR__));
+define('STORAGE_PATH', BASE_PATH . '/storage');
+define('LOG_PATH', STORAGE_PATH . '/logs');
+
+require_once BASE_PATH . '/includes/autoload.php';
+$config = require BASE_PATH . '/config/config.php';
+require_once BASE_PATH . '/includes/helpers.php';
+
+$db = \App\Core\Database::instance($config['db']);
+\App\Core\Translator::boot($config);
+
+use App\Core\Mailer;
+use App\Repositories\RemoteOrderRepository;
+use App\Repositories\UserRepository;
+use App\Services\LocationService;
+use App\Services\RemoteOrderService;
+
+$pass = 0;
+$fail = 0;
+
+function check(string $label, bool $cond, string $detail = ''): void
+{
+    global $pass, $fail;
+    if ($cond) {
+        $pass++;
+        echo "  ✓ {$label}\n";
+    } else {
+        $fail++;
+        echo "  ✗ {$label}" . ($detail !== '' ? " ({$detail})" : '') . "\n";
+    }
+}
+
+echo "=== Phase 32 QA — Welabu Hotel (Tulu Bolo) & Remote Ordering ===\n\n";
+
+// 1. Hotel identity & location
+echo "1. Welabu Hotel Tulu Bolo settings & service_config\n";
+check("hotel.name = 'Welabu Hotel'", setting('hotel.name') === 'Welabu Hotel');
+check("hotel.city = 'Tulu Bolo'", setting('hotel.city') === 'Tulu Bolo');
+check("CBE account = '1000371325836'", service_config('payment.cbe_account') === '1000371325836');
+check("Telebirr number = '0930909214'", service_config('payment.telebirr_number') === '0930909214');
+
+// 2. LocationService corridor evaluation
+echo "\n2. LocationService corridor & Haversine distance\n";
+$locSvc = new LocationService();
+$evalTB = $locSvc->evaluateDelivery('tulu_bolo_delivery', 'tulu_bolo_center');
+check('Tulu Bolo delivery ok', $evalTB['ok'] === true && $evalTB['delivery_zone'] === 'Tulu Bolo Town');
+check('Tulu Bolo distance = 0 km', $evalTB['distance_km'] === 0.0);
+
+$evalAsgori = $locSvc->evaluateDelivery('corridor_delivery', 'asgori');
+check('Asgori corridor ok', $evalAsgori['ok'] === true && str_contains($evalAsgori['delivery_zone'], 'Asgori'));
+check('Asgori distance within 10-25 km', $evalAsgori['distance_km'] > 10.0 && $evalAsgori['distance_km'] < 25.0);
+
+$evalWaliso = $locSvc->evaluateDelivery('corridor_delivery', 'waliso');
+check('Waliso corridor ok', $evalWaliso['ok'] === true && str_contains($evalWaliso['delivery_zone'], 'Waliso'));
+check('Waliso distance within 20-40 km', $evalWaliso['distance_km'] > 20.0 && $evalWaliso['distance_km'] < 40.0);
+
+$evalFar = $locSvc->evaluateDelivery('corridor_delivery', 'tulu_bolo_center', 7.0621, 38.4763); // Hawassa
+check('Outside >45km corridor rejected', $evalFar['ok'] === false && $evalFar['reason'] === 'outside_corridor');
+
+$evalPickup = $locSvc->evaluateDelivery('pickup', 'tulu_bolo_center');
+check('Pickup has 0 delivery fee', $evalPickup['ok'] === true && $evalPickup['delivery_fee'] === 0.0);
+
+// 3. RemoteOrderService end-to-end with test PNG screenshot (cleaned up afterwards)
+echo "\n3. RemoteOrderService order creation, screenshot & status workflow\n";
+$orderSvc  = new RemoteOrderService(null, $locSvc, $db);
+$orderRepo = new RemoteOrderRepository($db);
+$catalog   = $orderSvc->catalog();
+check('Catalog has active items >= 6', count($catalog) >= 6);
+
+$firstSvcId = (int) ($catalog[0]['id'] ?? 0);
+$tmpPng     = tempnam(sys_get_temp_dir(), 'ro_png_') . '.png';
+// Minimal valid 1x1 PNG binary
+$pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
+file_put_contents($tmpPng, $pngBytes);
+
+$submitRes = $orderSvc->submitOrder([
+    'customer_name'     => 'QA Test Customer',
+    'customer_phone'    => '0930001122',
+    'customer_email'    => 'qa@example.com',
+    'service_mode'      => 'corridor_delivery',
+    'corridor_point'    => 'asgori',
+    'delivery_address'  => 'Near Asgori Bus Stop',
+    'payment_method'    => 'cbe',
+    'payment_reference' => 'FT26000QA',
+    'qty'               => [$firstSvcId => 2],
+], [
+    'payment_screenshot' => [
+        'name'     => 'receipt.png',
+        'type'     => 'image/png',
+        'tmp_name' => $tmpPng,
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => strlen($pngBytes),
+    ],
+]);
+@unlink($tmpPng);
+
+check('submitOrder succeeded', $submitRes['ok'] === true && !empty($submitRes['order_id']));
+$createdId = (int) ($submitRes['order_id'] ?? 0);
+$createdNo = (string) ($submitRes['order_no'] ?? '');
+
+if ($createdId > 0) {
+    $loaded = $orderRepo->findWithItems($createdId);
+    check('Order loaded with items', $loaded !== null && count($loaded['items'] ?? []) === 1);
+    check('CBE account stored = 1000371325836', ($loaded['payment_account'] ?? '') === '1000371325836');
+
+    $tracked = $orderRepo->findByOrderNoAndPhone($createdNo, '0930001122');
+    check('Public tracker finds order by order_no + phone', $tracked !== null && (int) $tracked['id'] === $createdId);
+
+    $wrongTracked = $orderRepo->findByOrderNoAndPhone($createdNo, '0999999999');
+    check('Public tracker rejects mismatched phone', $wrongTracked === null);
+
+    $shot = $orderSvc->screenshotFile($createdId);
+    check('Screenshot file stored safely on disk', $shot !== null && is_file($shot['path']));
+
+    $adminId = (int) $db->fetchValue("SELECT id FROM users WHERE username = 'admin' LIMIT 1", [], 1);
+    $updRes  = $orderSvc->updateStatus($createdId, 'verified', $adminId);
+    check('Staff verified payment status', $updRes['ok'] === true);
+
+    // Clean up created test order + test screenshot file
+    if ($shot !== null && is_file($shot['path'])) {
+        @unlink($shot['path']);
+    }
+    $db->execute('DELETE FROM remote_orders WHERE id = ?', [$createdId]);
+}
+
+// 4. UserRepository phone search + fields
+echo "\n4. UserRepository admin directory fields & phone search\n";
+$userRepo = new UserRepository($db);
+$allUsers = $userRepo->listFiltered([]);
+check('Users found', count($allUsers) >= 5);
+if ($allUsers !== []) {
+    $u0 = $allUsers[0];
+    check('User row includes username, email, phone, role_name',
+        array_key_exists('username', $u0)
+        && array_key_exists('email', $u0)
+        && array_key_exists('phone', $u0)
+        && array_key_exists('role_name', $u0)
+    );
+}
+$samplePhone = '';
+foreach ($allUsers as $rowU) {
+    if (!empty($rowU['phone'])) {
+        $samplePhone = (string) $rowU['phone'];
+        break;
+    }
+}
+$byPhone = $samplePhone !== '' ? $userRepo->listFiltered(['q' => $samplePhone]) : [];
+check('UserRepository search matches phone number', $samplePhone !== '' && count($byPhone) >= 1);
+
+// 5. Mailer drivers
+echo "\n5. Mailer drivers (log, brevo validation, webhook validation, DB service_config override)\n";
+$mLog = new Mailer(['driver' => 'log']);
+check("Log driver resolved", $mLog->driver() === 'log');
+$origDriver = service_config('mail.driver', 'log');
+$origWebhook = service_config('mail.webhook_url', '');
+try {
+    $db->execute("UPDATE hotel_service_configs SET config_value = 'webhook' WHERE config_key = 'mail.driver'");
+    $db->execute("UPDATE hotel_service_configs SET config_value = 'https://script.google.com/macros/s/demo/exec' WHERE config_key = 'mail.webhook_url'");
+    $mDb = new Mailer();
+    check("Mailer reads mail.driver from hotel_service_configs via service_config()", $mDb->driver() === 'webhook');
+} finally {
+    $db->execute("UPDATE hotel_service_configs SET config_value = ? WHERE config_key = 'mail.driver'", [(string) $origDriver]);
+    $db->execute("UPDATE hotel_service_configs SET config_value = ? WHERE config_key = 'mail.webhook_url'", [(string) $origWebhook]);
+    service_config('mail.driver', null, true);
+}
+$mBrevoEmpty = new Mailer(['driver' => 'brevo', 'brevo_api_key' => '']);
+$rBrevo = $mBrevoEmpty->send('test@example.com', 'Test', 'Subj', '<p>Hi</p>');
+check('Brevo reports missing API key cleanly', $rBrevo['ok'] === false && $rBrevo['driver'] === 'brevo');
+$mWebhookEmpty = new Mailer(['driver' => 'webhook', 'webhook_url' => '']);
+$rWebhook = $mWebhookEmpty->send('test@example.com', 'Test', 'Subj', '<p>Hi</p>');
+check('Webhook reports missing URL cleanly', $rWebhook['ok'] === false && $rWebhook['driver'] === 'webhook');
+
+// 6. PDF Receipt Upload & Required Email Validation
+echo "\n6. PDF payment receipt upload & required email validation\n";
+$badRes = $orderSvc->submitOrder([
+    'customer_name'  => 'No Email Customer',
+    'customer_phone' => '0930001199',
+    'customer_email' => '',
+    'service_mode'   => 'pickup',
+    'payment_method' => 'telebirr',
+    'qty'            => [$firstSvcId => 1],
+], []);
+check('Blank email rejected on remote order', $badRes['ok'] === false && in_array('Please enter a valid email address.', $badRes['errors'] ?? [], true));
+
+$tmpPdf   = tempnam(sys_get_temp_dir(), 'ro_pdf_') . '.pdf';
+$pdfBytes = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+file_put_contents($tmpPdf, $pdfBytes);
+$pdfRes = $orderSvc->submitOrder([
+    'customer_name'     => 'QA PDF Customer',
+    'customer_phone'    => '0930002233',
+    'customer_email'    => 'pdfqa@example.com',
+    'service_mode'      => 'tulu_bolo_delivery',
+    'corridor_point'    => 'tulu_bolo_center',
+    'delivery_address'  => 'Tulu Bolo Center',
+    'payment_method'    => 'telebirr',
+    'payment_reference' => 'TB26000QA',
+    'qty'               => [$firstSvcId => 1],
+], [
+    'payment_screenshot' => [
+        'name'     => 'receipt.pdf',
+        'type'     => 'application/pdf',
+        'tmp_name' => $tmpPdf,
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => strlen($pdfBytes),
+    ],
+]);
+@unlink($tmpPdf);
+check('PDF receipt order succeeded', $pdfRes['ok'] === true && !empty($pdfRes['order_id']));
+$pdfOrderId = (int) ($pdfRes['order_id'] ?? 0);
+if ($pdfOrderId > 0) {
+    $pdfShot = $orderSvc->screenshotFile($pdfOrderId);
+    check('PDF receipt MIME resolved as application/pdf', $pdfShot !== null && ($pdfShot['mime'] ?? '') === 'application/pdf' && is_file($pdfShot['path']));
+    if ($pdfShot !== null && is_file($pdfShot['path'])) {
+        @unlink($pdfShot['path']);
+    }
+    $db->execute('DELETE FROM remote_orders WHERE id = ?', [$pdfOrderId]);
+}
+
+// 7. CustomerAuthService registration, profile, login selector & OTP reset
+echo "\n7. CustomerAuthService & Unified Login Selector Accounts\n";
+$custRepo = new \App\Repositories\CustomerRepository($db);
+$custAuth = new \App\Services\CustomerAuthService($custRepo, $userRepo, $mLog, $db);
+$uniq     = substr(bin2hex(random_bytes(4)), 0, 8);
+$testUser = 'qa_cust_' . $uniq;
+$testMail = 'qa_cust_' . $uniq . '@example.com';
+
+$regRes = $custAuth->register([
+    'full_name'        => 'QA Customer',
+    'username'         => $testUser,
+    'email'            => $testMail,
+    'phone'            => '0930005566',
+    'password'         => 'CustomerPass!9',
+    'password_confirm' => 'CustomerPass!9',
+]);
+check('Customer registration succeeds', $regRes['ok'] === true && !empty($regRes['customer_id']));
+$newCustId = (int) ($regRes['customer_id'] ?? 0);
+
+if ($newCustId > 0) {
+    $loginOk = $custAuth->attemptLogin($testUser, 'CustomerPass!9');
+    check('Customer login succeeds with username', $loginOk['ok'] === true);
+
+    $updProf = $custAuth->updateProfile($newCustId, [
+        'full_name'      => 'QA Customer Updated',
+        'email'          => $testMail,
+        'phone'          => '0930005577',
+        'preferred_lang' => 'am',
+    ]);
+    check('Customer updateProfile succeeds', $updProf['ok'] === true);
+
+    $otpReq = $custAuth->requestPasswordResetOtp($testMail, '127.0.0.1');
+    check('Customer OTP request succeeded', $otpReq['ok'] === true && $otpReq['dispatched'] === true);
+    $otpCode = (string) ($otpReq['dev_otp'] ?? '');
+    if (config('app.debug', false) === false) {
+        check('Production mode hides dev_otp from return payload', $otpReq['dev_otp'] === null);
+        $mailLogPath = STORAGE_PATH . '/logs/mail.log';
+        if (is_file($mailLogPath)) {
+            $tail = implode('', array_slice(file($mailLogPath) ?: [], -25));
+            if (preg_match('/reset OTP is:\s*(\d{6})/', $tail, $m)) {
+                $otpCode = $m[1];
+            }
+        }
+    } else {
+        check('Debug mode returns 6-digit dev_otp', strlen($otpCode) === 6);
+    }
+
+    if ($otpCode !== '') {
+        $verRes = $custAuth->verifyOtp($testMail, $otpCode);
+        check('Customer verifyOtp succeeds', $verRes['ok'] === true && !empty($verRes['otp_id']));
+        $otpReset = $custAuth->completePasswordResetOtp(
+            (int) ($verRes['otp_id'] ?? 0),
+            (int) ($verRes['customer_id'] ?? 0),
+            'NewCustomer!99',
+            'NewCustomer!99'
+        );
+        check('Customer OTP password reset succeeds', $otpReset['ok'] === true);
+        $reLogin = $custAuth->attemptLogin($testMail, 'NewCustomer!99');
+        check('Customer can log in with reset password via email', $reLogin['ok'] === true);
+    } else {
+        check('OTP code available for verifyOtp verification', false);
+    }
+
+    $custOpts = array_column($custRepo->listActiveLoginAccounts(), 'username');
+    check('Login selector includes default & new customer', in_array('customer', $custOpts, true) && in_array($testUser, $custOpts, true));
+
+    \App\Services\CustomerAuthService::logout();
+    $db->execute('DELETE FROM customers WHERE id = ?', [$newCustId]);
+}
+
+$staffUsernames = array_column($userRepo->listFiltered(['is_active' => 1]), 'username');
+check('Login selector includes admin, manager, accountant, reception, hk_staff',
+    in_array('admin', $staffUsernames, true)
+    && in_array('manager', $staffUsernames, true)
+    && in_array('accountant', $staffUsernames, true)
+    && in_array('reception', $staffUsernames, true)
+    && in_array('hk_staff', $staffUsernames, true)
+);
+check('Staff roles count remains strictly 5', (int) $db->fetchValue('SELECT COUNT(*) FROM roles', [], 0) === 5);
+
+// 8. DashboardRepository customer catalog & live remote orders summary
+echo "\n8. DashboardRepository room catalog & remote order summary\n";
+$dashRepo = new \App\Repositories\DashboardRepository($db);
+$adminSum = $dashRepo->adminSummary();
+check('adminSummary has remote_orders metrics',
+    isset($adminSum['remote_orders']['total'], $adminSum['remote_orders']['pending'], $adminSum['remote_orders']['recent'])
+);
+$roomCatalog = $dashRepo->availableRoomTypesCatalog();
+check('availableRoomTypesCatalog returns room types', count($roomCatalog) >= 1 && isset($roomCatalog[0]['name'], $roomCatalog[0]['base_price']));
+
+// 9. Translations check
+echo "\n9. Translation completeness across en, am, om\n";
+$en = require BASE_PATH . '/translations/en.php';
+$am = require BASE_PATH . '/translations/am.php';
+$om = require BASE_PATH . '/translations/om.php';
+$newKeys = [
+    'nav.remote_orders', 'orders.portal_title', 'orders.place_order',
+    'settings.otp_location_section', 'profile.saved',
+    'auth.quick_select_account', 'customer.register_title', 'customer.dashboard_title',
+    'otp.confirm_password_short',
+];
+foreach ($newKeys as $k) {
+    check("EN has {$k}", !empty($en[$k]));
+    check("AM has {$k}", !empty($am[$k]));
+    check("OM has {$k}", !empty($om[$k]));
+}
+
+echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
+exit($fail > 0 ? 1 : 0);

@@ -141,7 +141,7 @@ final class SettingsService
 
         switch ($key) {
             case 'hotel.name':
-                if ($value === '' || strlen($value) > 60) {
+                if ($value === '' || mb_strlen($value) > 60) {
                     return $this->err($key);
                 }
                 return $this->ok($value);
@@ -150,13 +150,13 @@ final class SettingsService
                 if ($value !== '' && !filter_var($value, FILTER_VALIDATE_EMAIL)) {
                     return $this->err($key);
                 }
-                if (strlen($value) > 120) {
+                if (mb_strlen($value) > 120) {
                     return $this->err($key);
                 }
                 return $this->ok($value);
 
             case 'hotel.phone':
-                if (strlen($value) > 20) {
+                if (mb_strlen($value) > 20) {
                     return $this->err($key);
                 }
                 return $this->ok($value);
@@ -168,7 +168,7 @@ final class SettingsService
                 return $this->ok(strtoupper($value));
 
             case 'currency.symbol':
-                if ($value === '' || strlen($value) > 5) {
+                if ($value === '' || mb_strlen($value) > 5) {
                     return $this->err($key);
                 }
                 return $this->ok($value);
@@ -212,13 +212,13 @@ final class SettingsService
         switch ($type) {
             case 'int':
                 if ($value !== '' && !preg_match('/^-?\d+$/', $value)) {
-                    return $this->err($key);
+                    return $this->err('settings.err_invalid_input');
                 }
                 return $this->ok($value === '' ? '0' : $value);
 
             case 'decimal':
                 if ($value !== '' && !is_numeric($value)) {
-                    return $this->err($key);
+                    return $this->err('settings.err_invalid_input');
                 }
                 return $this->ok($value === '' ? '0' : $value);
 
@@ -232,14 +232,14 @@ final class SettingsService
                 if ($value !== '') {
                     json_decode($value);
                     if (json_last_error() !== JSON_ERROR_NONE) {
-                        return $this->err($key);
+                        return $this->err('settings.err_invalid_input');
                     }
                 }
                 return $this->ok($value);
 
             default:
-                if (strlen($value) > 500) {
-                    return $this->err($key);
+                if (mb_strlen($value) > 500) {
+                    return $this->err('settings.err_invalid_input');
                 }
                 return $this->ok($value);
         }
@@ -250,6 +250,9 @@ final class SettingsService
      */
     private function err(string $key): array
     {
+        if (str_starts_with($key, 'settings.')) {
+            return ['error' => $key, 'value' => ''];
+        }
         $msg = str_contains($key, '.')
             ? ('settings.err_' . str_replace('.', '_', $key))
             : $key;

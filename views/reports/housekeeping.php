@@ -47,24 +47,24 @@ ob_start();
     <!-- Filter bar -->
     <form method="get" action="<?= e(url('/reports/housekeeping')) ?>" class="card card-body shadow-sm mb-3">
         <div class="row g-2 align-items-end">
-            <div class="col-md-3">
+            <div class="col-sm-6 col-lg-2">
                 <label class="form-label small mb-1"><?= e(t('reports.date_from')) ?></label>
                 <input type="date" name="from" class="form-control form-control-sm" value="<?= e($from) ?>">
             </div>
-            <div class="col-md-3">
+            <div class="col-sm-6 col-lg-2">
                 <label class="form-label small mb-1"><?= e(t('reports.date_to')) ?></label>
                 <input type="date" name="to" class="form-control form-control-sm" value="<?= e($to) ?>">
             </div>
-            <div class="col-md-4">
-                <label class="form-label small mb-1 d-block">&nbsp;</label>
-                <div class="btn-group btn-group-sm w-100" role="group">
-                    <a href="?from=<?= e(date('Y-m-d')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_today')) ?></a>
-                    <a href="?from=<?= e(date('Y-m-d', strtotime('-6 days'))) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_week')) ?></a>
-                    <a href="?from=<?= e(date('Y-m-01')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_month')) ?></a>
-                    <a href="?from=<?= e(date('Y-01-01')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-outline-secondary"><?= e(t('reports.preset_ytd')) ?></a>
+            <div class="col-lg-6">
+                <label class="form-label small mb-1 d-none d-lg-block">&nbsp;</label>
+                <div class="btn-group-wrap w-100" role="group">
+                    <a href="?from=<?= e(date('Y-m-d')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-sm btn-outline-secondary flex-fill"><?= e(t('reports.preset_today')) ?></a>
+                    <a href="?from=<?= e(date('Y-m-d', strtotime('-6 days'))) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-sm btn-outline-secondary flex-fill"><?= e(t('reports.preset_week')) ?></a>
+                    <a href="?from=<?= e(date('Y-m-01')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-sm btn-outline-secondary flex-fill"><?= e(t('reports.preset_month')) ?></a>
+                    <a href="?from=<?= e(date('Y-01-01')) ?>&to=<?= e(date('Y-m-d')) ?>" class="btn btn-sm btn-outline-secondary flex-fill"><?= e(t('reports.preset_ytd')) ?></a>
                 </div>
             </div>
-            <div class="col-md-2 d-grid">
+            <div class="col-lg-2 d-grid">
                 <button type="submit" class="btn btn-primary btn-sm">
                     <i class="bi bi-search me-1"></i><?= e(t('reports.generate')) ?>
                 </button>

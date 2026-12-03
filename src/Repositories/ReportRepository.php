@@ -294,18 +294,22 @@ final class ReportRepository
             "SELECT d.day,
                     COUNT(DISTINCT r.room_id) AS occupied
                FROM (
-                    SELECT DATE_ADD(?, INTERVAL n DAY) AS day
+                    SELECT DATE_ADD(?, INTERVAL seq.n DAY) AS day
                       FROM (
-                           SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
-                           UNION ALL SELECT 4 UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7
-                           UNION ALL SELECT 8 UNION ALL SELECT 9 UNION ALL SELECT 10 UNION ALL SELECT 11
-                           UNION ALL SELECT 12 UNION ALL SELECT 13 UNION ALL SELECT 14 UNION ALL SELECT 15
-                           UNION ALL SELECT 16 UNION ALL SELECT 17 UNION ALL SELECT 18 UNION ALL SELECT 19
-                           UNION ALL SELECT 20 UNION ALL SELECT 21 UNION ALL SELECT 22 UNION ALL SELECT 23
-                           UNION ALL SELECT 24 UNION ALL SELECT 25 UNION ALL SELECT 26 UNION ALL SELECT 27
-                           UNION ALL SELECT 28 UNION ALL SELECT 29 UNION ALL SELECT 30 UNION ALL SELECT 31
-                      ) days
-                     WHERE DATE_ADD(?, INTERVAL n DAY) <= ?
+                           SELECT a.n + (10 * b.n) + (100 * c.n) AS n
+                             FROM (
+                                  SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+                                  UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+                             ) a
+                             CROSS JOIN (
+                                  SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3 UNION ALL SELECT 4
+                                  UNION ALL SELECT 5 UNION ALL SELECT 6 UNION ALL SELECT 7 UNION ALL SELECT 8 UNION ALL SELECT 9
+                             ) b
+                             CROSS JOIN (
+                                  SELECT 0 AS n UNION ALL SELECT 1 UNION ALL SELECT 2 UNION ALL SELECT 3
+                             ) c
+                      ) seq
+                     WHERE DATE_ADD(?, INTERVAL seq.n DAY) <= ?
                ) d
                LEFT JOIN reservations r
                  ON d.day >= r.check_in_date

@@ -136,7 +136,7 @@ final class RoomTransferService
                 if ((string) $newRoom['status'] !== 'available') {
                     throw new RoomTransferException('room_not_available', $reservationId);
                 }
-                if ((string) $newRoom['housekeeping_status'] !== 'clean') {
+                if (!in_array((string) $newRoom['housekeeping_status'], ['clean', 'inspected'], true)) {
                     throw new RoomTransferException('room_dirty', $reservationId);
                 }
 
@@ -301,7 +301,7 @@ final class RoomTransferService
                JOIN room_types rt ON rt.id = r.room_type_id
               WHERE r.is_active = 1
                 AND r.status = 'available'
-                AND r.housekeeping_status = 'clean'
+                AND r.housekeeping_status IN ('clean', 'inspected')
                 AND r.id <> ?
               ORDER BY CAST(r.room_number AS UNSIGNED), r.room_number ASC",
             [$currentRoomId]

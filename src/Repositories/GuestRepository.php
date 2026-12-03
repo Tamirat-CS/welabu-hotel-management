@@ -220,6 +220,7 @@ final class GuestRepository extends Repository
                FROM guests g
                LEFT JOIN users c ON c.id = g.created_by
               WHERE g.id = ?
+                AND g.deleted_at IS NULL
               LIMIT 1',
             [$id]
         );

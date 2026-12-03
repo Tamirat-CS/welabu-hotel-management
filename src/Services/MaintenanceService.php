@@ -208,7 +208,7 @@ final class MaintenanceService
      *
      * @return array{ok:bool,errors:array<string,string>}
      */
-    public function resolve(int $id, int $resolverId): array
+    public function resolve(int $id, int $resolverId, ?string $note = null): array
     {
         $report = $this->reports->findById($id);
         if ($report === null) {
@@ -219,16 +219,28 @@ final class MaintenanceService
             return ['ok' => false, 'errors' => ['_global' => t('maintenance.invalid_transition')]];
         }
 
+        $cleanNote = trim((string) $note);
+        if ($cleanNote !== '') {
+            $newDescription = (string) $report['description']
+                . "\n\n[Resolved by {$resolverId}]: {$cleanNote}";
+            $this->db->execute(
+                'UPDATE maintenance_reports SET description = ? WHERE id = ?',
+                [$newDescription, $id]
+            );
+        }
+
         $this->reports->resolve($id, $resolverId);
 
         $this->reevaluateRoomStatus((int) $report['room_id']);
 
+        $auditDesc = "Resolved maintenance report #{$id}"
+            . ($cleanNote !== '' ? ": {$cleanNote}" : '');
         $this->audit->log(
             $resolverId,
             'maintenance',
             'maintenance.resolve',
             $id,
-            "Resolved maintenance report #{$id}"
+            $auditDesc
         );
 
         return ['ok' => true, 'errors' => []];

@@ -53,7 +53,7 @@ ob_start();
     <?php endif; ?>
 
     <p class="error-footer-text">
-        <?= e(config('app.name')) ?>
+        <?= e(function_exists('setting') ? (string) setting('hotel.name', config('app.name', 'Welabu Hotel')) : config('app.name', 'Welabu Hotel')) ?>
     </p>
 
 </div>

@@ -325,6 +325,33 @@ final class ReservationRepository extends Repository
         );
     }
 
+    /**
+     * Recent and active reservations for a given room, with guest names.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function forRoom(int $roomId, int $limit = 15): array
+    {
+        return $this->db->fetchAll(
+            "SELECT r.*,
+                    TRIM(CONCAT_WS(' ', NULLIF(g.given_name, ''), NULLIF(g.father_name, ''))) AS guest_name,
+                    g.phone AS guest_phone
+               FROM reservations r
+               JOIN guests g ON g.id = r.guest_id
+              WHERE r.room_id = ?
+              ORDER BY
+                CASE r.status
+                    WHEN 'checked_in' THEN 1
+                    WHEN 'confirmed'  THEN 2
+                    WHEN 'pending'    THEN 3
+                    ELSE 4
+                END,
+                r.check_in_date DESC
+              LIMIT " . (int) $limit,
+            [$roomId]
+        );
+    }
+
     // -----------------------------------------------------------------
     // Aggregates
     // -----------------------------------------------------------------

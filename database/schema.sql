@@ -489,9 +489,26 @@ CREATE TABLE `maintenance_reports` (
 -- 9. NOTIFICATIONS & AUDIT
 -- =====================================================================
 
+DROP TABLE IF EXISTS `password_reset_otps`;
 DROP TABLE IF EXISTS `notifications`;
 DROP TABLE IF EXISTS `audit_logs`;
 DROP TABLE IF EXISTS `login_attempts`;
+
+CREATE TABLE `password_reset_otps` (
+  `id`            BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`       BIGINT UNSIGNED NOT NULL,
+  `email`         VARCHAR(120)    NOT NULL,
+  `otp_hash`      VARCHAR(255)    NOT NULL,
+  `expires_at`    DATETIME        NOT NULL,
+  `attempts`      INT             NOT NULL DEFAULT 0,
+  `used_at`       DATETIME        NULL,
+  `ip_address`    VARCHAR(45)     NULL,
+  `created_at`    TIMESTAMP       NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_pro_user_active` (`user_id`, `used_at`, `expires_at`),
+  KEY `idx_pro_email` (`email`),
+  CONSTRAINT `fk_pro_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 CREATE TABLE `notifications` (
   `id`         BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
@@ -532,6 +549,152 @@ CREATE TABLE `login_attempts` (
   PRIMARY KEY (`id`),
   KEY `idx_la_username_time` (`username`, `attempted_at`),
   KEY `idx_la_ip_time`       (`ip_address`, `attempted_at`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `room_transfers` (
+  `id`             BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `reservation_id` BIGINT(20) UNSIGNED NOT NULL,
+  `from_room_id`   BIGINT(20) UNSIGNED NOT NULL,
+  `to_room_id`     BIGINT(20) UNSIGNED NOT NULL,
+  `from_rate`      DECIMAL(12,2) NOT NULL,
+  `to_rate`        DECIMAL(12,2) NOT NULL,
+  `price_delta`    DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `reason`         VARCHAR(255) NOT NULL,
+  `transferred_by` BIGINT(20) UNSIGNED NOT NULL,
+  `transferred_at` DATETIME NOT NULL,
+  `created_at`     TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_rt_res`  (`reservation_id`),
+  KEY `idx_rt_from` (`from_room_id`),
+  KEY `idx_rt_to`   (`to_room_id`),
+  KEY `idx_rt_at`   (`transferred_at`),
+  CONSTRAINT `fk_rt_reservation` FOREIGN KEY (`reservation_id`) REFERENCES `reservations`(`id`) ON DELETE CASCADE,
+  CONSTRAINT `fk_rt_from`        FOREIGN KEY (`from_room_id`)   REFERENCES `rooms`(`id`)        ON DELETE RESTRICT,
+  CONSTRAINT `fk_rt_to`          FOREIGN KEY (`to_room_id`)     REFERENCES `rooms`(`id`)        ON DELETE RESTRICT,
+  CONSTRAINT `fk_rt_user`        FOREIGN KEY (`transferred_by`) REFERENCES `users`(`id`)        ON DELETE RESTRICT
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- PASSWORD RESET OTPs (Email OTP flow)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `password_reset_otps` (
+  `id`         BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `user_id`    BIGINT(20) UNSIGNED NOT NULL,
+  `email`      VARCHAR(120) NOT NULL,
+  `otp_hash`   VARCHAR(255) NOT NULL,
+  `expires_at` DATETIME NOT NULL,
+  `attempts`   INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  `used_at`    DATETIME NULL DEFAULT NULL,
+  `ip_address` VARCHAR(45) NULL DEFAULT NULL,
+  `created_at` TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_otp_user`    (`user_id`),
+  KEY `idx_otp_email`   (`email`),
+  KEY `idx_otp_expires` (`expires_at`),
+  CONSTRAINT `fk_otp_user` FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- EXTENDED HOTEL SERVICE CONFIGS (Mail/OTP, Payment Accounts, GPS)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `hotel_service_configs` (
+  `config_key`   VARCHAR(80)  NOT NULL,
+  `config_value` TEXT         NULL,
+  `updated_by`   BIGINT UNSIGNED NULL,
+  `updated_at`   TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`config_key`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- CUSTOMER PORTAL ACCOUNTS & CUSTOMER EMAIL OTPs
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `customers` (
+  `id`             BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `username`       VARCHAR(50)  NOT NULL,
+  `email`          VARCHAR(120) NOT NULL,
+  `phone`          VARCHAR(25)  NOT NULL,
+  `full_name`      VARCHAR(120) NOT NULL,
+  `password_hash`  VARCHAR(255) NOT NULL,
+  `preferred_lang` CHAR(2)      NOT NULL DEFAULT 'en',
+  `is_active`      TINYINT(1)   NOT NULL DEFAULT 1,
+  `last_login_at`  DATETIME     NULL,
+  `created_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`     TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_customers_username` (`username`),
+  UNIQUE KEY `uq_customers_email`    (`email`),
+  KEY `idx_customers_phone` (`phone`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `customer_password_reset_otps` (
+  `id`          BIGINT(20) UNSIGNED NOT NULL AUTO_INCREMENT,
+  `customer_id` BIGINT(20) UNSIGNED NOT NULL,
+  `email`       VARCHAR(120) NOT NULL,
+  `otp_hash`    VARCHAR(255) NOT NULL,
+  `expires_at`  DATETIME NOT NULL,
+  `attempts`    INT(10) UNSIGNED NOT NULL DEFAULT 0,
+  `used_at`     DATETIME NULL DEFAULT NULL,
+  `ip_address`  VARCHAR(45) NULL DEFAULT NULL,
+  `created_at`  TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_cotp_cust`    (`customer_id`),
+  KEY `idx_cotp_email`   (`email`),
+  KEY `idx_cotp_expires` (`expires_at`),
+  CONSTRAINT `fk_cotp_cust` FOREIGN KEY (`customer_id`) REFERENCES `customers`(`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+-- ---------------------------------------------------------------------
+-- REMOTE ORDERS & LOCATION-BASED DELIVERY (Tulu Bolo / Asgori-Waliso)
+-- ---------------------------------------------------------------------
+CREATE TABLE IF NOT EXISTS `remote_orders` (
+  `id`                BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `customer_id`       BIGINT UNSIGNED NULL,
+  `order_no`          VARCHAR(32)  NOT NULL,
+  `customer_name`     VARCHAR(120) NOT NULL,
+  `customer_phone`    VARCHAR(25)  NOT NULL,
+  `customer_email`    VARCHAR(120) NULL,
+  `service_mode`      ENUM('pickup','tulu_bolo_delivery','corridor_delivery') NOT NULL DEFAULT 'tulu_bolo_delivery',
+  `corridor_point`    VARCHAR(80)  NULL,
+  `delivery_address`  VARCHAR(255) NULL,
+  `customer_lat`      DECIMAL(10,7) NULL,
+  `customer_lng`      DECIMAL(10,7) NULL,
+  `distance_km`       DECIMAL(8,2)  NULL,
+  `delivery_zone`     VARCHAR(80)  NULL,
+  `payment_method`    ENUM('cbe','telebirr') NOT NULL,
+  `payment_account`   VARCHAR(40)  NOT NULL,
+  `payment_reference` VARCHAR(80)  NULL,
+  `screenshot_path`   VARCHAR(255) NOT NULL,
+  `subtotal`          DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `delivery_fee`      DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `total_amount`      DECIMAL(12,2) NOT NULL DEFAULT 0.00,
+  `notes`             TEXT         NULL,
+  `status`            ENUM('pending_verification','verified','preparing','out_for_delivery','delivered','rejected','cancelled') NOT NULL DEFAULT 'pending_verification',
+  `verified_by`       BIGINT UNSIGNED NULL,
+  `verified_at`       DATETIME     NULL,
+  `rejection_reason`  VARCHAR(255) NULL,
+  `created_at`        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  `updated_at`        TIMESTAMP    NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_remote_orders_no` (`order_no`),
+  KEY `idx_ro_status` (`status`),
+  KEY `idx_ro_phone`  (`customer_phone`),
+  KEY `idx_ro_created`(`created_at`),
+  CONSTRAINT `fk_ro_verified_by` FOREIGN KEY (`verified_by`) REFERENCES `users`(`id`) ON DELETE SET NULL ON UPDATE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+
+CREATE TABLE IF NOT EXISTS `remote_order_items` (
+  `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
+  `remote_order_id` BIGINT UNSIGNED NOT NULL,
+  `service_id`      BIGINT UNSIGNED NULL,
+  `item_name`       VARCHAR(120) NOT NULL,
+  `unit_price`      DECIMAL(12,2) NOT NULL,
+  `quantity`        INT UNSIGNED NOT NULL DEFAULT 1,
+  `line_total`      DECIMAL(12,2) NOT NULL,
+  `created_at`      TIMESTAMP NOT NULL DEFAULT CURRENT_TIMESTAMP,
+  PRIMARY KEY (`id`),
+  KEY `idx_roi_order` (`remote_order_id`),
+  CONSTRAINT `fk_roi_order`   FOREIGN KEY (`remote_order_id`) REFERENCES `remote_orders`(`id`) ON DELETE CASCADE ON UPDATE CASCADE,
+  CONSTRAINT `fk_roi_service` FOREIGN KEY (`service_id`)      REFERENCES `services`(`id`)      ON DELETE SET NULL ON UPDATE CASCADE
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
 
 SET FOREIGN_KEY_CHECKS = 1;

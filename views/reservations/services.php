@@ -38,13 +38,6 @@ ob_start();
     </a>
 </div>
 
-<?php if (has_flash('success')): ?>
-    <div class="alert alert-success"><?= e((string) flash('success')) ?></div>
-<?php endif; ?>
-<?php if (has_flash('error')): ?>
-    <div class="alert alert-danger"><?= e((string) flash('error')) ?></div>
-<?php endif; ?>
-
 <!-- Attach form -->
 <?php if ($canAttach): ?>
 <div class="card border-0 shadow-sm mb-3">

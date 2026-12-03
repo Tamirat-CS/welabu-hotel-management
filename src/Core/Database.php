@@ -58,6 +58,10 @@ final class Database
             $config['charset']
         );
 
+        $initCmdAttr = class_exists(\Pdo\Mysql::class)
+            ? \Pdo\Mysql::ATTR_INIT_COMMAND
+            : PDO::MYSQL_ATTR_INIT_COMMAND;
+
         $options = [
             // Throw exceptions on errors (never silently return false)
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
@@ -74,9 +78,26 @@ final class Database
             PDO::ATTR_PERSISTENT         => false,
 
             // Set session timezone and charset at connect time.
-            PDO::MYSQL_ATTR_INIT_COMMAND =>
+            $initCmdAttr =>
                 "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '+03:00'",
         ];
+
+        // Optional TLS/SSL CA certificate for remote/public cloud MySQL databases
+        $sslCa = trim((string) ($config['ssl_ca'] ?? ''));
+        if ($sslCa !== '' && is_file($sslCa)) {
+            $sslCaAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_CA')
+                ? \Pdo\Mysql::ATTR_SSL_CA
+                : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
+            $sslVerifyAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+                ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT
+                : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : null);
+            if ($sslCaAttr !== null) {
+                $options[$sslCaAttr] = $sslCa;
+            }
+            if ($sslVerifyAttr !== null) {
+                $options[$sslVerifyAttr] = (bool) ($config['ssl_verify'] ?? true);
+            }
+        }
 
         try {
             $this->pdo = new PDO($dsn, $config['user'], $config['pass'], $options);
