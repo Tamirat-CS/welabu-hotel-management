@@ -43,6 +43,7 @@ $content   = $content ?? '';
     <meta name="description" content="<?= e($pageDesc) ?>">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="theme-color" content="#0b6e3a">
+    <?php require BASE_PATH . '/views/partials/pwa_head.php'; ?>
 
     <title><?= e($pageTitle) ?></title>
 
@@ -101,6 +102,9 @@ $content   = $content ?? '';
 
     <footer class="minimal-footer">
         <div class="container">
+            <button type="button" id="pwaInstallBtn" class="btn btn-xs btn-warning pwa-install-btn d-none me-2">
+                <i class="bi bi-phone-fill"></i><span>Install Welabu App</span>
+            </button>
             <span>&copy; <?= date('Y') ?> <?= e($appName) ?></span>
             <span class="sep">&middot;</span>
             <span><?= e(t('app.footer')) ?></span>

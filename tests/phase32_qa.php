@@ -336,5 +336,50 @@ foreach ($newKeys as $k) {
     check("OM has {$k}", !empty($om[$k]));
 }
 
+// 10. OOP Domain Models (App\Models\*) & PWA App Assets
+echo "\n10. App OOP Domain Models & PWA App Icons/Controller\n";
+$uModel = \App\Models\User::fromRow([
+    'id' => 1, 'username' => 'admin', 'full_name' => 'Admin', 'email' => 'a@b.c',
+    'phone' => '0911', 'role_code' => 'admin', 'role_name' => 'Administrator',
+    'password_hash' => 'secret_hash', 'is_active' => 1,
+]);
+$uPub = $uModel->toPublicArray();
+check('User model strips password_hash', !array_key_exists('password_hash', $uPub) && $uPub['account_type'] === 'staff');
+
+$cModel = \App\Models\Customer::fromRow([
+    'id' => 2, 'username' => 'customer', 'full_name' => 'Guest', 'email' => 'c@b.c',
+    'phone' => '0922', 'password_hash' => 'secret_hash', 'is_active' => 1,
+]);
+$cPub = $cModel->toPublicArray();
+check('Customer model strips password_hash', !array_key_exists('password_hash', $cPub) && $cPub['account_type'] === 'customer');
+
+$rModel = \App\Models\Room::fromRow([
+    'id' => 10, 'room_number' => '101', 'floor_id' => 1, 'room_type_name' => 'Single',
+    'base_price' => 1200, 'status' => 'available', 'housekeeping_status' => 'clean',
+]);
+check('Room model isBookable works', $rModel->isBookable() === true && $rModel->toPublicArray()['room_number'] === '101');
+
+$resModel = \App\Models\Reservation::fromRow([
+    'id' => 5, 'reservation_no' => 'RES-1', 'guest_name' => 'Abebe', 'room_number' => '101',
+    'check_in_date' => '2026-12-10', 'check_out_date' => '2026-12-12', 'status' => 'confirmed', 'total_amount' => 2400,
+]);
+check('Reservation model serializes cleanly', $resModel->toPublicArray()['reservation_no'] === 'RES-1');
+
+$roModel = \App\Models\RemoteOrder::fromRow([
+    'id' => 7, 'order_no' => 'ORD-1', 'status' => 'out_for_delivery', 'screenshot_path' => 'pay.pdf',
+]);
+check('RemoteOrder model progress & receipt_type', $roModel->progressPercent() === 85 && $roModel->toPublicArray()['receipt_type'] === 'pdf');
+
+$svcModel = \App\Models\HotelServiceItem::fromRow(['id' => 3, 'code' => 'TIBS', 'name' => 'Tibs', 'price' => 480, 'is_active' => 1]);
+check('HotelServiceItem model serializes cleanly', $svcModel->toPublicArray()['code'] === 'TIBS');
+
+check('ApiController class autoloadable', class_exists(\App\Controllers\ApiController::class));
+check('PWA icon-192.png & icon-512.png & app-icon.svg exist',
+    is_file(BASE_PATH . '/public/assets/images/icon-192.png')
+    && is_file(BASE_PATH . '/public/assets/images/icon-512.png')
+    && is_file(BASE_PATH . '/public/assets/images/app-icon.svg')
+);
+check('Offline view file exists', is_file(BASE_PATH . '/views/errors/offline.php'));
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

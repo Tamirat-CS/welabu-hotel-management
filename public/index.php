@@ -134,6 +134,113 @@ if ($method === 'GET' && !empty($_GET['lang']) && is_string($_GET['lang'])) {
 // ---------------------------------------------------------
 try {
 
+    // --- PWA App Manifest, Service Worker & Offline Fallback ---
+    if ($method === 'GET' && ($path === '/manifest.webmanifest' || $path === '/manifest.json')) {
+        $hotelName = (string) setting('hotel.name', 'Welabu Hotel');
+        $manifest  = [
+            'id'               => url('/'),
+            'name'             => $hotelName . ' — Tulu Bolo App',
+            'short_name'       => 'Welabu Hotel',
+            'description'      => 'Welabu Hotel Management System, Customer Ordering, GPS Delivery & Live Tracking (Tulu Bolo).',
+            'start_url'        => url('/login'),
+            'scope'            => rtrim(url('/'), '/') . '/',
+            'display'          => 'standalone',
+            'orientation'      => 'any',
+            'background_color' => '#063d20',
+            'theme_color'      => '#0b6e3a',
+            'categories'       => ['business', 'hospitality', 'food'],
+            'icons'            => [
+                ['src' => asset('images/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any maskable'],
+                ['src' => asset('images/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
+                ['src' => asset('images/app-icon.svg'), 'sizes' => 'any',     'type' => 'image/svg+xml', 'purpose' => 'any'],
+            ],
+            'shortcuts'        => [
+                ['name' => 'Order Online & Delivery', 'short_name' => 'Order', 'url' => url('/order')],
+                ['name' => 'Track Order',             'short_name' => 'Track', 'url' => url('/order/track')],
+                ['name' => 'Staff & Customer Login',  'short_name' => 'Login', 'url' => url('/login')],
+            ],
+        ];
+        header('Content-Type: application/manifest+json; charset=utf-8');
+        echo json_encode($manifest, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT);
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/sw.js') {
+        $scopePath  = rtrim(url('/'), '/') . '/';
+        $offlineUrl = url('/offline');
+        $precache   = [
+            $offlineUrl,
+            asset('css/app.css'),
+            asset('js/app.js'),
+            asset('images/icon-192.png'),
+            asset('images/icon-512.png'),
+        ];
+        header('Content-Type: application/javascript; charset=utf-8');
+        header('Service-Worker-Allowed: ' . $scopePath);
+        header('Cache-Control: no-cache');
+        echo "const CACHE_NAME = 'welabu-app-v1';\n";
+        echo 'const PRECACHE_URLS = ' . json_encode($precache, JSON_UNESCAPED_SLASHES) . ";\n";
+        echo 'const OFFLINE_URL = ' . json_encode($offlineUrl, JSON_UNESCAPED_SLASHES) . ";\n";
+        echo <<<'JS'
+self.addEventListener('install', (event) => {
+  event.waitUntil(
+    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+  );
+});
+self.addEventListener('activate', (event) => {
+  event.waitUntil(
+    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+  );
+});
+self.addEventListener('fetch', (event) => {
+  const req = event.request;
+  if (req.method !== 'GET') return;
+  const url = new URL(req.url);
+  if (url.origin !== self.location.origin) return;
+  if (req.mode === 'navigate') {
+    event.respondWith(
+      fetch(req).catch(() => caches.match(OFFLINE_URL))
+    );
+    return;
+  }
+  if (url.pathname.includes('/assets/')) {
+    event.respondWith(
+      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
+        if (res.ok) {
+          const copy = res.clone();
+          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+        }
+        return res;
+      }))
+    );
+  }
+});
+JS;
+        exit;
+    }
+
+    if ($method === 'GET' && $path === '/offline') {
+        require BASE_PATH . '/views/errors/offline.php';
+        exit;
+    }
+
+    // --- JSON REST API Endpoints (for PWA App Shell & Mobile Clients) ---
+    if ($method === 'GET' && $path === '/api/app/bootstrap') {
+        (new \App\Controllers\ApiController())->bootstrap();
+    }
+    if ($method === 'GET' && $path === '/api/dashboard') {
+        (new \App\Controllers\ApiController())->dashboard();
+    }
+    if ($method === 'GET' && $path === '/api/rooms') {
+        (new \App\Controllers\ApiController())->rooms();
+    }
+    if ($method === 'GET' && $path === '/api/orders') {
+        (new \App\Controllers\ApiController())->orders();
+    }
+    if ($method === 'GET' && $path === '/api/orders/track') {
+        (new \App\Controllers\ApiController())->trackOrder();
+    }
+
     // --- GET /health/db — dev-only ----------------------------
     if ($method === 'GET' && $path === '/health/db') {
         if (!$isDebug) {

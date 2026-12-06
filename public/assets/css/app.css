@@ -2976,3 +2976,81 @@ body.layout-minimal {
         transition-duration: 0.01ms !important;
     }
 }
+
+/* =========================================================================
+   Installable Mobile / Desktop App Shell (PWA Dock & Install Prompt)
+   ========================================================================= */
+.pwa-install-btn {
+    animation: wbPulseSoft 3s ease-in-out infinite;
+    border-radius: 999px !important;
+}
+
+.app-bottom-nav {
+    display: none;
+}
+
+@media (max-width: 768px) {
+    .app-bottom-nav {
+        display: flex;
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 1035;
+        background: rgba(255, 255, 255, 0.94);
+        backdrop-filter: blur(12px);
+        -webkit-backdrop-filter: blur(12px);
+        border-top: 2px solid rgba(11, 110, 58, 0.22);
+        box-shadow: 0 -8px 24px rgba(5, 47, 24, 0.12);
+        padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+        justify-content: space-around;
+        align-items: center;
+        gap: 4px;
+    }
+
+    .app-bottom-item {
+        flex: 1 1 0;
+        min-width: 0;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        gap: 2px;
+        padding: 6px 4px;
+        border-radius: 10px;
+        color: var(--text-muted);
+        text-decoration: none;
+        font-size: 0.7rem;
+        font-weight: 700;
+        transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
+    }
+
+    .app-bottom-item i {
+        font-size: 1.15rem;
+        line-height: 1;
+    }
+
+    .app-bottom-item span {
+        max-width: 100%;
+        white-space: nowrap;
+        overflow: hidden;
+        text-overflow: ellipsis;
+    }
+
+    .app-bottom-item.is-active {
+        color: var(--brand-green);
+        background: linear-gradient(135deg, rgba(11, 110, 58, 0.12), rgba(212, 160, 23, 0.14));
+        transform: translateY(-1px);
+    }
+
+    body.layout-app .app-footer,
+    body.page-customer-portal .app-footer {
+        padding-bottom: calc(84px + env(safe-area-inset-bottom, 0px));
+    }
+}
+
+@media (display-mode: standalone) {
+    .pwa-install-btn {
+        display: none !important;
+    }
+}

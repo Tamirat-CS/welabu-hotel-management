@@ -99,6 +99,7 @@ $groupTitles = [
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="theme-color" content="#0b6e3a">
+    <?php require BASE_PATH . '/views/partials/pwa_head.php'; ?>
 
     <title><?= e($pageTitle) ?></title>
 
@@ -181,6 +182,11 @@ $groupTitles = [
             </div>
 
             <div class="topbar-actions">
+
+                <button type="button" id="pwaInstallBtn" class="btn btn-sm btn-warning pwa-install-btn d-none" title="Install Welabu Hotel App">
+                    <i class="bi bi-phone-fill"></i>
+                    <span class="d-none d-sm-inline">Install App</span>
+                </button>
 
                 <div class="dropdown">
                     <button class="btn btn-sm btn-light dropdown-toggle" type="button"
@@ -280,6 +286,33 @@ $groupTitles = [
 
 <div class="sidebar-backdrop" aria-hidden="true"
      onclick="document.getElementById('appSidebar').classList.remove('open')"></div>
+
+<nav class="app-bottom-nav" aria-label="Mobile App Navigation">
+    <a href="<?= e(url('/dashboard')) ?>" class="app-bottom-item <?= $activeNav === 'dashboard' ? 'is-active' : '' ?>">
+        <i class="bi bi-speedometer2"></i><span><?= e(t('nav.dashboard')) ?></span>
+    </a>
+    <?php if (Auth::can('remote_orders.view')): ?>
+        <a href="<?= e(url('/remote-orders')) ?>" class="app-bottom-item <?= $activeNav === 'remote_orders' ? 'is-active' : '' ?>">
+            <i class="bi bi-bag-heart-fill"></i><span><?= e(t('nav.remote_orders')) ?></span>
+        </a>
+    <?php elseif (Auth::can('housekeeping.view')): ?>
+        <a href="<?= e(url('/housekeeping/my-tasks')) ?>" class="app-bottom-item <?= $activeNav === 'my_tasks' ? 'is-active' : '' ?>">
+            <i class="bi bi-check2-square"></i><span><?= e(t('nav.my_tasks')) ?></span>
+        </a>
+    <?php endif; ?>
+    <?php if (Auth::can('reservations.view')): ?>
+        <a href="<?= e(url('/reservations')) ?>" class="app-bottom-item <?= $activeNav === 'reservations' ? 'is-active' : '' ?>">
+            <i class="bi bi-calendar-check"></i><span><?= e(t('nav.reservations')) ?></span>
+        </a>
+    <?php elseif (Auth::can('rooms.view')): ?>
+        <a href="<?= e(url('/rooms')) ?>" class="app-bottom-item <?= $activeNav === 'rooms' ? 'is-active' : '' ?>">
+            <i class="bi bi-door-open"></i><span><?= e(t('nav.rooms')) ?></span>
+        </a>
+    <?php endif; ?>
+    <a href="<?= e(url('/profile')) ?>" class="app-bottom-item <?= $activeNav === 'profile' ? 'is-active' : '' ?>">
+        <i class="bi bi-person-circle"></i><span><?= e(t('nav.profile')) ?></span>
+    </a>
+</nav>
 
 <script
     src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"

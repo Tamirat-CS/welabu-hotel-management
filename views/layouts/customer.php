@@ -32,6 +32,7 @@ $currentLang = Translator::current();
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <meta name="csrf-token" content="<?= e(csrf_token()) ?>">
     <meta name="theme-color" content="#0b6e3a">
+    <?php require BASE_PATH . '/views/partials/pwa_head.php'; ?>
     <title><?= e($pageTitle) ?></title>
 
     <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -57,6 +58,9 @@ $currentLang = Translator::current();
         </a>
 
         <div class="d-flex align-items-center gap-2 flex-wrap">
+            <button type="button" id="pwaInstallBtn" class="btn btn-sm btn-warning pwa-install-btn d-none">
+                <i class="bi bi-phone-fill"></i><span>Install App</span>
+            </button>
             <a href="<?= e(url('/customer/dashboard')) ?>"
                class="btn btn-sm <?= $activeTab === 'dashboard' ? 'btn-warning text-dark' : 'btn-outline-light' ?>">
                 <i class="bi bi-speedometer2 me-1"></i><?= e(t('nav.dashboard')) ?>
@@ -130,7 +134,23 @@ $currentLang = Translator::current();
     </div>
 </footer>
 
+<nav class="app-bottom-nav" aria-label="Customer App Navigation">
+    <a href="<?= e(url('/customer/dashboard')) ?>" class="app-bottom-item <?= $activeTab === 'dashboard' ? 'is-active' : '' ?>">
+        <i class="bi bi-speedometer2"></i><span><?= e(t('nav.dashboard')) ?></span>
+    </a>
+    <a href="<?= e(url('/order')) ?>" class="app-bottom-item <?= $activeTab === 'order' ? 'is-active' : '' ?>">
+        <i class="bi bi-bag-heart-fill"></i><span><?= e(t('orders.new_order')) ?></span>
+    </a>
+    <a href="<?= e(url('/order/track')) ?>" class="app-bottom-item <?= $activeTab === 'track' ? 'is-active' : '' ?>">
+        <i class="bi bi-truck"></i><span><?= e(t('orders.track_order')) ?></span>
+    </a>
+    <a href="<?= e(url('/customer/profile')) ?>" class="app-bottom-item <?= $activeTab === 'profile' ? 'is-active' : '' ?>">
+        <i class="bi bi-person-circle"></i><span><?= e(t('nav.profile')) ?></span>
+    </a>
+</nav>
+
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="<?= e(asset('js/app.js')) ?>" defer></script>
 </body>
 </html>
