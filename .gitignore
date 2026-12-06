@@ -53,6 +53,8 @@ package-lock.json
 *.sql.gz
 *.sql.zip
 /database/welabu_hotel_complete_dump.sql
+/database/*_tidb.sql
+/database/*_dump.sql
 /backups/
 
 # ---------- PHPUnit / test artifacts ----------

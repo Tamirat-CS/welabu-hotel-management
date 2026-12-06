@@ -71,20 +71,27 @@ if ($dbUrl !== '' && ($parsedDb = parse_url($dbUrl)) !== false && !empty($parsed
     if (!empty($parsedDb['path'])) {
         $dbName = ltrim((string) $parsedDb['path'], '/');
     }
-    if (!empty($parsedDb['query']) && $dbSslCa === '') {
+    $needSsl = false;
+    if (!empty($parsedDb['query'])) {
         parse_str((string) $parsedDb['query'], $dbQuery);
         $sslMode = strtolower((string) ($dbQuery['ssl-mode'] ?? $dbQuery['sslmode'] ?? $dbQuery['ssl'] ?? ''));
-        if (in_array($sslMode, ['required', 'require', 'verify_ca', 'verify_identity', 'true', '1'], true)) {
-            foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
-                if (is_file($sysCa)) {
-                    $dbSslCa = $sysCa;
-                    break;
-                }
-            }
-            if (in_array($sslMode, ['required', 'require', 'true', '1'], true)) {
-                $dbSslVerify = false;
+        if (in_array($sslMode, ['required', 'require', 'verify_ca', 'verify_identity', 'true', '1'], true)
+            || str_contains($sslMode, 'rejectunauthorized')) {
+            $needSsl = true;
+        }
+    }
+    $hostLower = strtolower($dbHost);
+    if (str_ends_with($hostLower, '.tidbcloud.com') || str_ends_with($hostLower, '.aivencloud.com') || str_ends_with($hostLower, '.psdb.cloud')) {
+        $needSsl = true;
+    }
+    if ($needSsl && $dbSslCa === '') {
+        foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/cert.pem', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
+            if (is_file($sysCa)) {
+                $dbSslCa = $sysCa;
+                break;
             }
         }
+        $dbSslVerify = false;
     }
 }
 
