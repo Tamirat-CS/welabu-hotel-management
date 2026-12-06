@@ -35,7 +35,7 @@ final class SchemaBootstrap
         if ($dbConfig !== null) {
             $cacheDir = (defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 2) . '/storage') . '/cache';
             if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
-                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v3');
+                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v4');
                 $flagFile = $cacheDir . '/schema_ready_' . $sig . '.flag';
             }
         }
@@ -56,7 +56,8 @@ final class SchemaBootstrap
                 [],
                 0
             );
-            if ($hkHasPerm > 0) {
+            $hotelNameVal = (string) $db->fetchValue("SELECT setting_value FROM settings WHERE setting_key = 'hotel.name' LIMIT 1", [], '');
+            if ($hkHasPerm > 0 && $hotelNameVal === 'Welabu Motel') {
                 if ($flagFile !== null) {
                     @file_put_contents($flagFile, date('c'));
                 }
@@ -135,7 +136,11 @@ final class SchemaBootstrap
             );
         }
 
-        if ($hasUsers === 0 || $hasServiceCfg === 0 || $hasReceiptCol === 0 || $hkHasPerm === 0) {
+        $hotelNameVal = $hasServiceCfg > 0
+            ? (string) $db->fetchValue("SELECT setting_value FROM settings WHERE setting_key = 'hotel.name' LIMIT 1", [], '')
+            : '';
+
+        if ($hasUsers === 0 || $hasServiceCfg === 0 || $hasReceiptCol === 0 || $hkHasPerm === 0 || $hotelNameVal !== 'Welabu Motel') {
             if ($quiet) {
                 ob_start();
                 try {
@@ -146,6 +151,9 @@ final class SchemaBootstrap
             } else {
                 require $rootDir . '/database/phase32_migrate.php';
             }
+            $db->execute(
+                "UPDATE hotel_service_configs SET config_value = 'Welabu Motel' WHERE config_key = 'mail.from_name' AND config_value = 'Welabu Hotel'"
+            );
         } elseif (!$quiet) {
             echo "[ensure_installed] Database already initialized.\n";
         }

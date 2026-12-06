@@ -120,7 +120,7 @@ final class Mailer
 
         $driver      = $this->driver();
         $fromAddress = (string) ($this->config['from_address'] ?? 'noreply@welabuhotel.et');
-        $fromName    = (string) ($this->config['from_name'] ?? 'Welabu Hotel');
+        $fromName    = (string) ($this->config['from_name'] ?? 'Welabu Motel');
 
         if ($textBody === '') {
             $textBody = trim(strip_tags(str_replace(['<br>', '<br/>', '<br />', '</p>'], "\n", $htmlBody)));

@@ -250,7 +250,7 @@ ON DUPLICATE KEY UPDATE `position` = VALUES(`position`);
 -- =====================================================================
 
 INSERT INTO `settings` (`setting_key`, `setting_value`, `setting_type`) VALUES
-  ('hotel.name',           'Welabu Hotel',                                                    'string'),
+  ('hotel.name',           'Welabu Motel',                                                    'string'),
   ('hotel.logo',           '',                                                                'string'),
   ('hotel.address',        'Tulu Bolo Town, Addis-Jimma Main Road (Between Asgori & Waliso)','string'),
   ('hotel.region',         'Oromia (South West Shewa)',                                       'string'),
@@ -280,7 +280,7 @@ INSERT INTO `hotel_service_configs` (`config_key`, `config_value`) VALUES
   ('delivery.corridor_fee',  '150.00'),
   ('mail.driver',            'log'),
   ('mail.from_address',      'noreply@welabuhotel.et'),
-  ('mail.from_name',         'Welabu Hotel'),
+  ('mail.from_name',         'Welabu Motel'),
   ('mail.brevo_api_key',     ''),
   ('mail.webhook_url',       ''),
   ('mail.smtp_host',         'smtp.gmail.com'),
@@ -489,7 +489,7 @@ ON DUPLICATE KEY UPDATE `status` = VALUES(`status`);
 -- =====================================================================
 
 INSERT INTO `services` (`code`, `name`, `description`, `price`, `is_active`) VALUES
-  ('REST',    'Restaurant',       'Breakfast, lunch, dinner at Welabu Hotel Tulu Bolo', 350.00, 1),
+  ('REST',    'Restaurant',       'Breakfast, lunch, dinner at Welabu Motel Tulu Bolo', 350.00, 1),
   ('ROOMSVC', 'Room Service',     'In-room dining service',                             450.00, 1),
   ('LAUNDRY', 'Laundry Service',  'Wash, dry, and iron (per kg)',                        200.00, 1),
   ('AIRPORT', 'Airport Pickup',   'Transfer between Bole Airport / Addis & Tulu Bolo',  1500.00, 1),

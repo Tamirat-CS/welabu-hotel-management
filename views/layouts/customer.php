@@ -12,7 +12,7 @@ declare(strict_types=1);
 
 use App\Core\Translator;
 
-$appName     = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName     = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $hotelCity   = (string) setting('hotel.city', 'Tulu Bolo');
 $appMonogram = hotel_initials($appName);
 $pageTitle   = isset($pageTitle) && $pageTitle !== ''
@@ -105,6 +105,10 @@ $currentLang = Translator::current();
 </nav>
 
 <main class="container-xl py-4">
+    <div id="reactAppLiveMount"
+         data-portal="customer"
+         data-base="<?= e(rtrim(url('/'), '/')) ?>"
+         data-orders-view="1"></div>
     <?php if (has_flash('success')): ?>
         <div class="alert alert-success alert-dismissible fade show" role="alert">
             <i class="bi bi-check-circle-fill me-2"></i><?= e((string) flash('success')) ?>
@@ -151,6 +155,9 @@ $currentLang = Translator::current();
 
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"
         integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
+<script src="<?= e(asset('js/vendor/react.production.min.js')) ?>" defer></script>
+<script src="<?= e(asset('js/vendor/react-dom.production.min.js')) ?>" defer></script>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/welabu-react.js')) ?>" defer></script>
 </body>
 </html>

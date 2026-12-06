@@ -216,7 +216,7 @@ ob_start();
 <?php
 $mailDriver      = (string) service_config('mail.driver', config('mail.driver', 'log'));
 $mailFromAddress = (string) service_config('mail.from_address', config('mail.from_address', 'noreply@welabuhotel.et'));
-$mailFromName    = (string) service_config('mail.from_name', config('mail.from_name', 'Welabu Hotel'));
+$mailFromName    = (string) service_config('mail.from_name', config('mail.from_name', 'Welabu Motel'));
 $brevoSet        = trim((string) service_config('mail.brevo_api_key', config('mail.brevo_api_key', ''))) !== '';
 $webhookUrl      = (string) service_config('mail.webhook_url', config('mail.webhook_url', ''));
 $smtpHost        = (string) service_config('mail.smtp_host', config('mail.host', 'smtp.gmail.com'));
@@ -402,7 +402,7 @@ $corridorFee     = (string) service_config('delivery.corridor_fee', '150.00');
     var d = JSON.parse(e.postData.contents);
     GmailApp.sendEmail(d.to, d.subject, d.text || '', {
       htmlBody: d.html || '',
-      name: d.fromName || 'Welabu Hotel'
+      name: d.fromName || 'Welabu Motel'
     });
     return ContentService.createTextOutput(JSON.stringify({ ok: true }))
       .setMimeType(ContentService.MimeType.JSON);

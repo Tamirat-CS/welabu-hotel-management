@@ -16,7 +16,7 @@ declare(strict_types=1);
 
 use App\Services\LocationService;
 
-$appName     = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName     = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $hotelCity   = (string) setting('hotel.city', 'Tulu Bolo');
 $hotelAddr   = (string) setting('hotel.address', 'Tulu Bolo Town, Addis-Jimma Main Road (Between Asgori & Waliso)');
 $hotelPhone  = (string) setting('hotel.phone', '+251 93 090 9214');
@@ -245,7 +245,7 @@ ob_start();
                                 <div class="d-flex justify-content-between align-items-center flex-wrap gap-2">
                                     <div>
                                         <span class="fw-semibold text-success"><i class="bi bi-compass me-1"></i>Location Estimate:</span>
-                                        <span id="locationSummaryText">Tulu Bolo Town (0.0 km from Welabu Hotel)</span>
+                                        <span id="locationSummaryText">Tulu Bolo Town (0.0 km from Welabu Motel)</span>
                                     </div>
                                     <a href="https://www.openstreetmap.org/?mlat=<?= e((string) $hotelLat) ?>&mlon=<?= e((string) $hotelLng) ?>#map=13/<?= e((string) $hotelLat) ?>/<?= e((string) $hotelLng) ?>"
                                        target="_blank" rel="noopener" id="mapPreviewLink" class="small fw-semibold">
@@ -424,7 +424,7 @@ ob_start();
         const sumText = document.getElementById('locationSummaryText');
         if (sumText) {
             const zoneLabel = dist <= 6.0 ? 'Tulu Bolo Town' : (dist <= 45.0 ? 'Asgori <-> Waliso Corridor' : 'Outside Corridor (>45 km)');
-            sumText.textContent = zoneLabel + ' (' + dist.toFixed(1) + ' km from Welabu Hotel)';
+            sumText.textContent = zoneLabel + ' (' + dist.toFixed(1) + ' km from Welabu Motel)';
         }
         const mapLink = document.getElementById('mapPreviewLink');
         if (mapLink) {

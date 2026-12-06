@@ -174,7 +174,7 @@ final class RemoteOrderService
         // Evaluate delivery location along Tulu Bolo & Asgori-Waliso corridor
         $locEval = $this->location->evaluateDelivery($serviceMode, $corridorKey, $lat, $lng);
         if (!$locEval['ok']) {
-            $errors[] = 'Selected location is ' . $locEval['distance_km'] . ' km from Welabu Hotel (Tulu Bolo). Delivery is available along Tulu Bolo town and the Asgori to Waliso corridor (up to 45 km).';
+            $errors[] = 'Selected location is ' . $locEval['distance_km'] . ' km from Welabu Motel (Tulu Bolo). Delivery is available along Tulu Bolo town and the Asgori to Waliso corridor (up to 45 km).';
         }
 
         // Validate payment screenshot upload
@@ -208,7 +208,7 @@ final class RemoteOrderService
             'customer_email'    => $customerEmail,
             'service_mode'      => $locEval['service_mode'],
             'corridor_point'    => $locEval['corridor_point'],
-            'delivery_address'  => $address !== '' ? $address : 'Welabu Hotel, Tulu Bolo',
+            'delivery_address'  => $address !== '' ? $address : 'Welabu Motel, Tulu Bolo',
             'customer_lat'      => $locEval['lat'],
             'customer_lng'      => $locEval['lng'],
             'distance_km'       => $locEval['distance_km'],

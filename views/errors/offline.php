@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-$pageTitle = 'Offline — Welabu Hotel';
+$pageTitle = 'Offline — Welabu Motel';
 $bodyClass = 'page-offline';
 
 ob_start();
@@ -12,7 +12,7 @@ ob_start();
         <div class="brand-mark-lg mx-auto mb-3" aria-hidden="true">WH</div>
         <h1 class="login-title mb-2">You Are Offline</h1>
         <p class="text-muted small mb-4">
-            Welabu Hotel App cannot reach the server right now. Check your mobile data or Wi-Fi connection and tap Retry.
+            Welabu Motel App cannot reach the server right now. Check your mobile data or Wi-Fi connection and tap Retry.
         </p>
         <div class="d-grid gap-2">
             <button type="button" class="btn btn-login" onclick="window.location.reload()">

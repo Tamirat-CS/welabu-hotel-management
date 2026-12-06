@@ -47,8 +47,9 @@ function check(string $label, bool $cond, string $detail = ''): void
 echo "=== Phase 32 QA — Welabu Hotel (Tulu Bolo) & Remote Ordering ===\n\n";
 
 // 1. Hotel identity & location
-echo "1. Welabu Hotel Tulu Bolo settings & service_config\n";
-check("hotel.name = 'Welabu Hotel'", setting('hotel.name') === 'Welabu Hotel');
+echo "1. Welabu Motel Tulu Bolo settings & service_config\n";
+check("hotel.name = 'Welabu Motel'", setting('hotel.name') === 'Welabu Motel');
+check("hotel_initials('Welabu Motel') = 'WH'", hotel_initials('Welabu Motel') === 'WH');
 check("hotel.city = 'Tulu Bolo'", setting('hotel.city') === 'Tulu Bolo');
 check("CBE account = '1000371325836'", service_config('payment.cbe_account') === '1000371325836');
 check("Telebirr number = '0930909214'", service_config('payment.telebirr_number') === '0930909214');
@@ -434,6 +435,11 @@ $hkViewPerm = (int) $db->fetchValue(
 );
 check('Housekeeping role has remote_orders.view permission', $hkViewPerm > 0);
 check('Database::connectionDiagnostic returns non-empty diagnostic string', \App\Core\Database::connectionDiagnostic() !== '');
+check('React 18 vendor & app component scripts exist',
+    is_file(BASE_PATH . '/public/assets/js/vendor/react.production.min.js')
+    && is_file(BASE_PATH . '/public/assets/js/vendor/react-dom.production.min.js')
+    && is_file(BASE_PATH . '/public/assets/js/welabu-react.js')
+);
 
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

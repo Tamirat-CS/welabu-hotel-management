@@ -15,7 +15,7 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) config('app.name', 'Welabu Hotel');
+$appName   = (string) config('app.name', 'Welabu Motel');
 if (function_exists('setting')) {
     try {
         $dbHotelName = (string) setting('hotel.name', '');
@@ -103,7 +103,7 @@ $content   = $content ?? '';
     <footer class="minimal-footer">
         <div class="container">
             <button type="button" id="pwaInstallBtn" class="btn btn-xs btn-warning pwa-install-btn d-none me-2">
-                <i class="bi bi-phone-fill"></i><span>Install Welabu App</span>
+                <i class="bi bi-phone-fill"></i><span>Install Welabu Motel App</span>
             </button>
             <span>&copy; <?= date('Y') ?> <?= e($appName) ?></span>
             <span class="sep">&middot;</span>
@@ -119,7 +119,10 @@ $content   = $content ?? '';
         integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
         crossorigin="anonymous"></script>
 
-    <!-- Our own scripts -->
+    <!-- Our own scripts + React 18 interactive app components -->
+    <script src="<?= e(asset('js/vendor/react.production.min.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/vendor/react-dom.production.min.js')) ?>" defer></script>
     <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+    <script src="<?= e(asset('js/welabu-react.js')) ?>" defer></script>
 </body>
 </html>

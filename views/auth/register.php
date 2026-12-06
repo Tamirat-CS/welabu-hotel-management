@@ -12,7 +12,7 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $hotelCity = (string) setting('hotel.city', 'Tulu Bolo');
 $pageTitle = t('customer.register_title');
 $errors    = $errors ?? [];

@@ -9,7 +9,7 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $pageTitle = t('orders.track_order');
 $bodyClass = 'page-remote-order';
 $customer  = $loggedCustomer ?? null;

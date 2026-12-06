@@ -128,7 +128,7 @@ if ($needSsl && $dbSslCa === '') {
 
 return [
     'app' => [
-        'name'        => Env::get('APP_NAME', 'Welabu Hotel'),
+        'name'        => Env::get('APP_NAME', 'Welabu Motel'),
         'env'         => Env::get('APP_ENV', 'production'),
         'debug'       => (bool) Env::get('APP_DEBUG', false),
         'url'         => rtrim($appUrl, '/'),
@@ -149,7 +149,7 @@ return [
         'password'      => (string) Env::get('MAIL_PASSWORD', ''),
         'encryption'    => strtolower((string) Env::get('MAIL_ENCRYPTION', 'tls')),
         'from_address'  => (string) Env::get('MAIL_FROM_ADDRESS', 'noreply@welabuhotel.et'),
-        'from_name'     => (string) Env::get('MAIL_FROM_NAME', Env::get('APP_NAME', 'Welabu Hotel')),
+        'from_name'     => (string) Env::get('MAIL_FROM_NAME', Env::get('APP_NAME', 'Welabu Motel')),
     ],
 
     'db' => [

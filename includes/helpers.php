@@ -113,11 +113,12 @@ if (!function_exists('service_config')) {
 if (!function_exists('hotel_initials')) {
     /**
      * Derive up to 2 uppercase initials for the hotel monogram badge.
+     * Welabu Motel / Welabu Hotel always uses the official 'WH' logo monogram.
      */
     function hotel_initials(?string $name = null): string
     {
-        $name = trim($name ?? (string) setting('hotel.name', config('app.name', 'Welabu Hotel')));
-        if ($name === '') {
+        $name = trim($name ?? (string) setting('hotel.name', config('app.name', 'Welabu Motel')));
+        if ($name === '' || stripos($name, 'welabu') !== false) {
             return 'WH';
         }
         $words = preg_split('/\s+/u', $name) ?: [];

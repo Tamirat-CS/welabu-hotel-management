@@ -14,7 +14,7 @@ use App\Core\Translator;
 
 $user = Auth::user() ?? [];
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $appMonogram = hotel_initials($appName);
 $pageTitle = isset($pageTitle) && $pageTitle !== ''
     ? $pageTitle . ' — ' . $appName
@@ -190,7 +190,7 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
 
             <div class="topbar-actions">
 
-                <button type="button" id="pwaInstallBtn" class="btn btn-sm btn-warning pwa-install-btn d-none" title="Install Welabu Hotel App">
+                <button type="button" id="pwaInstallBtn" class="btn btn-sm btn-warning pwa-install-btn d-none" title="Install Welabu Motel App">
                     <i class="bi bi-phone-fill"></i>
                     <span class="d-none d-sm-inline">Install App</span>
                 </button>
@@ -251,34 +251,39 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
         </header>
 
         <main class="app-content">
+            <div class="app-container-inner">
+                <div id="reactAppLiveMount"
+                     data-portal="staff"
+                     data-base="<?= e(rtrim(url('/'), '/')) ?>"
+                     data-orders-view="<?= Auth::can('remote_orders.view') ? '1' : '0' ?>"></div>
 
-            <?php if (has_flash('success')): ?>
-                <div class="alert alert-success alert-dismissible fade show" role="alert">
-                    <i class="bi bi-check-circle-fill me-2"></i><?= e((string) flash('success')) ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            <?php endif; ?>
-            <?php if (has_flash('error')): ?>
-                <div class="alert alert-danger alert-dismissible fade show" role="alert">
-                    <i class="bi bi-exclamation-triangle-fill me-2"></i><?= e((string) flash('error')) ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            <?php endif; ?>
-            <?php if (has_flash('warning')): ?>
-                <div class="alert alert-warning alert-dismissible fade show" role="alert">
-                    <i class="bi bi-exclamation-circle-fill me-2"></i><?= e((string) flash('warning')) ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            <?php endif; ?>
-            <?php if (has_flash('info')): ?>
-                <div class="alert alert-info alert-dismissible fade show" role="alert">
-                    <i class="bi bi-info-circle-fill me-2"></i><?= e((string) flash('info')) ?>
-                    <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
-                </div>
-            <?php endif; ?>
+                <?php if (has_flash('success')): ?>
+                    <div class="alert alert-success alert-dismissible fade show" role="alert">
+                        <i class="bi bi-check-circle-fill me-2"></i><?= e((string) flash('success')) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+                <?php if (has_flash('error')): ?>
+                    <div class="alert alert-danger alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-triangle-fill me-2"></i><?= e((string) flash('error')) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+                <?php if (has_flash('warning')): ?>
+                    <div class="alert alert-warning alert-dismissible fade show" role="alert">
+                        <i class="bi bi-exclamation-circle-fill me-2"></i><?= e((string) flash('warning')) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
+                <?php if (has_flash('info')): ?>
+                    <div class="alert alert-info alert-dismissible fade show" role="alert">
+                        <i class="bi bi-info-circle-fill me-2"></i><?= e((string) flash('info')) ?>
+                        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Close"></button>
+                    </div>
+                <?php endif; ?>
 
-            <?= $content ?>
-
+                <?= $content ?>
+            </div>
         </main>
 
         <footer class="app-footer">
@@ -326,7 +331,10 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
     integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz"
     crossorigin="anonymous"></script>
 
+<script src="<?= e(asset('js/vendor/react.production.min.js')) ?>" defer></script>
+<script src="<?= e(asset('js/vendor/react-dom.production.min.js')) ?>" defer></script>
 <script src="<?= e(asset('js/app.js')) ?>" defer></script>
+<script src="<?= e(asset('js/welabu-react.js')) ?>" defer></script>
 
 </body>
 </html>

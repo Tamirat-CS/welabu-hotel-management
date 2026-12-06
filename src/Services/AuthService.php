@@ -271,7 +271,7 @@ final class AuthService
         $this->otps->invalidateActiveForUser($userId);
         $otpId = $this->otps->createOtp($userId, $email, $hash, $exp, $ip);
 
-        $hotelName = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+        $hotelName = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
         $fullName  = (string) ($user['full_name'] ?? $user['username'] ?? '');
         $subject   = t('auth.otp.email_subject', ['hotel' => $hotelName]);
 

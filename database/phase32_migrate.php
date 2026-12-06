@@ -148,9 +148,9 @@ CREATE TABLE IF NOT EXISTS `remote_order_items` (
 ");
 echo "  ✓ remote_order_items table ensured\n";
 
-// 2. Update settings for Welabu Hotel in Tulu Bolo (keeping exact 19 rows!)
+// 2. Update settings for Welabu Motel in Tulu Bolo (keeping exact 19 rows!)
 $hotelSettings = [
-    'hotel.name'    => 'Welabu Hotel',
+    'hotel.name'    => 'Welabu Motel',
     'hotel.address' => 'Tulu Bolo Town, Addis-Jimma Main Road (Between Asgori & Waliso)',
     'hotel.region'  => 'Oromia (South West Shewa)',
     'hotel.city'    => 'Tulu Bolo',
@@ -161,7 +161,7 @@ $hotelSettings = [
 foreach ($hotelSettings as $k => $v) {
     $db->execute('UPDATE settings SET setting_value = ? WHERE setting_key = ?', [$v, $k]);
 }
-echo "  ✓ Hotel location updated to Welabu Hotel, Tulu Bolo\n";
+echo "  ✓ Hotel location updated to Welabu Motel, Tulu Bolo\n";
 
 // 3. Seed hotel_service_configs (insert ignore so existing admin values aren't wiped)
 $serviceConfigs = [
@@ -173,7 +173,7 @@ $serviceConfigs = [
     'delivery.corridor_fee'   => '150.00',
     'mail.driver'             => 'log',
     'mail.from_address'       => 'noreply@welabuhotel.et',
-    'mail.from_name'          => 'Welabu Hotel',
+    'mail.from_name'          => 'Welabu Motel',
     'mail.brevo_api_key'      => '',
     'mail.webhook_url'        => '',
     'mail.smtp_host'          => 'smtp.gmail.com',

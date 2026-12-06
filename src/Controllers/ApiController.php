@@ -55,7 +55,7 @@ final class ApiController
             $dbDiag      = Database::connectionDiagnostic();
         }
 
-        $hotelName = (string) setting('hotel.name', 'Welabu Hotel');
+        $hotelName = (string) setting('hotel.name', 'Welabu Motel');
         $hotelCity = (string) setting('hotel.city', 'Tulu Bolo');
 
         $this->json(200, [

@@ -278,8 +278,8 @@ final class CustomerAuthService
         $otpId = $this->customers->createOtp($customerId, $email, $hash, $exp, $ip);
 
         $hotelName = function_exists('setting')
-            ? (string) setting('hotel.name', 'Welabu Hotel')
-            : 'Welabu Hotel';
+            ? (string) setting('hotel.name', 'Welabu Motel')
+            : 'Welabu Motel';
         $fullName  = (string) ($customer['full_name'] ?? $customer['username'] ?? '');
         $subject   = "Your {$hotelName} Password Reset Code";
 

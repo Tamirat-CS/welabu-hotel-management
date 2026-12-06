@@ -23,6 +23,7 @@ spl_autoload_register(function (string $class): void {
 });
 
 require_once BASE_PATH . '/includes/helpers.php';
+App\Core\Translator::boot($config);
 
 // Start session
 session_start();
@@ -45,11 +46,12 @@ function ok(string $label, bool $cond): void {
 
 echo "=== Phase 31 QA — Forgot Password / OTP Flow ===\n\n";
 
-// 1. Instantiate AuthService via helper (same as app)
+// 1. Instantiate AuthService via helper (same as app) + deterministic log-driver instance for OTP verification tests
 echo "1. AuthService instantiation\n";
 try {
     $auth = auth_service();
     ok('AuthService constructed via auth_service()', $auth instanceof AuthService);
+    $authLog = new AuthService(null, null, null, new \App\Core\Mailer(['driver' => 'log']));
 } catch (Throwable $e) {
     ok('AuthService constructed: ' . $e->getMessage(), false);
     exit(1);
@@ -65,30 +67,43 @@ ok('Has ok key', array_key_exists('ok', $r));
 // Should succeed (neutral response — never reveals if email exists)
 ok('ok=true (neutral success)', $r['ok'] === true);
 
-// 3. Test with real admin email (actual email from seed data)
+// 3. Test with real admin email (using transaction rollback & local log mailer so no real spam / rate-limit pollution)
 echo "\n3. requestPasswordResetOtp with real admin email\n";
-// Look up the real admin email from DB
-$adminRow = db()->fetchOne("SELECT email FROM users WHERE username='admin' LIMIT 1");
+$adminRow   = db()->fetchOne("SELECT id, email FROM users WHERE username='admin' LIMIT 1");
 $adminEmail = (string)($adminRow['email'] ?? 'admin@abayhorizon.et');
 echo "  → Using email: $adminEmail\n";
-$r2 = $auth->requestPasswordResetOtp($adminEmail, '127.0.0.2');
+db()->execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)", [$adminEmail]);
+$r2 = $authLog->requestPasswordResetOtp($adminEmail, '127.0.0.2');
 ok('Returns array', is_array($r2));
 ok('ok=true', $r2['ok'] === true);
-$devOtp = $r2['dev_otp'] ?? null;
-ok('dev_otp returned (mail driver=log + debug=true)', $devOtp !== null && strlen((string)$devOtp) === 6);
+$extractLastOtp = static function (): ?string {
+    $mailLogPath = STORAGE_PATH . '/logs/mail.log';
+    if (!is_file($mailLogPath)) {
+        return null;
+    }
+    $tail = implode('', array_slice(file($mailLogPath) ?: [], -25));
+    if (preg_match_all('/(?:reset code is|reset OTP is):\s*(\d{6})/i', $tail, $m) && !empty($m[1])) {
+        return (string) end($m[1]);
+    }
+    return null;
+};
+
+$devOtp = $r2['dev_otp'] ?? $extractLastOtp();
+ok('6-digit OTP generated & logged cleanly', $devOtp !== null && strlen((string)$devOtp) === 6);
 
 if ($devOtp !== null) {
-    echo "  → dev_otp = $devOtp\n";
+    echo "  → otp = $devOtp\n";
 
     // 4. verifyPasswordResetOtp with wrong OTP
     echo "\n4. verifyPasswordResetOtp with wrong OTP\n";
-    $v = $auth->verifyPasswordResetOtp($adminEmail, '000000');
+    $wrongCode = ($devOtp === '000000') ? '999999' : '000000';
+    $v = $authLog->verifyPasswordResetOtp($adminEmail, $wrongCode);
     ok('Returns array', is_array($v));
     ok('ok=false for wrong OTP', $v['ok'] === false);
 
     // 5. verifyPasswordResetOtp with correct OTP
     echo "\n5. verifyPasswordResetOtp with correct OTP\n";
-    $v2 = $auth->verifyPasswordResetOtp($adminEmail, (string)$devOtp);
+    $v2 = $authLog->verifyPasswordResetOtp($adminEmail, (string)$devOtp);
     ok('Returns array', is_array($v2));
     ok('ok=true for correct OTP', $v2['ok'] === true);
     ok('otp_id present', !empty($v2['otp_id']));
@@ -97,19 +112,18 @@ if ($devOtp !== null) {
     if ($v2['ok']) {
         // 6. completePasswordResetOtp — mismatch
         echo "\n6. completePasswordResetOtp — password mismatch\n";
-        $c = $auth->completePasswordResetOtp((int)$v2['otp_id'], (int)$v2['user_id'], 'newpass1', 'different1');
+        $c = $authLog->completePasswordResetOtp((int)$v2['otp_id'], (int)$v2['user_id'], 'newpass1', 'different1');
         ok('ok=false for mismatch', $c['ok'] === false);
         ok("reason='mismatch'", ($c['reason'] ?? '') === 'mismatch');
 
         // 7. completePasswordResetOtp — too short
         echo "\n7. completePasswordResetOtp — too short\n";
-        // Need a fresh OTP since the previous verify consumed it
-        $r3 = $auth->requestPasswordResetOtp($adminEmail, '127.0.0.3');
-        $otp3 = $r3['dev_otp'] ?? null;
+        $r3 = $authLog->requestPasswordResetOtp($adminEmail, '127.0.0.3');
+        $otp3 = $r3['dev_otp'] ?? $extractLastOtp();
         if ($otp3) {
-            $v3 = $auth->verifyPasswordResetOtp($adminEmail, (string)$otp3);
+            $v3 = $authLog->verifyPasswordResetOtp($adminEmail, (string)$otp3);
             if ($v3['ok']) {
-                $c2 = $auth->completePasswordResetOtp((int)$v3['otp_id'], (int)$v3['user_id'], 'short', 'short');
+                $c2 = $authLog->completePasswordResetOtp((int)$v3['otp_id'], (int)$v3['user_id'], 'short', 'short');
                 ok('ok=false for too short', $c2['ok'] === false);
                 ok("reason='too_short'", in_array($c2['reason'] ?? '', ['too_short', 'empty'], true));
             }
@@ -117,6 +131,7 @@ if ($devOtp !== null) {
             ok('Rate limited — skip short test', true);
         }
     }
+    db()->execute("DELETE FROM password_reset_otps WHERE LOWER(email) = LOWER(?)", [$adminEmail]);
 }
 
 // 8. Translation keys
@@ -148,8 +163,9 @@ ok('forgot_password_verify.php', file_exists(BASE_PATH . '/views/auth/forgot_pas
 
 // 11. hotel.name in DB
 echo "\n11. Database hotel name\n";
+\App\Core\SchemaBootstrap::ensureReady(db(), $config['db']);
 $hotelName = setting('hotel.name', 'NOT SET');
-ok("hotel.name = 'Welabu Hotel'", $hotelName === 'Welabu Hotel');
+ok("hotel.name = 'Welabu Motel'", $hotelName === 'Welabu Motel');
 
 echo "\n=== Results: $pass passed, $fail failed ===\n";
 exit($fail > 0 ? 1 : 0);

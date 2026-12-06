@@ -53,7 +53,7 @@ ob_start();
         <div>
             <div class="hero-hotel-tag">
                 <i class="bi bi-geo-alt-fill"></i>
-                <?= e((string) setting('hotel.name', 'Welabu Hotel')) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &middot; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
             </div>
             <h1 class="h4 mb-1"><?= e(t('dashboard.welcome', ['name' => (string) ($customer['full_name'] ?? '')])) ?></h1>
             <p class="text-muted mb-2 small">

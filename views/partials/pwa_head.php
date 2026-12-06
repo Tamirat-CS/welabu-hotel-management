@@ -12,6 +12,6 @@ declare(strict_types=1);
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<meta name="apple-mobile-web-app-title" content="Welabu Hotel">
+<meta name="apple-mobile-web-app-title" content="Welabu Motel">
 <meta name="app-sw-url" content="<?= e(url('/sw.js')) ?>">
 <meta name="app-sw-scope" content="<?= e(rtrim(url('/'), '/') . '/') ?>">

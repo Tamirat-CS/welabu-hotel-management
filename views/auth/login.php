@@ -20,9 +20,8 @@ $pageTitle = t('auth.login_title');
 $hadError  = has_flash('error') || has_flash('warning');
 
 // Old username (kept on error)
-$oldUsername      = (string) old('username', '');
-$staffAccounts    = $staffAccounts ?? [];
-$customerAccounts = $customerAccounts ?? [];
+$oldUsername = (string) old('username', '');
+$roleTakers  = $roleTakers ?? [];
 
 // Language metadata
 $currentLang  = Translator::current();
@@ -91,39 +90,24 @@ ob_start();
                     <span class="input-group-text"><i class="bi bi-person-lines-fill"></i></span>
                     <select id="loginAccountSelect" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>">
                         <option value=""><?= e(t('auth.quick_select_placeholder')) ?></option>
-                        <?php if ($staffAccounts !== []): ?>
-                            <optgroup label="<?= e(t('auth.staff_group')) ?>">
-                                <?php foreach ($staffAccounts as $sa):
-                                    $uName = (string) ($sa['username'] ?? '');
-                                    $rCode = (string) ($sa['role_code'] ?? '');
-                                    $rName = (string) ($sa['role_name'] ?? ucfirst($rCode));
-                                ?>
-                                    <option value="<?= e($uName) ?>"
-                                            data-role="<?= e($rCode) ?>"
-                                            data-role-label="<?= e($rName) ?>"
-                                            <?= $oldUsername === $uName ? 'selected' : '' ?>>
-                                        <?= e($rName) ?> &mdash; <?= e($uName) ?>
-                                    </option>
-                                <?php endforeach; ?>
-                            </optgroup>
-                        <?php endif; ?>
-                        <optgroup label="<?= e(t('auth.customer_group')) ?>">
-                            <?php foreach ($customerAccounts as $ca):
-                                $cUser = (string) ($ca['username'] ?? '');
-                            ?>
-                                <option value="<?= e($cUser) ?>"
-                                        data-role="customer"
-                                        data-role-label="<?= e(t('auth.customer_role_label')) ?>"
-                                        <?= $oldUsername === $cUser ? 'selected' : '' ?>>
-                                    <?= e(t('auth.customer_role_label')) ?> &mdash; <?= e($cUser) ?>
-                                </option>
-                            <?php endforeach; ?>
-                            <option value="__register_customer__" data-role="customer">
-                                + <?= e(t('customer.register_btn_short')) ?>...
+                        <?php foreach ($roleTakers as $rt):
+                            $rCode = (string) ($rt['role_code'] ?? '');
+                            $rLbl  = (string) ($rt['label'] ?? ucfirst($rCode));
+                            $rUser = (string) ($rt['username'] ?? '');
+                        ?>
+                            <option value="<?= e($rUser) ?>"
+                                    data-role="<?= e($rCode) ?>"
+                                    data-role-label="<?= e($rLbl) ?>"
+                                    <?= $oldUsername === $rUser ? 'selected' : '' ?>>
+                                <?= e($rLbl) ?>
                             </option>
-                        </optgroup>
+                        <?php endforeach; ?>
+                        <option value="__register_customer__" data-role="customer">
+                            + <?= e(t('customer.register_btn_short')) ?>...
+                        </option>
                     </select>
                 </div>
+                <div id="reactLoginRoleMount" class="mt-2"></div>
             </div>
 
             <div class="mb-3">
@@ -201,7 +185,7 @@ ob_start();
         <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
             <div class="small fw-semibold text-dark mb-1">
                 <i class="bi bi-geo-alt-fill text-success me-1"></i>
-                <?= e((string) setting('hotel.name', 'Welabu Hotel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
             </div>
             <div class="text-muted mb-2" style="font-size:.78rem;">
                 <?= e(t('orders.login_promo')) ?>

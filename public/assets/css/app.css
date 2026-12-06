@@ -3054,3 +3054,210 @@ body.layout-minimal {
         display: none !important;
     }
 }
+
+/* =========================================================================
+   App Container Manageability, Visible Contrast & React 18 App Components
+   ========================================================================= */
+.app-container-inner {
+    width: 100%;
+    max-width: 1380px;
+    margin-inline: auto;
+    min-width: 0;
+}
+
+.login-card .form-select {
+    min-height: 44px;
+    font-size: 0.94rem;
+    font-weight: 600;
+    color: #0f172a;
+    border-color: #cbd5e1;
+    background-color: #ffffff;
+}
+
+.login-card .form-select:focus {
+    border-color: var(--brand-green);
+    box-shadow: 0 0 0 3px rgba(11, 110, 58, 0.16);
+}
+
+.dashboard-hero .btn-outline-danger,
+.dashboard-hero .btn-outline-info,
+.dashboard-hero .btn-outline-light {
+    background: rgba(255, 255, 255, 0.14);
+    border-color: rgba(255, 255, 255, 0.45);
+    color: #ffffff !important;
+}
+
+.dashboard-hero .btn-outline-danger:hover,
+.dashboard-hero .btn-outline-info:hover,
+.dashboard-hero .btn-outline-light:hover {
+    background: #ffffff;
+    color: var(--brand-green-900) !important;
+}
+
+.dashboard-hero .btn-warning,
+.dashboard-hero .btn-light {
+    color: #111827 !important;
+    font-weight: 700;
+}
+
+.app-content .btn-xs,
+.page-customer-portal .btn-xs {
+    min-height: 30px;
+    padding: 0.28rem 0.65rem !important;
+    font-size: 0.78rem;
+    font-weight: 700;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.app-content .card,
+.page-customer-portal .card {
+    overflow: hidden;
+}
+
+.wb-react-role-hint {
+    display: flex;
+    align-items: center;
+    font-size: 0.8rem;
+    color: #475569;
+    background: #f8fafc;
+    border: 1px dashed #cbd5e1;
+    border-radius: 10px;
+    padding: 8px 12px;
+}
+
+.wb-react-role-card {
+    background: linear-gradient(135deg, #f0fdf4 0%, #fffbeb 100%);
+    border: 1px solid rgba(11, 110, 58, 0.25);
+    border-radius: 10px;
+    padding: 10px 12px;
+}
+
+.wb-react-role-top {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    margin-bottom: 4px;
+}
+
+.wb-react-role-pill {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.78rem;
+    font-weight: 700;
+    padding: 3px 10px;
+    border-radius: 999px;
+}
+
+.wb-react-role-user {
+    font-size: 0.78rem;
+    color: #064e3b;
+    background: rgba(255, 255, 255, 0.85);
+    padding: 2px 8px;
+    border-radius: 6px;
+    border: 1px solid rgba(11, 110, 58, 0.18);
+}
+
+.wb-react-role-desc {
+    font-size: 0.79rem;
+    color: #1f2937;
+    line-height: 1.35;
+}
+
+.wb-react-appbar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 10px 16px;
+    background: #ffffff;
+    border: 1px solid rgba(11, 110, 58, 0.16);
+    border-left: 4px solid var(--brand-green);
+    border-radius: 12px;
+    padding: 10px 14px;
+}
+
+.wb-react-appbar-left {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.wb-react-appbar-logo {
+    width: 34px;
+    height: 34px;
+    border-radius: 9px;
+    background: linear-gradient(135deg, #0b6e3a, #063d20);
+    color: #fde047;
+    font-weight: 800;
+    font-size: 0.85rem;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    letter-spacing: 0.03em;
+    flex-shrink: 0;
+    border: 1.5px solid #d4a017;
+}
+
+.wb-react-appbar-title {
+    font-size: 0.9rem;
+    font-weight: 700;
+    color: #0f172a;
+    line-height: 1.2;
+}
+
+.wb-react-appbar-sub {
+    font-size: 0.74rem;
+    font-weight: 600;
+    color: #475569;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.wb-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+.wb-dot.is-online  { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, 0.2); }
+.wb-dot.is-offline { background: #dc2626; }
+
+.wb-react-appbar-metrics {
+    display: flex;
+    align-items: center;
+    flex-wrap: wrap;
+    gap: 6px;
+}
+
+.wb-metric-chip {
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 10px;
+    border-radius: 999px;
+}
+.wb-metric-chip.is-warn { background: #fef3c7; color: #92400e; }
+.wb-metric-chip.is-info { background: #dbeafe; color: #1e40af; }
+.wb-metric-chip.is-ok   { background: #dcfce7; color: #166534; }
+
+.wb-react-appbar-actions {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+@media (max-width: 768px) {
+    .app-content {
+        padding: 14px 12px 92px;
+    }
+    .page-customer-portal main.container-xl {
+        padding-bottom: 92px !important;
+    }
+    .wb-react-appbar {
+        padding: 10px 12px;
+    }
+}

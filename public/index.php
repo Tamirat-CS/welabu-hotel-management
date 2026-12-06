@@ -136,22 +136,25 @@ try {
 
     // --- PWA App Manifest, Service Worker & Offline Fallback ---
     if ($method === 'GET' && ($path === '/manifest.webmanifest' || $path === '/manifest.json')) {
-        $hotelName = (string) setting('hotel.name', 'Welabu Hotel');
+        $hotelName = (string) setting('hotel.name', 'Welabu Motel');
         $manifest  = [
             'id'               => url('/'),
             'name'             => $hotelName . ' — Tulu Bolo App',
-            'short_name'       => 'Welabu Hotel',
-            'description'      => 'Welabu Hotel Management System, Customer Ordering, GPS Delivery & Live Tracking (Tulu Bolo).',
+            'short_name'       => 'Welabu Motel',
+            'description'      => 'Welabu Motel Management System, Customer Ordering, GPS Delivery & Live Tracking (Tulu Bolo).',
             'start_url'        => url('/login'),
             'scope'            => rtrim(url('/'), '/') . '/',
             'display'          => 'standalone',
+            'display_override' => ['window-controls-overlay', 'standalone'],
             'orientation'      => 'any',
             'background_color' => '#063d20',
             'theme_color'      => '#0b6e3a',
             'categories'       => ['business', 'hospitality', 'food'],
             'icons'            => [
-                ['src' => asset('images/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any maskable'],
-                ['src' => asset('images/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any maskable'],
+                ['src' => asset('images/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => asset('images/icon-192.png'), 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'maskable'],
+                ['src' => asset('images/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'any'],
+                ['src' => asset('images/icon-512.png'), 'sizes' => '512x512', 'type' => 'image/png', 'purpose' => 'maskable'],
                 ['src' => asset('images/app-icon.svg'), 'sizes' => 'any',     'type' => 'image/svg+xml', 'purpose' => 'any'],
             ],
             'shortcuts'        => [
@@ -171,14 +174,18 @@ try {
         $precache   = [
             $offlineUrl,
             asset('css/app.css'),
+            asset('js/vendor/react.production.min.js'),
+            asset('js/vendor/react-dom.production.min.js'),
+            asset('js/welabu-react.js'),
             asset('js/app.js'),
             asset('images/icon-192.png'),
             asset('images/icon-512.png'),
+            asset('images/app-icon.svg'),
         ];
         header('Content-Type: application/javascript; charset=utf-8');
         header('Service-Worker-Allowed: ' . $scopePath);
         header('Cache-Control: no-cache');
-        echo "const CACHE_NAME = 'welabu-app-v1';\n";
+        echo "const CACHE_NAME = 'welabu-motel-v2';\n";
         echo 'const PRECACHE_URLS = ' . json_encode($precache, JSON_UNESCAPED_SLASHES) . ";\n";
         echo 'const OFFLINE_URL = ' . json_encode($offlineUrl, JSON_UNESCAPED_SLASHES) . ";\n";
         echo <<<'JS'
@@ -297,9 +304,16 @@ JS;
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/login') {
-        $dbWarning        = null;
-        $staffAccounts    = [];
-        $customerAccounts = [];
+        $dbWarning  = null;
+        $roleSpecs  = [
+            'admin'        => ['label' => 'Admin',        'default_user' => 'admin'],
+            'manager'      => ['label' => 'Manager',      'default_user' => 'manager'],
+            'accountant'   => ['label' => 'Accountant',   'default_user' => 'accountant'],
+            'receptionist' => ['label' => 'Receptionist', 'default_user' => 'reception'],
+            'housekeeping' => ['label' => 'Housekeeping', 'default_user' => 'hk_staff'],
+            'customer'     => ['label' => 'Customer',     'default_user' => 'customer'],
+        ];
+        $roleTakers = [];
 
         try {
             \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
@@ -308,16 +322,52 @@ JS;
             }
             redirect_if_authenticated('/dashboard');
 
-            $roleOrder     = ['admin' => 1, 'manager' => 2, 'accountant' => 3, 'receptionist' => 4, 'housekeeping' => 5];
-            $staffAccounts = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
-            usort($staffAccounts, static function (array $a, array $b) use ($roleOrder): int {
-                $pa = $roleOrder[(string) ($a['role_code'] ?? '')] ?? 99;
-                $pb = $roleOrder[(string) ($b['role_code'] ?? '')] ?? 99;
-                return $pa !== $pb ? ($pa <=> $pb) : ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
-            });
-            $customerAccounts = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
+            $activeStaff = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
+            $byRole      = [];
+            foreach ($activeStaff as $sa) {
+                $rc = strtolower((string) ($sa['role_code'] ?? ''));
+                $un = (string) ($sa['username'] ?? '');
+                if ($rc === '' || $un === '') {
+                    continue;
+                }
+                $pref = $roleSpecs[$rc]['default_user'] ?? '';
+                if (!isset($byRole[$rc]) || $un === $pref) {
+                    $byRole[$rc] = $un;
+                }
+            }
+
+            $activeCustomers = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
+            foreach ($activeCustomers as $ca) {
+                $un = (string) ($ca['username'] ?? '');
+                if ($un === '') {
+                    continue;
+                }
+                if (!isset($byRole['customer']) || $un === 'customer') {
+                    $byRole['customer'] = $un;
+                }
+            }
+
+            foreach ($roleSpecs as $rc => $meta) {
+                if (isset($byRole[$rc])) {
+                    $roleTakers[] = [
+                        'role_code' => $rc,
+                        'label'     => $meta['label'],
+                        'username'  => $byRole[$rc],
+                    ];
+                }
+            }
         } catch (\Throwable $loginDbErr) {
             $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
+        }
+
+        if ($roleTakers === []) {
+            foreach ($roleSpecs as $rc => $meta) {
+                $roleTakers[] = [
+                    'role_code' => $rc,
+                    'label'     => $meta['label'],
+                    'username'  => $meta['default_user'],
+                ];
+            }
         }
 
         require BASE_PATH . '/views/auth/login.php';
@@ -3326,7 +3376,8 @@ JS;
         $ip    = (string) ($_SERVER['REMOTE_ADDR'] ?? '127.0.0.1');
 
         $custRepo = new \App\Repositories\CustomerRepository(db());
-        $isCust   = ($custRepo->findByEmail($email) !== null);
+        $custRow  = $custRepo->findByEmail($email);
+        $isCust   = ($custRow !== null && (int) ($custRow['is_active'] ?? 0) === 1);
 
         if ($isCust) {
             $custAuth = new \App\Services\CustomerAuthService();

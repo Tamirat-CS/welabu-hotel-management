@@ -9,7 +9,7 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $pageTitle = t('auth.forgot_title');
 $devOtp    = (string) flash('dev_otp');  // only non-empty in debug mode
 

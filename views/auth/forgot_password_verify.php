@@ -9,7 +9,7 @@ declare(strict_types=1);
  * =========================================================
  */
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Hotel'));
+$appName   = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $pageTitle = t('auth.otp.title');
 
 // Email is stored in session by the POST /forgot-password handler

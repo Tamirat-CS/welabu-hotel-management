@@ -6,7 +6,7 @@ services:
     autoDeploy: true
     envVars:
       - key: APP_NAME
-        value: "Welabu Hotel"
+        value: "Welabu Motel"
       - key: APP_ENV
         value: production
       - key: APP_DEBUG
@@ -30,4 +30,4 @@ services:
       - key: MAIL_WEBHOOK_URL
         sync: false
       - key: MAIL_FROM_NAME
-        value: "Welabu Hotel"
+        value: "Welabu Motel"
