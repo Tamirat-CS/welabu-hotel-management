@@ -111,6 +111,11 @@ if (
     $needSsl = true;
 }
 
+if ($dbSslCa !== '' && !str_contains($dbSslCa, '-----BEGIN ') && !is_file($dbSslCa)) {
+    // Discard stale non-existent file paths (e.g. from local Windows/tutorials) so system CA fallback can run
+    $dbSslCa = '';
+}
+
 if ($needSsl && $dbSslCa === '') {
     foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/cert.pem', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
         if (is_file($sysCa)) {

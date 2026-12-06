@@ -84,16 +84,19 @@ final class Database
         ];
 
         // Optional TLS/SSL CA certificate for remote/public cloud MySQL databases
-        // Supports either a file path OR inline PEM text (e.g. Aiven/TiDB CA env var).
+        // Supports either a file path OR inline PEM text (single-line or multi-line).
         $sslCa = trim((string) ($config['ssl_ca'] ?? ''));
         if ($sslCa !== '' && str_contains($sslCa, '-----BEGIN ')) {
-            $pemText = str_replace('\n', "\n", $sslCa);
+            $pemText = self::normalizePem($sslCa);
             $pemFile = sys_get_temp_dir() . DIRECTORY_SEPARATOR . 'welabu_db_ca.pem';
             if (!is_file($pemFile) || @file_get_contents($pemFile) !== $pemText) {
                 @file_put_contents($pemFile, $pemText);
             }
             $sslCa = $pemFile;
+        } elseif ($sslCa !== '' && !is_file($sslCa)) {
+            $sslCa = '';
         }
+
         $sslCaAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_CA')
             ? \Pdo\Mysql::ATTR_SSL_CA
             : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
@@ -109,19 +112,27 @@ final class Database
         }
 
         try {
-            $this->pdo = new PDO($dsn, (string) $config['user'], (string) $config['pass'], $options);
+            $this->pdo = $this->connectWithInitFallback($dsn, (string) $config['user'], (string) $config['pass'], $options, $initCmdAttr);
             self::$lastConnectionError = null;
         } catch (PDOException $e) {
-            // Some restricted cloud MySQL proxies reject changing session time_zone in INIT_COMMAND; retry cleanly.
             $errMsg = $e->getMessage();
-            if (stripos($errMsg, 'time_zone') !== false || stripos($errMsg, 'Unknown or incorrect time zone') !== false) {
-                try {
-                    $options[$initCmdAttr] = 'SET NAMES utf8mb4';
-                    $this->pdo = new PDO($dsn, (string) $config['user'], (string) $config['pass'], $options);
-                    self::$lastConnectionError = null;
-                    return;
-                } catch (PDOException $retryEx) {
-                    $e = $retryEx;
+            // If strict CA / inline PEM handshake failed ([2002] Cannot connect to MySQL using SSL) or cloud demands TLS,
+            // retry cleanly once using the container's system CA bundle with encrypted transport.
+            if ($sslCaAttr !== null && (stripos($errMsg, 'using SSL') !== false || stripos($errMsg, 'insecure transport') !== false || stripos($errMsg, 'SSL') !== false)) {
+                $sysCa = self::findSystemCaBundle();
+                if ($sysCa !== '') {
+                    $retryOpts = $options;
+                    $retryOpts[$sslCaAttr] = $sysCa;
+                    if ($sslVerifyAttr !== null) {
+                        $retryOpts[$sslVerifyAttr] = false;
+                    }
+                    try {
+                        $this->pdo = $this->connectWithInitFallback($dsn, (string) $config['user'], (string) $config['pass'], $retryOpts, $initCmdAttr);
+                        self::$lastConnectionError = null;
+                        return;
+                    } catch (PDOException $retryEx) {
+                        $e = $retryEx;
+                    }
                 }
             }
             $this->logConnectionError($e);
@@ -130,6 +141,54 @@ final class Database
                 'Database connection failed. Check logs for details.'
             );
         }
+    }
+
+    /**
+     * Connect with fallback if a cloud MySQL proxy rejects changing session time_zone in INIT_COMMAND.
+     *
+     * @param array<int|string,mixed> $options
+     */
+    private function connectWithInitFallback(string $dsn, string $user, string $pass, array $options, int $initCmdAttr): PDO
+    {
+        try {
+            return new PDO($dsn, $user, $pass, $options);
+        } catch (PDOException $e) {
+            $errMsg = $e->getMessage();
+            if (stripos($errMsg, 'time_zone') !== false || stripos($errMsg, 'Unknown or incorrect time zone') !== false) {
+                $options[$initCmdAttr] = 'SET NAMES utf8mb4';
+                return new PDO($dsn, $user, $pass, $options);
+            }
+            throw $e;
+        }
+    }
+
+    private static function normalizePem(string $raw): string
+    {
+        $pem = str_replace(['\\r\\n', '\\n', "\r\n", "\r"], "\n", trim($raw));
+        if (preg_match_all('/-----BEGIN ([A-Z0-9 ]+)-----(.*?)-----END \1-----/s', $pem, $matches, PREG_SET_ORDER)) {
+            $blocks = [];
+            foreach ($matches as $m) {
+                $label = trim($m[1]);
+                $body  = preg_replace('/\s+/', '', $m[2]) ?? '';
+                if ($body !== '') {
+                    $blocks[] = "-----BEGIN {$label}-----\n" . chunk_split($body, 64, "\n") . "-----END {$label}-----\n";
+                }
+            }
+            if ($blocks !== []) {
+                return implode('', $blocks);
+            }
+        }
+        return $pem;
+    }
+
+    private static function findSystemCaBundle(): string
+    {
+        foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/cert.pem', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
+            if (is_file($sysCa)) {
+                return $sysCa;
+            }
+        }
+        return '';
     }
 
     /**

@@ -112,9 +112,9 @@ CREATE TABLE IF NOT EXISTS `remote_orders` (
 ");
 echo "  ✓ remote_orders table ensured\n";
 
-// Add missing columns on existing remote_orders tables cleanly
+// Add missing columns on existing remote_orders tables cleanly (single change per ALTER for TiDB compatibility)
 foreach ([
-    'customer_id'  => 'ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`, ADD KEY `idx_ro_customer` (`customer_id`)',
+    'customer_id'  => 'ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`',
     'receipt_mime' => 'ADD COLUMN `receipt_mime` VARCHAR(80) NULL AFTER `screenshot_path`',
     'receipt_data' => 'ADD COLUMN `receipt_data` MEDIUMTEXT NULL AFTER `receipt_mime`',
 ] as $colName => $alterSql) {
