@@ -5,6 +5,8 @@ declare(strict_types=1);
 namespace App\Controllers;
 
 use App\Core\Auth;
+use App\Core\Database;
+use App\Core\SchemaBootstrap;
 use App\Models\Customer;
 use App\Models\HotelServiceItem;
 use App\Models\RemoteOrder;
@@ -29,8 +31,6 @@ final class ApiController
 {
     public function bootstrap(): never
     {
-        $hotelName   = (string) setting('hotel.name', 'Welabu Hotel');
-        $hotelCity   = (string) setting('hotel.city', 'Tulu Bolo');
         $locSvc      = new LocationService();
         $catalog     = [];
         $roomTypes   = [];
@@ -38,8 +38,11 @@ final class ApiController
         $coords      = ['lat' => 8.6667, 'lng' => 38.2167];
         $actor       = null;
         $dbConnected = true;
+        $dbDiag      = null;
 
         try {
+            $cfg = require dirname(__DIR__, 2) . '/config/config.php';
+            SchemaBootstrap::ensureReady(db(), is_array($cfg['db'] ?? null) ? $cfg['db'] : null);
             $orderSvc  = new RemoteOrderService();
             $dashRepo  = new DashboardRepository(db());
             $catalog   = HotelServiceItem::fromRows($orderSvc->catalog());
@@ -49,12 +52,17 @@ final class ApiController
             $actor     = $this->resolveCurrentActor();
         } catch (\Throwable) {
             $dbConnected = false;
+            $dbDiag      = Database::connectionDiagnostic();
         }
 
+        $hotelName = (string) setting('hotel.name', 'Welabu Hotel');
+        $hotelCity = (string) setting('hotel.city', 'Tulu Bolo');
+
         $this->json(200, [
-            'ok'          => true,
-            'db_ready'    => $dbConnected,
-            'hotel'       => [
+            'ok'            => true,
+            'db_ready'      => $dbConnected,
+            'db_diagnostic' => $dbDiag,
+            'hotel'         => [
                 'name'        => $hotelName,
                 'city'        => $hotelCity,
                 'region'      => (string) setting('hotel.region', 'Oromia (South West Shewa)'),
@@ -77,20 +85,16 @@ final class ApiController
             $userRow  = Auth::user() ?? [];
             $user     = User::fromRow($userRow);
             $dashRepo = new DashboardRepository(db());
-            $role     = $user->roleCode();
-
-            $summary = match ($role) {
-                'admin'        => $dashRepo->adminSummary(),
-                'manager'      => $dashRepo->managerSummary(),
-                'accountant'   => $dashRepo->accountantSummary(),
-                'housekeeping' => $dashRepo->housekeepingSummary((int) $user->id()),
-                default        => $dashRepo->receptionistSummary(),
-            };
+            $summary  = $dashRepo->summaryForRole($user->roleCode(), $user->id());
+            $roRecent = is_array($summary['remote_orders']['recent'] ?? null)
+                ? RemoteOrder::fromRows($summary['remote_orders']['recent'])
+                : [];
 
             $this->json(200, [
-                'ok'      => true,
-                'actor'   => $user,
-                'summary' => $summary,
+                'ok'            => true,
+                'actor'         => $user,
+                'summary'       => $summary,
+                'remote_orders' => $roRecent,
             ]);
         }
 

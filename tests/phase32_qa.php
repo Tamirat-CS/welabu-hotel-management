@@ -20,6 +20,7 @@ $config = require BASE_PATH . '/config/config.php';
 require_once BASE_PATH . '/includes/helpers.php';
 
 $db = \App\Core\Database::instance($config['db']);
+\App\Core\SchemaBootstrap::ensureReady($db, $config['db']);
 \App\Core\Translator::boot($config);
 
 use App\Core\Mailer;
@@ -125,14 +126,42 @@ if ($createdId > 0) {
     $shot = $orderSvc->screenshotFile($createdId);
     check('Screenshot file stored safely on disk', $shot !== null && is_file($shot['path']));
 
+    // Verify DB-persisted receipt fallback (cloud ephemeral container safe)
+    $dbReceipt = $orderRepo->findReceipt($createdId);
+    check('Payment receipt stored in database (receipt_mime & receipt_data)',
+        $dbReceipt !== null && ($dbReceipt['receipt_mime'] ?? '') === 'image/png' && !empty($dbReceipt['receipt_data'])
+    );
+    if ($shot !== null && is_file($shot['path'])) {
+        @unlink($shot['path']);
+    }
+    $shotFromDb = $orderSvc->screenshotFile($createdId);
+    check('Screenshot streams cleanly from DB when disk file missing',
+        $shotFromDb !== null && ($shotFromDb['mime'] ?? '') === 'image/png' && ($shotFromDb['bytes'] ?? '') === $pngBytes
+    );
+
+    // Verify all 5 staff role dashboards see the order and its items
+    $roleDashTmp = new \App\Repositories\DashboardRepository($db);
+    $allRolesSeeOrder = true;
+    foreach (['admin', 'manager', 'receptionist', 'accountant', 'housekeeping'] as $rc) {
+        $rSum  = $roleDashTmp->summaryForRole($rc);
+        $found = false;
+        foreach (($rSum['remote_orders']['recent'] ?? []) as $roRow) {
+            if ((int) ($roRow['id'] ?? 0) === $createdId && !empty($roRow['items'])) {
+                $found = true;
+                break;
+            }
+        }
+        if (!$found) {
+            $allRolesSeeOrder = false;
+        }
+    }
+    check('All 5 staff role dashboards see incoming order + items', $allRolesSeeOrder);
+
     $adminId = (int) $db->fetchValue("SELECT id FROM users WHERE username = 'admin' LIMIT 1", [], 1);
     $updRes  = $orderSvc->updateStatus($createdId, 'verified', $adminId);
     check('Staff verified payment status', $updRes['ok'] === true);
 
-    // Clean up created test order + test screenshot file
-    if ($shot !== null && is_file($shot['path'])) {
-        @unlink($shot['path']);
-    }
+    // Clean up created test order
     $db->execute('DELETE FROM remote_orders WHERE id = ?', [$createdId]);
 }
 
@@ -388,6 +417,23 @@ if ($custApiRow !== null) {
     $custApiOrders = $roRepoApi->listForCustomer($custApiModel->id(), $custApiModel->phone(), $custApiModel->email());
     check('listForCustomer works with Customer model phone & email', is_array($custApiOrders));
 }
+
+// 11. Cloud DB hardening & role permissions verification
+echo "\n11. Cloud DB hardening, Env leading-zero safety, and role permissions\n";
+putenv('WELABU_QA_ZERO=009876');
+check('Env preserves leading-zero strings like phones/passwords', \App\Core\Env::get('WELABU_QA_ZERO') === '009876');
+putenv('WELABU_QA_ZERO');
+
+$hkViewPerm = (int) $db->fetchValue(
+    "SELECT COUNT(*) FROM role_permissions rp
+       JOIN roles r ON r.id = rp.role_id
+       JOIN permissions p ON p.id = rp.permission_id
+      WHERE r.code = 'housekeeping' AND p.code = 'remote_orders.view'",
+    [],
+    0
+);
+check('Housekeeping role has remote_orders.view permission', $hkViewPerm > 0);
+check('Database::connectionDiagnostic returns non-empty diagnostic string', \App\Core\Database::connectionDiagnostic() !== '');
 
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

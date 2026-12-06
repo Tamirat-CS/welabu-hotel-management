@@ -24,18 +24,24 @@ $statusBadge = [
     'cancelled'            => ['secondary', 'Cancelled'],
 ];
 ?>
-<div class="card border-0 shadow-sm mb-4 remote-orders-dashboard-card">
+<div class="card border-0 shadow-sm mb-4 remote-orders-dashboard-card"
+     id="remoteOrdersCard"
+     data-orders-total="<?= (int) ($roSummary['total'] ?? 0) ?>"
+     data-orders-pending="<?= (int) ($roSummary['pending'] ?? 0) ?>">
     <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
         <div class="d-flex align-items-center gap-2 flex-wrap">
             <h3 class="h6 text-uppercase mb-0">
                 <i class="bi bi-bag-heart-fill text-success me-1"></i>
-                Incoming Customer Service Orders (Tulu Bolo &amp; Asgori&ndash;Waliso)
+                Incoming Customer Orders &amp; Delivery (Tulu Bolo &amp; Asgori&ndash;Waliso)
             </h3>
-            <span class="badge text-bg-warning"><?= (int) ($roSummary['pending'] ?? 0) ?> pending verification</span>
-            <span class="badge text-bg-info"><?= (int) ($roSummary['active_delivery'] ?? 0) ?> in progress</span>
-            <span class="badge text-bg-success"><?= (int) ($roSummary['delivered'] ?? 0) ?> delivered</span>
+            <span class="badge text-bg-warning" id="roBadgePending"><?= (int) ($roSummary['pending'] ?? 0) ?> pending verification</span>
+            <span class="badge text-bg-info" id="roBadgeActive"><?= (int) ($roSummary['active_delivery'] ?? 0) ?> in progress</span>
+            <span class="badge text-bg-success" id="roBadgeDelivered"><?= (int) ($roSummary['delivered'] ?? 0) ?> delivered</span>
         </div>
-        <div class="d-flex gap-2">
+        <div class="d-flex gap-2 align-items-center">
+            <span id="roLiveSyncNotice" class="badge text-bg-danger d-none" style="cursor:pointer;" onclick="window.location.reload()">
+                <i class="bi bi-bell-fill me-1"></i>New order — Tap to refresh
+            </span>
             <a href="<?= e(url('/remote-orders')) ?>" class="btn btn-sm btn-outline-primary">
                 <i class="bi bi-grid me-1"></i><?= e(t('dashboard.view_all')) ?> (<?= (int) ($roSummary['total'] ?? 0) ?>)
             </a>
@@ -52,7 +58,7 @@ $statusBadge = [
                 <table class="table table-hover align-middle mb-0">
                     <thead class="table-light">
                         <tr>
-                            <th>Order #</th>
+                            <th>Order &amp; Items</th>
                             <th>Customer &amp; Contact</th>
                             <th>Location (Corridor)</th>
                             <th>Payment &amp; Receipt</th>
@@ -63,16 +69,29 @@ $statusBadge = [
                     </thead>
                     <tbody>
                         <?php foreach ($roRecent as $o):
-                            $st   = (string) ($o['status'] ?? 'pending_verification');
+                            $st    = (string) ($o['status'] ?? 'pending_verification');
                             $isPdf = str_ends_with(strtolower((string) ($o['screenshot_path'] ?? '')), '.pdf');
                             [$bColor, $bLabel] = $statusBadge[$st] ?? ['secondary', $st];
+                            $oItems = is_array($o['items'] ?? null) ? $o['items'] : [];
                         ?>
                             <tr>
                                 <td>
                                     <a href="<?= e(url('/remote-orders/' . (int) $o['id'])) ?>" class="fw-bold font-monospace text-success">
                                         <?= e((string) $o['order_no']) ?>
                                     </a>
-                                    <div class="small text-muted"><?= e(ago((string) $o['created_at'])) ?> &middot; <?= (int) ($o['item_count'] ?? 1) ?> item(s)</div>
+                                    <div class="small text-muted"><?= e(ago((string) $o['created_at'])) ?> &middot; <?= (int) ($o['item_count'] ?? count($oItems)) ?> item(s)</div>
+                                    <?php if ($oItems !== []): ?>
+                                        <div class="small text-dark mt-1" style="max-width:220px;">
+                                            <?php foreach (array_slice($oItems, 0, 3) as $idx => $it):
+                                                if ($idx > 0) echo ', ';
+                                            ?>
+                                                <strong><?= (int) ($it['quantity'] ?? 1) ?>&times;</strong> <?= e((string) ($it['item_name'] ?? '')) ?>
+                                            <?php endforeach; ?>
+                                            <?php if (count($oItems) > 3): ?>
+                                                <span class="text-muted">+<?= count($oItems) - 3 ?> more</span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="small">
                                     <div class="fw-semibold"><?= e((string) $o['customer_name']) ?></div>
@@ -84,6 +103,15 @@ $statusBadge = [
                                 <td class="small">
                                     <div class="fw-semibold"><?= e((string) ($o['delivery_zone'] ?? '')) ?></div>
                                     <div class="text-muted"><?= e((string) ($o['corridor_point'] ?? '')) ?><?= $o['distance_km'] !== null ? ' &middot; ' . e((string) $o['distance_km']) . ' km' : '' ?></div>
+                                    <?php if (!empty($o['delivery_address'])): ?>
+                                        <div class="text-muted" style="font-size:.75rem;"><?= e((string) $o['delivery_address']) ?></div>
+                                    <?php endif; ?>
+                                    <?php if (($o['customer_lat'] ?? null) !== null && ($o['customer_lng'] ?? null) !== null): ?>
+                                        <a href="https://www.google.com/maps?q=<?= e((string) $o['customer_lat']) ?>,<?= e((string) $o['customer_lng']) ?>"
+                                           target="_blank" rel="noopener" class="small text-success fw-semibold text-decoration-none">
+                                            <i class="bi bi-geo-alt-fill"></i> Map
+                                        </a>
+                                    <?php endif; ?>
                                 </td>
                                 <td class="small">
                                     <span class="badge text-bg-light border"><?= e(strtoupper((string) $o['payment_method'])) ?></span>
@@ -103,6 +131,15 @@ $statusBadge = [
                                                 <input type="hidden" name="return_to" value="/dashboard">
                                                 <button type="submit" class="btn btn-xs btn-success" title="Verify Payment">
                                                     <i class="bi bi-check2-circle"></i> Verify
+                                                </button>
+                                            </form>
+                                            <form method="post" action="<?= e(url('/remote-orders/' . (int) $o['id'] . '/status')) ?>" class="d-inline"
+                                                  data-confirm="Reject payment for order <?= e((string) $o['order_no']) ?>?">
+                                                <?= csrf_field() ?>
+                                                <input type="hidden" name="status" value="rejected">
+                                                <input type="hidden" name="return_to" value="/dashboard">
+                                                <button type="submit" class="btn btn-xs btn-outline-danger" title="Reject Payment">
+                                                    <i class="bi bi-x-circle"></i>
                                                 </button>
                                             </form>
                                         <?php elseif ($canManage && $st === 'verified'): ?>

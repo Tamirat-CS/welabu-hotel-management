@@ -112,16 +112,22 @@ CREATE TABLE IF NOT EXISTS `remote_orders` (
 ");
 echo "  ✓ remote_orders table ensured\n";
 
-// Add customer_id column to existing remote_orders table if missing
-$colExists = (int) $db->fetchValue(
-    "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-      WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'remote_orders' AND COLUMN_NAME = 'customer_id'",
-    [],
-    0
-);
-if ($colExists === 0) {
-    $db->execute('ALTER TABLE `remote_orders` ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`, ADD KEY `idx_ro_customer` (`customer_id`)');
-    echo "  ✓ Added customer_id column to remote_orders\n";
+// Add missing columns on existing remote_orders tables cleanly
+foreach ([
+    'customer_id'  => 'ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`, ADD KEY `idx_ro_customer` (`customer_id`)',
+    'receipt_mime' => 'ADD COLUMN `receipt_mime` VARCHAR(80) NULL AFTER `screenshot_path`',
+    'receipt_data' => 'ADD COLUMN `receipt_data` MEDIUMTEXT NULL AFTER `receipt_mime`',
+] as $colName => $alterSql) {
+    $colExists = (int) $db->fetchValue(
+        'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'remote_orders\' AND COLUMN_NAME = ?',
+        [$colName],
+        0
+    );
+    if ($colExists === 0) {
+        $db->execute('ALTER TABLE `remote_orders` ' . $alterSql);
+        echo "  ✓ Added {$colName} column to remote_orders\n";
+    }
 }
 
 $db->execute("
@@ -196,6 +202,13 @@ SELECT r.id, p.id
   FROM roles r, permissions p
  WHERE r.code IN ('admin', 'manager', 'receptionist', 'accountant')
    AND p.code IN ('remote_orders.view', 'remote_orders.manage')
+");
+$db->execute("
+INSERT IGNORE INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+  FROM roles r, permissions p
+ WHERE r.code = 'housekeeping'
+   AND p.code = 'remote_orders.view'
 ");
 echo "  ✓ remote_orders permissions granted\n";
 

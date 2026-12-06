@@ -51,8 +51,12 @@ ob_start();
                                 <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
                             </a>
                         <?php endif; ?>
+                        <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
                         <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/remote-orders')) ?>">
                             <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                            <?php if ($roPendingCount > 0): ?>
+                                <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
+                            <?php endif; ?>
                         </a>
                         <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>

@@ -217,6 +217,8 @@ final class RemoteOrderService
             'payment_account'   => $paymentAccount,
             'payment_reference' => $paymentRef !== '' ? $paymentRef : null,
             'screenshot_path'   => $storedFilename,
+            'receipt_mime'      => $uploadRes['mime'],
+            'receipt_data'      => $uploadRes['data'],
             'subtotal'          => number_format($subtotal, 2, '.', ''),
             'delivery_fee'      => number_format($deliveryFee, 2, '.', ''),
             'total_amount'      => number_format($totalAmount, 2, '.', ''),
@@ -229,10 +231,10 @@ final class RemoteOrderService
 
     /**
      * Validate and store an uploaded payment receipt (JPG, PNG, WEBP photo or PDF)
-     * safely outside the web root.
+     * in the database (for cloud persistence) and safely outside the web root on disk.
      *
      * @param array<string,mixed> $file
-     * @return array{ok:bool,filename:string,error:string}
+     * @return array{ok:bool,filename:string,mime:string,data:?string,error:string}
      */
     private function storeScreenshot(array $file): array
     {
@@ -240,14 +242,15 @@ final class RemoteOrderService
         $size    = (int) ($file['size'] ?? 0);
 
         if ($tmpPath === '' || (!is_uploaded_file($tmpPath) && !is_file($tmpPath))) {
-            return ['ok' => false, 'filename' => '', 'error' => 'Invalid uploaded file.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Invalid uploaded file.'];
         }
         if ($size <= 0 || $size > self::MAX_UPLOAD_BYTES) {
-            return ['ok' => false, 'filename' => '', 'error' => 'Receipt file size must be under 5 MB.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Receipt file size must be under 5 MB.'];
         }
 
-        $ext = null;
-        $header = @file_get_contents($tmpPath, false, null, 0, 8);
+        $ext       = null;
+        $mimeOut   = 'image/jpeg';
+        $header    = @file_get_contents($tmpPath, false, null, 0, 8);
         $finfoMime = '';
         if (function_exists('finfo_open')) {
             $fi = @finfo_open(FILEINFO_MIME_TYPE);
@@ -260,7 +263,8 @@ final class RemoteOrderService
         // 1. Accept real PDF receipt
         if (is_string($header) && str_starts_with($header, '%PDF-')
             && ($finfoMime === '' || $finfoMime === 'application/pdf')) {
-            $ext = 'pdf';
+            $ext     = 'pdf';
+            $mimeOut = 'application/pdf';
         } else {
             // 2. Accept real photo (JPG, PNG, WEBP)
             $imgInfo = @getimagesize($tmpPath);
@@ -271,57 +275,76 @@ final class RemoteOrderService
             ];
             $mime = is_array($imgInfo) ? (string) ($imgInfo['mime'] ?? '') : '';
             if (isset($mimeMap[$mime])) {
-                $ext = $mimeMap[$mime];
+                $ext     = $mimeMap[$mime];
+                $mimeOut = $mime;
             }
         }
 
         if ($ext === null) {
-            return ['ok' => false, 'filename' => '', 'error' => 'Uploaded receipt must be a valid photo (JPG, PNG, WEBP) or PDF file.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Uploaded receipt must be a valid photo (JPG, PNG, WEBP) or PDF file.'];
         }
 
+        $rawBytes    = @file_get_contents($tmpPath);
+        $encodedData = is_string($rawBytes) && $rawBytes !== '' ? base64_encode($rawBytes) : null;
+        $filename    = 'pay_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+
+        // Also cache on disk when storage directory is writable (best-effort on ephemeral cloud containers)
         $dir = $this->uploadDirectory();
-        if (!is_dir($dir) && !@mkdir($dir, 0775, true)) {
-            return ['ok' => false, 'filename' => '', 'error' => 'Could not initialize receipt storage folder.'];
+        if (is_dir($dir) || @mkdir($dir, 0775, true)) {
+            $dest = $dir . DIRECTORY_SEPARATOR . $filename;
+            if (is_uploaded_file($tmpPath)) {
+                @move_uploaded_file($tmpPath, $dest);
+            } else {
+                @copy($tmpPath, $dest);
+            }
         }
 
-        $filename = 'pay_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
-        $dest     = $dir . DIRECTORY_SEPARATOR . $filename;
-
-        $moved = is_uploaded_file($tmpPath) ? @move_uploaded_file($tmpPath, $dest) : @copy($tmpPath, $dest);
-        if (!$moved) {
-            return ['ok' => false, 'filename' => '', 'error' => 'Failed to save payment receipt file.'];
+        if ($encodedData === null && !is_file($dir . DIRECTORY_SEPARATOR . $filename)) {
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Failed to save payment receipt file.'];
         }
 
-        return ['ok' => true, 'filename' => $filename, 'error' => ''];
+        return ['ok' => true, 'filename' => $filename, 'mime' => $mimeOut, 'data' => $encodedData, 'error' => ''];
     }
 
     /**
-     * Resolve safe disk path & MIME for an order's payment receipt (photo or PDF).
+     * Resolve safe disk path or DB-persisted bytes & MIME for an order's payment receipt (photo or PDF).
      *
-     * @return array{path:string,mime:string}|null
+     * @return array{path:string,mime:string,bytes:?string}|null
      */
     public function screenshotFile(int $orderId): ?array
     {
-        $order = $this->orders->findWithItems($orderId);
+        $order = $this->orders->findReceipt($orderId);
         if ($order === null) {
             return null;
         }
         $name = basename((string) ($order['screenshot_path'] ?? ''));
-        if ($name === '') {
-            return null;
+        $ext  = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        $mime = (string) ($order['receipt_mime'] ?? '');
+        if ($mime === '') {
+            $mime = match ($ext) {
+                'pdf'   => 'application/pdf',
+                'png'   => 'image/png',
+                'webp'  => 'image/webp',
+                default => 'image/jpeg',
+            };
         }
-        $full = $this->uploadDirectory() . DIRECTORY_SEPARATOR . $name;
-        if (!is_file($full)) {
-            return null;
+
+        if ($name !== '') {
+            $full = $this->uploadDirectory() . DIRECTORY_SEPARATOR . $name;
+            if (is_file($full)) {
+                return ['path' => $full, 'mime' => $mime, 'bytes' => null];
+            }
         }
-        $ext  = strtolower(pathinfo($full, PATHINFO_EXTENSION));
-        $mime = match ($ext) {
-            'pdf'   => 'application/pdf',
-            'png'   => 'image/png',
-            'webp'  => 'image/webp',
-            default => 'image/jpeg',
-        };
-        return ['path' => $full, 'mime' => $mime];
+
+        $b64 = (string) ($order['receipt_data'] ?? '');
+        if ($b64 !== '') {
+            $decoded = base64_decode($b64, true);
+            if (is_string($decoded) && $decoded !== '') {
+                return ['path' => '', 'mime' => $mime, 'bytes' => $decoded];
+            }
+        }
+
+        return null;
     }
 
     /**

@@ -79,7 +79,16 @@ $statusBadge = [
     </div>
 </div>
 
-<div class="card border-0 shadow-sm">
+<div class="card border-0 shadow-sm"
+     id="remoteOrdersCard"
+     data-orders-total="<?= count($orders) ?>"
+     data-orders-pending="<?= count(array_filter($orders, static fn ($r): bool => ($r['status'] ?? '') === 'pending_verification')) ?>">
+    <div class="card-header bg-white d-flex justify-content-between align-items-center py-2">
+        <span class="small text-muted">Showing <?= count($orders) ?> order(s)</span>
+        <span id="roLiveSyncNotice" class="badge text-bg-danger d-none" style="cursor:pointer;" onclick="window.location.reload()">
+            <i class="bi bi-bell-fill me-1"></i>New order — Tap to refresh
+        </span>
+    </div>
     <div class="card-body p-0">
         <?php if ($orders === []): ?>
             <div class="text-center py-5">
@@ -111,6 +120,19 @@ $statusBadge = [
                                         <?= e((string) $o['order_no']) ?>
                                     </a>
                                     <div class="small text-muted"><?= e(ago((string) $o['created_at'])) ?></div>
+                                    <?php $oItems = is_array($o['items'] ?? null) ? $o['items'] : []; ?>
+                                    <?php if ($oItems !== []): ?>
+                                        <div class="small text-dark mt-1" style="max-width:220px;">
+                                            <?php foreach (array_slice($oItems, 0, 3) as $idx => $it):
+                                                if ($idx > 0) echo ', ';
+                                            ?>
+                                                <strong><?= (int) ($it['quantity'] ?? 1) ?>&times;</strong> <?= e((string) ($it['item_name'] ?? '')) ?>
+                                            <?php endforeach; ?>
+                                            <?php if (count($oItems) > 3): ?>
+                                                <span class="text-muted">+<?= count($oItems) - 3 ?></span>
+                                            <?php endif; ?>
+                                        </div>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <div class="fw-semibold"><?= e((string) $o['customer_name']) ?></div>
@@ -124,6 +146,12 @@ $statusBadge = [
                                             &middot; <?= e((string) $o['distance_km']) ?> km
                                         <?php endif; ?>
                                     </div>
+                                    <?php if (($o['customer_lat'] ?? null) !== null && ($o['customer_lng'] ?? null) !== null): ?>
+                                        <a href="https://www.google.com/maps?q=<?= e((string) $o['customer_lat']) ?>,<?= e((string) $o['customer_lng']) ?>"
+                                           target="_blank" rel="noopener" class="small text-success fw-semibold text-decoration-none">
+                                            <i class="bi bi-geo-alt-fill"></i> Map
+                                        </a>
+                                    <?php endif; ?>
                                 </td>
                                 <td>
                                     <?php $isPdf = str_ends_with(strtolower((string) ($o['screenshot_path'] ?? '')), '.pdf'); ?>

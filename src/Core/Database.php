@@ -40,16 +40,27 @@ use Throwable;
 final class Database
 {
     private static ?self $instance = null;
+    private static ?string $lastConnectionError = null;
+    /** @var array<string,mixed>|null */
+    private static ?array $lastConfigMeta = null;
 
     private PDO $pdo;
 
     /**
      * Private constructor — use Database::instance() instead.
      *
-     * @param array{host:string,port:int,name:string,user:string,pass:string,charset:string} $config
+     * @param array<string,mixed> $config
      */
     private function __construct(array $config)
     {
+        self::$lastConfigMeta = [
+            'host'   => (string) ($config['host'] ?? '127.0.0.1'),
+            'port'   => (int) ($config['port'] ?? 3306),
+            'name'   => (string) ($config['name'] ?? ''),
+            'source' => (string) ($config['source'] ?? 'env'),
+            'tls'    => !empty($config['ssl_needed']) || !empty($config['ssl_ca']),
+        ];
+
         $dsn = sprintf(
             'mysql:host=%s;port=%d;dbname=%s;charset=%s',
             $config['host'],
@@ -63,21 +74,11 @@ final class Database
             : PDO::MYSQL_ATTR_INIT_COMMAND;
 
         $options = [
-            // Throw exceptions on errors (never silently return false)
             PDO::ATTR_ERRMODE            => PDO::ERRMODE_EXCEPTION,
-
-            // Return associative arrays by default
             PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
-
-            // Real server-side prepared statements (not emulated client-side).
-            // Security upgrade: even if PDO had a bug, the DB itself parses
-            // the SQL and parameter list separately.
             PDO::ATTR_EMULATE_PREPARES   => false,
-
-            // Persistent connections can cause stale state on shared hosting.
             PDO::ATTR_PERSISTENT         => false,
-
-            // Set session timezone and charset at connect time.
+            PDO::ATTR_TIMEOUT            => 6,
             $initCmdAttr =>
                 "SET NAMES utf8mb4 COLLATE utf8mb4_unicode_ci, time_zone = '+03:00'",
         ];
@@ -93,31 +94,81 @@ final class Database
             }
             $sslCa = $pemFile;
         }
-        if ($sslCa !== '' && is_file($sslCa)) {
-            $sslCaAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_CA')
-                ? \Pdo\Mysql::ATTR_SSL_CA
-                : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
-            $sslVerifyAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
-                ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT
-                : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : null);
-            if ($sslCaAttr !== null) {
-                $options[$sslCaAttr] = $sslCa;
-            }
-            if ($sslVerifyAttr !== null) {
-                $options[$sslVerifyAttr] = (bool) ($config['ssl_verify'] ?? true);
-            }
+        $sslCaAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_CA')
+            ? \Pdo\Mysql::ATTR_SSL_CA
+            : (defined('PDO::MYSQL_ATTR_SSL_CA') ? PDO::MYSQL_ATTR_SSL_CA : null);
+        $sslVerifyAttr = class_exists(\Pdo\Mysql::class) && defined('\Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT')
+            ? \Pdo\Mysql::ATTR_SSL_VERIFY_SERVER_CERT
+            : (defined('PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT') ? PDO::MYSQL_ATTR_SSL_VERIFY_SERVER_CERT : null);
+
+        if ($sslCa !== '' && is_file($sslCa) && $sslCaAttr !== null) {
+            $options[$sslCaAttr] = $sslCa;
+        }
+        if ($sslVerifyAttr !== null && ($sslCa !== '' || !empty($config['ssl_needed']) || array_key_exists('ssl_verify', $config))) {
+            $options[$sslVerifyAttr] = (bool) ($config['ssl_verify'] ?? true);
         }
 
         try {
-            $this->pdo = new PDO($dsn, $config['user'], $config['pass'], $options);
+            $this->pdo = new PDO($dsn, (string) $config['user'], (string) $config['pass'], $options);
+            self::$lastConnectionError = null;
         } catch (PDOException $e) {
-            // Never leak credentials in the error. Log context internally,
-            // throw a generic message to the caller.
+            // Some restricted cloud MySQL proxies reject changing session time_zone in INIT_COMMAND; retry cleanly.
+            $errMsg = $e->getMessage();
+            if (stripos($errMsg, 'time_zone') !== false || stripos($errMsg, 'Unknown or incorrect time zone') !== false) {
+                try {
+                    $options[$initCmdAttr] = 'SET NAMES utf8mb4';
+                    $this->pdo = new PDO($dsn, (string) $config['user'], (string) $config['pass'], $options);
+                    self::$lastConnectionError = null;
+                    return;
+                } catch (PDOException $retryEx) {
+                    $e = $retryEx;
+                }
+            }
             $this->logConnectionError($e);
+            self::$lastConnectionError = $this->sanitizeConnectionError($e);
             throw new RuntimeException(
                 'Database connection failed. Check logs for details.'
             );
         }
+    }
+
+    /**
+     * Sanitized, non-secret connection diagnostic for health checks and setup hints.
+     */
+    public static function connectionDiagnostic(): string
+    {
+        $meta = self::$lastConfigMeta;
+        if ($meta === null) {
+            try {
+                $full = require dirname(__DIR__, 2) . '/config/config.php';
+                $dbCfg = is_array($full['db'] ?? null) ? $full['db'] : [];
+                $meta = [
+                    'host'   => (string) ($dbCfg['host'] ?? '127.0.0.1'),
+                    'port'   => (int) ($dbCfg['port'] ?? 3306),
+                    'name'   => (string) ($dbCfg['name'] ?? ''),
+                    'source' => (string) ($dbCfg['source'] ?? 'local_default'),
+                    'tls'    => !empty($dbCfg['ssl_needed']) || !empty($dbCfg['ssl_ca']),
+                ];
+            } catch (Throwable) {
+                return 'Database configuration could not be read.';
+            }
+        }
+
+        if (($meta['source'] ?? '') === 'local_default' && in_array($meta['host'] ?? '', ['127.0.0.1', 'localhost', ''], true)) {
+            return 'No public cloud DATABASE_URL or DB_HOST is set in Environment (still pointing to localhost 127.0.0.1). Add DATABASE_URL from a remote MySQL provider (such as TiDB Cloud Serverless or Aiven) in Render Environment.';
+        }
+
+        $target = ($meta['host'] ?? 'unknown') . ':' . (int) ($meta['port'] ?? 3306) . '/' . ($meta['name'] ?? '')
+            . (!empty($meta['tls']) ? ' [TLS]' : ' [no-TLS]');
+        $err = self::$lastConnectionError ?? 'Connection failed';
+        return "Target {$target} -> {$err}";
+    }
+
+    private function sanitizeConnectionError(PDOException $e): string
+    {
+        $msg = trim($e->getMessage());
+        $msg = preg_replace('/password\s*=\s*\S+/i', 'password=***', $msg) ?? $msg;
+        return mb_substr($msg, 0, 220);
     }
 
     /**

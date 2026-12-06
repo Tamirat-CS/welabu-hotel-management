@@ -241,38 +241,53 @@ JS;
         (new \App\Controllers\ApiController())->trackOrder();
     }
 
-    // --- GET /health/db — dev-only ----------------------------
+    // --- GET /health/db — safe status & diagnostic -------------
     if ($method === 'GET' && $path === '/health/db') {
-        if (!$isDebug) {
-            http_response_code(404);
-            header('Content-Type: text/plain; charset=utf-8');
-            echo "Not Found\n";
-            exit;
-        }
-
-        header('Content-Type: text/plain; charset=utf-8');
-
         try {
-            $row = db()->fetchOne('SELECT 1 AS ok');
-            $mysqlVersion = db()->fetchValue('SELECT VERSION()');
-            $charset      = db()->fetchValue('SELECT @@character_set_connection');
-            $tz           = db()->fetchValue('SELECT @@session.time_zone');
-            $roleCount    = db()->fetchValue('SELECT COUNT(*) FROM roles', [], 0);
-            $roomCount    = db()->fetchValue('SELECT COUNT(*) FROM rooms', [], 0);
+            $db = db();
+            \App\Core\SchemaBootstrap::ensureReady($db, is_array($config['db'] ?? null) ? $config['db'] : null);
+            $row          = $db->fetchOne('SELECT 1 AS ok');
+            $mysqlVersion = $db->fetchValue('SELECT VERSION()');
+            $charset      = $db->fetchValue('SELECT @@character_set_connection');
+            $tz           = $db->fetchValue('SELECT @@session.time_zone');
+            $roleCount    = (int) $db->fetchValue('SELECT COUNT(*) FROM roles', [], 0);
+            $roomCount    = (int) $db->fetchValue('SELECT COUNT(*) FROM rooms', [], 0);
+            $orderCount   = (int) $db->fetchValue('SELECT COUNT(*) FROM remote_orders', [], 0);
 
-            echo "OK\n";
-            echo "PHP:             " . PHP_VERSION . "\n";
-            echo "MySQL:           " . $mysqlVersion . "\n";
-            echo "Charset:         " . $charset . "\n";
-            echo "Timezone:        " . $tz . "\n";
-            echo "Roles table:     " . $roleCount . " rows\n";
-            echo "Rooms table:     " . $roomCount . " rows\n";
-            echo "\nA query result row: "
-                . json_encode($row ?? [], JSON_UNESCAPED_UNICODE) . "\n";
+            if ($isDebug) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo "OK\n";
+                echo "PHP:             " . PHP_VERSION . "\n";
+                echo "MySQL:           " . $mysqlVersion . "\n";
+                echo "Charset:         " . $charset . "\n";
+                echo "Timezone:        " . $tz . "\n";
+                echo "Roles table:     " . $roleCount . " rows\n";
+                echo "Rooms table:     " . $roomCount . " rows\n";
+                echo "Remote orders:   " . $orderCount . " rows\n";
+                echo "\nA query result row: " . json_encode($row ?? [], JSON_UNESCAPED_UNICODE) . "\n";
+            } else {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'ok'           => true,
+                    'schema_ready' => ($roleCount > 0 && $roomCount > 0),
+                    'roles'        => $roleCount,
+                    'rooms'        => $roomCount,
+                    'remote_orders'=> $orderCount,
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
         } catch (\Throwable $e) {
-            http_response_code(500);
-            echo "ERROR\n";
-            echo $e->getMessage() . "\n";
+            http_response_code(503);
+            if ($isDebug) {
+                header('Content-Type: text/plain; charset=utf-8');
+                echo "ERROR\n" . $e->getMessage() . "\n" . \App\Core\Database::connectionDiagnostic() . "\n";
+            } else {
+                header('Content-Type: application/json; charset=utf-8');
+                echo json_encode([
+                    'ok'           => false,
+                    'schema_ready' => false,
+                    'diagnostic'   => \App\Core\Database::connectionDiagnostic(),
+                ], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+            }
         }
         exit;
     }
@@ -287,6 +302,7 @@ JS;
         $customerAccounts = [];
 
         try {
+            \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
             if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
                 redirect('/customer/dashboard');
             }
@@ -301,7 +317,7 @@ JS;
             });
             $customerAccounts = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
         } catch (\Throwable $loginDbErr) {
-            $dbWarning = 'Database connection is not ready yet. Check Render Environment variables (DATABASE_URL and DB_SSL_CA) and confirm your cloud MySQL database is running.';
+            $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
         }
 
         require BASE_PATH . '/views/auth/login.php';
@@ -536,15 +552,9 @@ JS;
         $role = (string) ($user['role_code'] ?? 'receptionist');
 
         $dashRepo = new \App\Repositories\DashboardRepository(db());
-        $summary  = $dashRepo->adminSummary();
-
-        $board   = [];
-        $myTasks = [];
-        if ($role === 'housekeeping') {
-            $board = $dashRepo->housekeepingBoard();
-            $hkRepo = new \App\Repositories\HousekeepingTaskRepository(db());
-            $myTasks = $hkRepo->myOpenTasks((int) ($user['id'] ?? 0), 10);
-        }
+        $summary  = $dashRepo->summaryForRole($role, (int) ($user['id'] ?? 0));
+        $board    = is_array($summary['board'] ?? null) ? $summary['board'] : [];
+        $myTasks  = is_array($summary['my_tasks'] ?? null) ? $summary['my_tasks'] : [];
 
         $viewFile = match ($role) {
             'admin'        => 'admin.php',
@@ -3139,6 +3149,7 @@ JS;
         $hotelCoords    = ['lat' => 8.6667, 'lng' => 38.2167];
         $checkpoints    = \App\Services\LocationService::corridorCheckpoints();
         try {
+            \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
             $custAuth       = new \App\Services\CustomerAuthService();
             $loggedCustomer = $custAuth->currentCustomer();
             $orderSvc       = new \App\Services\RemoteOrderService();
@@ -3147,7 +3158,7 @@ JS;
             $accounts       = $orderSvc->paymentAccounts();
             $hotelCoords    = $locSvc->hotelCoordinates();
         } catch (\Throwable) {
-            flash('warning', 'Database connection is not configured yet — online ordering requires DATABASE_URL.');
+            flash('warning', 'Database not ready — ' . \App\Core\Database::connectionDiagnostic());
         }
         $errors         = $_SESSION['_remote_order_errors'] ?? [];
         unset($_SESSION['_remote_order_errors']);
@@ -3229,9 +3240,16 @@ JS;
                 error_page(404);
             }
             header('Content-Type: ' . $file['mime']);
-            header('Content-Length: ' . filesize($file['path']));
             header('X-Content-Type-Options: nosniff');
-            readfile($file['path']);
+            if ($file['path'] !== '' && is_file($file['path'])) {
+                header('Content-Length: ' . filesize($file['path']));
+                readfile($file['path']);
+            } elseif (isset($file['bytes']) && is_string($file['bytes'])) {
+                header('Content-Length: ' . strlen($file['bytes']));
+                echo $file['bytes'];
+            } else {
+                error_page(404);
+            }
             exit;
         }
     }

@@ -47,8 +47,12 @@ ob_start();
                         <a class="btn btn-primary btn-sm" href="<?= e(url('/reports')) ?>">
                             <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
                         </a>
-                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/remote-orders')) ?>">
+                        <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
+                        <a class="btn btn-<?= $roPendingCount > 0 ? 'warning text-dark fw-semibold' : 'outline-success' ?> btn-sm" href="<?= e(url('/remote-orders')) ?>">
                             <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                            <?php if ($roPendingCount > 0): ?>
+                                <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
+                            <?php endif; ?>
                         </a>
                         <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
@@ -107,7 +111,7 @@ ob_start();
     </div>
 </div>
 
-<div class="row g-3">
+<div class="row g-3 mb-4">
     <div class="col-12">
         <div class="card border-0 shadow-sm">
             <div class="card-body">
@@ -137,6 +141,11 @@ ob_start();
         </div>
     </div>
 </div>
+
+<?php
+$remoteOrders = $summary['remote_orders'] ?? [];
+include __DIR__ . '/partials/remote_orders_list.php';
+?>
 
 <?php
 $content = ob_get_clean();

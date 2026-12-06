@@ -98,4 +98,34 @@
         document.body.classList.add('is-standalone-app');
     });
 
+    // Live background sync for staff dashboards & remote order queues (no extra setup needed)
+    const roCard = document.getElementById('remoteOrdersCard');
+    if (roCard) {
+        let lastTotal   = parseInt(roCard.getAttribute('data-orders-total') || '0', 10);
+        let lastPending = parseInt(roCard.getAttribute('data-orders-pending') || '0', 10);
+        setInterval(function () {
+            if (document.hidden) return;
+            window.WelabuApp.api('/api/orders').then(function (data) {
+                if (!data || !data.ok || !data.metrics) return;
+                const m = data.metrics;
+                const pEl = document.getElementById('roBadgePending');
+                const aEl = document.getElementById('roBadgeActive');
+                const dEl = document.getElementById('roBadgeDelivered');
+                if (pEl) pEl.textContent = m.pending + ' pending verification';
+                if (aEl) aEl.textContent = m.active_delivery + ' in progress';
+                if (dEl) dEl.textContent = m.delivered + ' delivered';
+                document.querySelectorAll('.ro-nav-badge').forEach(function (b) {
+                    b.textContent = String(m.pending);
+                    b.classList.toggle('d-none', m.pending <= 0);
+                });
+                if (m.total > lastTotal || m.pending > lastPending) {
+                    lastTotal   = m.total;
+                    lastPending = m.pending;
+                    const notice = document.getElementById('roLiveSyncNotice');
+                    if (notice) notice.classList.remove('d-none');
+                }
+            }).catch(function () { /* ignore background poll hiccups */ });
+        }, 25000);
+    }
+
 })();

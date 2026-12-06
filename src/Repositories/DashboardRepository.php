@@ -569,6 +569,24 @@ final class DashboardRepository
     }
 
     /**
+     * Unified role-aware dashboard summary used by both web /dashboard
+     * and JSON REST API /api/dashboard for all 5 staff roles.
+     *
+     * @return array<string,mixed>
+     */
+    public function summaryForRole(string $role, int $userId = 0, ?string $asOf = null): array
+    {
+        $summary = $this->adminSummary($asOf);
+        if ($role === 'housekeeping') {
+            $summary['board']    = $this->housekeepingBoard();
+            $summary['my_tasks'] = $userId > 0
+                ? (new HousekeepingTaskRepository($this->db))->myOpenTasks($userId, 10)
+                : [];
+        }
+        return $summary;
+    }
+
+    /**
      * Active room types with current available room count for Customer Portal.
      *
      * @return array<int,array<string,mixed>>

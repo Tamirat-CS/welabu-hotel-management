@@ -52,6 +52,13 @@ ob_start();
                         <a class="btn btn-success btn-sm" href="<?= e(url('/housekeeping')) ?>">
                             <i class="bi bi-kanban me-1"></i><?= e(t('dashboard.open_board')) ?>
                         </a>
+                        <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
+                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                            <?php if ($roPendingCount > 0): ?>
+                                <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
+                            <?php endif; ?>
+                        </a>
                         <?php if (\App\Core\Auth::can('maintenance.create')): ?>
                             <a class="btn btn-outline-warning btn-sm" href="<?= e(url('/maintenance/new')) ?>">
                                 <i class="bi bi-tools me-1"></i><?= e(t('dashboard.new_report')) ?>
@@ -211,7 +218,7 @@ ob_start();
 </div>
 
 <?php if (!empty($summary['maintenance'])): ?>
-    <div class="row g-3 mt-1">
+    <div class="row g-3 mt-1 mb-4">
         <div class="col-12">
             <div class="card border-0 shadow-sm">
                 <div class="card-body">
@@ -233,6 +240,11 @@ ob_start();
         </div>
     </div>
 <?php endif; ?>
+
+<?php
+$remoteOrders = $summary['remote_orders'] ?? [];
+include __DIR__ . '/partials/remote_orders_list.php';
+?>
 
 <?php
 $content = ob_get_clean();

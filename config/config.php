@@ -54,45 +54,71 @@ if ($appUrl === '') {
 }
 
 // Parse cloud/public DATABASE_URL or MYSQL_URL if present (e.g. mysql://user:pass@host:port/db)
-$dbHost    = (string) Env::get('DB_HOST', '127.0.0.1');
-$dbPort    = (int) Env::get('DB_PORT', 3306);
-$dbName    = (string) Env::get('DB_NAME', 'ethio_hms');
-$dbUser    = (string) Env::get('DB_USER', 'root');
-$dbPass    = (string) Env::get('DB_PASS', '');
-$dbCharset = (string) Env::get('DB_CHARSET', 'utf8mb4');
-$dbUrl     = (string) (Env::get('DATABASE_URL', '') ?: Env::get('MYSQL_URL', '') ?: Env::get('DB_URL', ''));
-$dbSslCa   = (string) Env::get('DB_SSL_CA', '');
+$dbHost      = trim((string) Env::get('DB_HOST', '127.0.0.1'));
+$dbPort      = (int) Env::get('DB_PORT', 3306);
+$dbName      = trim((string) Env::get('DB_NAME', 'ethio_hms'));
+$dbUser      = trim((string) Env::get('DB_USER', 'root'));
+$dbPass      = (string) Env::get('DB_PASS', '');
+$dbCharset   = trim((string) Env::get('DB_CHARSET', 'utf8mb4'));
+$dbUrlRaw    = trim((string) (Env::get('DATABASE_URL', '') ?: Env::get('MYSQL_URL', '') ?: Env::get('DB_URL', '')));
+$dbUrl       = trim($dbUrlRaw, " \t\n\r\0\x0B\"'");
+$dbSslCa     = trim((string) Env::get('DB_SSL_CA', ''), " \t\n\r\0\x0B\"'");
 $dbSslVerify = (bool) Env::get('DB_SSL_VERIFY', true);
-if ($dbUrl !== '' && ($parsedDb = parse_url($dbUrl)) !== false && !empty($parsedDb['host'])) {
-    $dbHost = (string) $parsedDb['host'];
-    $dbPort = (int) ($parsedDb['port'] ?? 3306);
-    $dbUser = isset($parsedDb['user']) ? rawurldecode((string) $parsedDb['user']) : $dbUser;
-    $dbPass = isset($parsedDb['pass']) ? rawurldecode((string) $parsedDb['pass']) : $dbPass;
-    if (!empty($parsedDb['path'])) {
-        $dbName = ltrim((string) $parsedDb['path'], '/');
-    }
-    $needSsl = false;
-    if (!empty($parsedDb['query'])) {
-        parse_str((string) $parsedDb['query'], $dbQuery);
-        $sslMode = strtolower((string) ($dbQuery['ssl-mode'] ?? $dbQuery['sslmode'] ?? $dbQuery['ssl'] ?? ''));
-        if (in_array($sslMode, ['required', 'require', 'verify_ca', 'verify_identity', 'true', '1'], true)
-            || str_contains($sslMode, 'rejectunauthorized')) {
-            $needSsl = true;
-        }
-    }
-    $hostLower = strtolower($dbHost);
-    if (str_ends_with($hostLower, '.tidbcloud.com') || str_ends_with($hostLower, '.aivencloud.com') || str_ends_with($hostLower, '.psdb.cloud')) {
+$dbSource    = ($dbUrl !== '') ? 'url' : (($dbHost !== '127.0.0.1' && $dbHost !== 'localhost' && $dbHost !== '') ? 'env_host' : 'local_default');
+$needSsl     = (bool) Env::get('DB_SSL', false);
+
+$sslEnvMode = strtolower(trim((string) Env::get('DB_SSL_MODE', '')));
+if (in_array($sslEnvMode, ['required', 'require', 'verify_ca', 'verify_identity', 'true', '1'], true)) {
+    $needSsl = true;
+}
+
+if ($dbUrl !== '') {
+    if (preg_match('/^mysqls:\/\//i', $dbUrl)) {
         $needSsl = true;
+        $dbUrl   = preg_replace('/^mysqls:\/\//i', 'mysql://', $dbUrl) ?? $dbUrl;
+    } elseif (preg_match('/^(mysql2|mariadb):\/\//i', $dbUrl)) {
+        $dbUrl = preg_replace('/^(mysql2|mariadb):\/\//i', 'mysql://', $dbUrl) ?? $dbUrl;
     }
-    if ($needSsl && $dbSslCa === '') {
-        foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/cert.pem', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
-            if (is_file($sysCa)) {
-                $dbSslCa = $sysCa;
-                break;
+
+    $parsedDb = parse_url($dbUrl);
+    if ($parsedDb !== false && !empty($parsedDb['host'])) {
+        $dbHost = (string) $parsedDb['host'];
+        $dbPort = (int) ($parsedDb['port'] ?? 3306);
+        $dbUser = isset($parsedDb['user']) ? rawurldecode((string) $parsedDb['user']) : $dbUser;
+        $dbPass = isset($parsedDb['pass']) ? rawurldecode((string) $parsedDb['pass']) : $dbPass;
+        if (!empty($parsedDb['path'])) {
+            $dbName = ltrim((string) $parsedDb['path'], '/');
+        }
+        if (!empty($parsedDb['query'])) {
+            parse_str((string) $parsedDb['query'], $dbQuery);
+            $sslMode = strtolower((string) ($dbQuery['ssl-mode'] ?? $dbQuery['sslmode'] ?? $dbQuery['sslMode'] ?? $dbQuery['ssl'] ?? $dbQuery['sslaccept'] ?? $dbQuery['tls'] ?? ''));
+            if (in_array($sslMode, ['required', 'require', 'verify_ca', 'verify_identity', 'strict', 'true', '1'], true)
+                || str_contains($sslMode, 'rejectunauthorized')) {
+                $needSsl = true;
             }
         }
-        $dbSslVerify = false;
     }
+}
+
+$hostLower = strtolower($dbHost);
+if (
+    str_ends_with($hostLower, '.tidbcloud.com')
+    || str_ends_with($hostLower, '.aivencloud.com')
+    || str_ends_with($hostLower, '.psdb.cloud')
+    || str_ends_with($hostLower, '.mysql.database.azure.com')
+    || str_ends_with($hostLower, '.rds.amazonaws.com')
+) {
+    $needSsl = true;
+}
+
+if ($needSsl && $dbSslCa === '') {
+    foreach (['/etc/ssl/certs/ca-certificates.crt', '/etc/ssl/cert.pem', '/etc/pki/tls/certs/ca-bundle.crt', 'C:/xampp/apache/bin/curl-ca-bundle.crt'] as $sysCa) {
+        if (is_file($sysCa)) {
+            $dbSslCa = $sysCa;
+            break;
+        }
+    }
+    $dbSslVerify = false;
 }
 
 return [
@@ -130,6 +156,8 @@ return [
         'charset'    => $dbCharset,
         'ssl_ca'     => $dbSslCa,
         'ssl_verify' => $dbSslVerify,
+        'ssl_needed' => $needSsl,
+        'source'     => $dbSource,
     ],
 
     'session' => [

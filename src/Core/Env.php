@@ -140,11 +140,14 @@ final class Env
     }
 
     /**
-     * Cast numeric strings to int/float, leave others as strings.
+     * Cast numeric strings to int/float, leave others (and leading-zero strings like phones/accounts) as strings.
      */
     private static function castScalar(string $value): mixed
     {
         if (is_numeric($value)) {
+            if (strlen($value) > 1 && $value[0] === '0' && $value[1] !== '.') {
+                return $value;
+            }
             return str_contains($value, '.') ? (float)$value : (int)$value;
         }
         return $value;

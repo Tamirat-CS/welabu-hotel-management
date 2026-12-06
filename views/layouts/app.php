@@ -91,6 +91,10 @@ $groupTitles = [
     'finance'    => 'Finance',
     'admin'      => 'Administration',
 ];
+
+$pendingRemoteOrders = Auth::can('remote_orders.view')
+    ? (new \App\Repositories\RemoteOrderRepository(db()))->countPendingVerification()
+    : 0;
 ?>
 <!DOCTYPE html>
 <html lang="<?= e(lang()) ?>" dir="<?= e(lang_dir()) ?>">
@@ -156,6 +160,9 @@ $groupTitles = [
                        <?= $titleKey !== null ? 'title="' . e(t($titleKey)) . '"' : '' ?>>
                         <i class="bi <?= e($icon) ?>"></i>
                         <span><?= e(t($labelKey)) ?></span>
+                        <?php if ($key === 'remote_orders' && $pendingRemoteOrders > 0): ?>
+                            <span class="badge text-bg-danger ms-auto ro-nav-badge"><?= $pendingRemoteOrders ?></span>
+                        <?php endif; ?>
                     </a>
                 <?php endforeach; ?>
             <?php endforeach; ?>
@@ -293,10 +300,10 @@ $groupTitles = [
     </a>
     <?php if (Auth::can('remote_orders.view')): ?>
         <a href="<?= e(url('/remote-orders')) ?>" class="app-bottom-item <?= $activeNav === 'remote_orders' ? 'is-active' : '' ?>">
-            <i class="bi bi-bag-heart-fill"></i><span><?= e(t('nav.remote_orders')) ?></span>
+            <i class="bi bi-bag-heart-fill"></i><span><?= e(t('nav.remote_orders')) ?><?php if ($pendingRemoteOrders > 0): ?> <span class="badge text-bg-danger ro-nav-badge"><?= $pendingRemoteOrders ?></span><?php endif; ?></span>
         </a>
     <?php elseif (Auth::can('housekeeping.view')): ?>
-        <a href="<?= e(url('/housekeeping/my-tasks')) ?>" class="app-bottom-item <?= $activeNav === 'my_tasks' ? 'is-active' : '' ?>">
+        <a href="<?= e(url('/housekeeping/my')) ?>" class="app-bottom-item <?= $activeNav === 'my_tasks' ? 'is-active' : '' ?>">
             <i class="bi bi-check2-square"></i><span><?= e(t('nav.my_tasks')) ?></span>
         </a>
     <?php endif; ?>

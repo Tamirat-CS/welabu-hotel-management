@@ -24,9 +24,19 @@ final class RemoteOrderRepository extends Repository
         'service_mode', 'corridor_point', 'delivery_address',
         'customer_lat', 'customer_lng', 'distance_km', 'delivery_zone',
         'payment_method', 'payment_account', 'payment_reference',
-        'screenshot_path', 'subtotal', 'delivery_fee', 'total_amount',
+        'screenshot_path', 'receipt_mime', 'receipt_data',
+        'subtotal', 'delivery_fee', 'total_amount',
         'notes', 'status', 'verified_by', 'verified_at', 'rejection_reason',
     ];
+
+    private const LIST_COLUMNS = 'o.id, o.customer_id, o.order_no, o.customer_name, o.customer_phone, o.customer_email,
+        o.service_mode, o.corridor_point, o.delivery_address,
+        o.customer_lat, o.customer_lng, o.distance_km, o.delivery_zone,
+        o.payment_method, o.payment_account, o.payment_reference,
+        o.screenshot_path, o.receipt_mime,
+        o.subtotal, o.delivery_fee, o.total_amount,
+        o.notes, o.status, o.verified_by, o.verified_at, o.rejection_reason,
+        o.created_at, o.updated_at';
 
     protected bool $timestamps = false;
     protected bool $softDelete = false;
@@ -40,12 +50,29 @@ final class RemoteOrderRepository extends Repository
     public function nextOrderNo(): string
     {
         $prefix = 'WH-ORD-' . date('Ymd') . '-';
-        $count  = (int) $this->db->fetchValue(
-            'SELECT COUNT(*) FROM remote_orders WHERE order_no LIKE ?',
+        $maxSeq = (int) $this->db->fetchValue(
+            "SELECT COALESCE(MAX(CAST(SUBSTRING_INDEX(order_no, '-', -1) AS UNSIGNED)), 0)
+               FROM remote_orders
+              WHERE order_no LIKE ?",
             [$prefix . '%'],
             0
         );
-        return $prefix . str_pad((string) ($count + 1), 4, '0', STR_PAD_LEFT);
+
+        $seq = max(1, $maxSeq + 1);
+        for ($i = 0; $i < 25; $i++) {
+            $candidate = $prefix . str_pad((string) $seq, 4, '0', STR_PAD_LEFT);
+            $exists    = (int) $this->db->fetchValue(
+                'SELECT COUNT(*) FROM remote_orders WHERE order_no = ?',
+                [$candidate],
+                0
+            );
+            if ($exists === 0) {
+                return $candidate;
+            }
+            $seq++;
+        }
+
+        return $prefix . strtoupper(substr(bin2hex(random_bytes(3)), 0, 6));
     }
 
     /**
@@ -85,7 +112,7 @@ final class RemoteOrderRepository extends Repository
     public function findWithItems(int $orderId): ?array
     {
         $order = $this->db->fetchOne(
-            'SELECT o.*, u.full_name AS verified_by_name
+            'SELECT ' . self::LIST_COLUMNS . ', u.full_name AS verified_by_name
                FROM remote_orders o
                LEFT JOIN users u ON u.id = o.verified_by
               WHERE o.id = ?
@@ -105,6 +132,22 @@ final class RemoteOrderRepository extends Repository
     }
 
     /**
+     * Fetch payment receipt binary/base64 payload stored in the database.
+     *
+     * @return array{screenshot_path:string,receipt_mime:?string,receipt_data:?string}|null
+     */
+    public function findReceipt(int $orderId): ?array
+    {
+        return $this->db->fetchOne(
+            'SELECT screenshot_path, receipt_mime, receipt_data
+               FROM remote_orders
+              WHERE id = ?
+              LIMIT 1',
+            [$orderId]
+        );
+    }
+
+    /**
      * Public tracker lookup by order number + matching phone suffix.
      *
      * @return array<string,mixed>|null
@@ -118,7 +161,7 @@ final class RemoteOrderRepository extends Repository
         }
 
         $order = $this->db->fetchOne(
-            'SELECT * FROM remote_orders WHERE UPPER(order_no) = ? LIMIT 1',
+            'SELECT ' . self::LIST_COLUMNS . ' FROM remote_orders o WHERE UPPER(o.order_no) = ? LIMIT 1',
             [$orderNo]
         );
         if ($order === null) {
@@ -144,7 +187,7 @@ final class RemoteOrderRepository extends Repository
      */
     public function listFiltered(array $filters = []): array
     {
-        $sql    = 'SELECT o.*,
+        $sql    = 'SELECT ' . self::LIST_COLUMNS . ',
                           (SELECT COUNT(*) FROM remote_order_items i WHERE i.remote_order_id = o.id) AS item_count,
                           u.full_name AS verified_by_name
                      FROM remote_orders o
@@ -177,9 +220,9 @@ final class RemoteOrderRepository extends Repository
             $params[] = $sm;
         }
 
-        $sql .= ' ORDER BY FIELD(o.status, "pending_verification", "verified", "preparing", "out_for_delivery", "delivered", "rejected", "cancelled"), o.id DESC';
+        $sql .= " ORDER BY FIELD(o.status, 'pending_verification', 'verified', 'preparing', 'out_for_delivery', 'delivered', 'rejected', 'cancelled'), o.id DESC";
 
-        return $this->db->fetchAll($sql, $params);
+        return $this->attachItems($this->db->fetchAll($sql, $params));
     }
 
     public function countPendingVerification(): int
@@ -202,7 +245,7 @@ final class RemoteOrderRepository extends Repository
      */
     public function listForCustomer(int $customerId, string $phone = '', string $email = ''): array
     {
-        $sql    = 'SELECT o.* FROM remote_orders o WHERE (o.customer_id = ?';
+        $sql    = 'SELECT ' . self::LIST_COLUMNS . ' FROM remote_orders o WHERE (o.customer_id = ?';
         $params = [$customerId];
 
         $digits = preg_replace('/\D+/', '', $phone) ?? '';
@@ -218,20 +261,11 @@ final class RemoteOrderRepository extends Repository
 
         $sql .= ') ORDER BY o.id DESC LIMIT 50';
 
-        $rows = $this->db->fetchAll($sql, $params);
-        foreach ($rows as &$row) {
-            $row['items'] = $this->db->fetchAll(
-                'SELECT * FROM remote_order_items WHERE remote_order_id = ? ORDER BY id ASC',
-                [(int) $row['id']]
-            );
-        }
-        unset($row);
-
-        return $rows;
+        return $this->attachItems($this->db->fetchAll($sql, $params));
     }
 
     /**
-     * Dashboard summary for Manager / Admin / Receptionist.
+     * Dashboard summary for Manager / Admin / Receptionist / Accountant / Housekeeping.
      *
      * @return array{total:int,pending:int,active_delivery:int,delivered:int,today_revenue:float,recent:array<int,array<string,mixed>>}
      */
@@ -270,17 +304,60 @@ final class RemoteOrderRepository extends Repository
                 0.0
             );
 
-            $empty['recent'] = $this->db->fetchAll(
-                'SELECT o.*,
+            $recentRows = $this->db->fetchAll(
+                'SELECT ' . self::LIST_COLUMNS . ',
                         (SELECT COUNT(*) FROM remote_order_items i WHERE i.remote_order_id = o.id) AS item_count
                    FROM remote_orders o
-                  ORDER BY FIELD(o.status, "pending_verification", "verified", "preparing", "out_for_delivery", "delivered", "rejected", "cancelled"), o.id DESC
+                  ORDER BY FIELD(o.status, \'pending_verification\', \'verified\', \'preparing\', \'out_for_delivery\', \'delivered\', \'rejected\', \'cancelled\'), o.id DESC
                   LIMIT ' . max(1, (int) $limit)
             );
+            $empty['recent'] = $this->attachItems($recentRows);
         } catch (\Throwable) {
             return $empty;
         }
 
         return $empty;
+    }
+
+    /**
+     * Batch-load ordered items without N+1 per-row overhead when empty, keeping one clean helper.
+     *
+     * @param array<int,array<string,mixed>> $rows
+     * @return array<int,array<string,mixed>>
+     */
+    private function attachItems(array $rows): array
+    {
+        if ($rows === []) {
+            return [];
+        }
+
+        $ids = array_values(array_unique(array_map(static fn (array $r): int => (int) ($r['id'] ?? 0), $rows)));
+        $ids = array_filter($ids, static fn (int $id): bool => $id > 0);
+        if ($ids === []) {
+            return $rows;
+        }
+
+        $placeholders = implode(',', array_fill(0, count($ids), '?'));
+        $itemRows     = $this->db->fetchAll(
+            "SELECT * FROM remote_order_items WHERE remote_order_id IN ({$placeholders}) ORDER BY id ASC",
+            $ids
+        );
+
+        $byOrder = [];
+        foreach ($itemRows as $it) {
+            $oid = (int) $it['remote_order_id'];
+            $byOrder[$oid][] = $it;
+        }
+
+        foreach ($rows as &$row) {
+            $oid          = (int) ($row['id'] ?? 0);
+            $row['items'] = $byOrder[$oid] ?? [];
+            if (!isset($row['item_count'])) {
+                $row['item_count'] = count($row['items']);
+            }
+        }
+        unset($row);
+
+        return $rows;
     }
 }

@@ -47,8 +47,12 @@ ob_start();
                 <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
                     <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
                     <div class="d-flex gap-2 flex-wrap">
+                        <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
                         <a class="btn btn-success btn-sm" href="<?= e(url('/remote-orders')) ?>">
                             <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                            <?php if ($roPendingCount > 0): ?>
+                                <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
+                            <?php endif; ?>
                         </a>
                         <a class="btn btn-outline-success btn-sm" href="<?= e(url('/reports')) ?>">
                             <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>

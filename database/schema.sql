@@ -664,6 +664,8 @@ CREATE TABLE IF NOT EXISTS `remote_orders` (
   `payment_account`   VARCHAR(40)  NOT NULL,
   `payment_reference` VARCHAR(80)  NULL,
   `screenshot_path`   VARCHAR(255) NOT NULL,
+  `receipt_mime`      VARCHAR(80)  NULL,
+  `receipt_data`      MEDIUMTEXT   NULL,
   `subtotal`          DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   `delivery_fee`      DECIMAL(12,2) NOT NULL DEFAULT 0.00,
   `total_amount`      DECIMAL(12,2) NOT NULL DEFAULT 0.00,

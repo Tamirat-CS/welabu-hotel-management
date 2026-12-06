@@ -170,7 +170,7 @@ JOIN `permissions` p ON p.code IN (
 WHERE r.code = 'accountant'
 ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
 
--- Housekeeping: room state + maintenance
+-- Housekeeping: room state, maintenance + incoming service/order visibility
 INSERT INTO `role_permissions` (`role_id`, `permission_id`)
 SELECT r.id, p.id
 FROM `roles` r
@@ -178,7 +178,8 @@ JOIN `permissions` p ON p.code IN (
   'rooms.view','rooms.update',
   'room_types.view','floors.view','amenities.view',
   'housekeeping.view','housekeeping.update',
-  'maintenance.view','maintenance.create'
+  'maintenance.view','maintenance.create',
+  'remote_orders.view'
 )
 WHERE r.code = 'housekeeping'
 ON DUPLICATE KEY UPDATE `role_id` = `role_id`;
