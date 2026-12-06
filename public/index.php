@@ -175,19 +175,27 @@ try {
     // ---------------------------------------------------------
 
     if ($method === 'GET' && $path === '/login') {
-        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
-            redirect('/customer/dashboard');
-        }
-        redirect_if_authenticated('/dashboard');
+        $dbWarning        = null;
+        $staffAccounts    = [];
+        $customerAccounts = [];
 
-        $roleOrder = ['admin' => 1, 'manager' => 2, 'accountant' => 3, 'receptionist' => 4, 'housekeeping' => 5];
-        $staffAccounts = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
-        usort($staffAccounts, static function (array $a, array $b) use ($roleOrder): int {
-            $pa = $roleOrder[(string) ($a['role_code'] ?? '')] ?? 99;
-            $pb = $roleOrder[(string) ($b['role_code'] ?? '')] ?? 99;
-            return $pa !== $pb ? ($pa <=> $pb) : ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
-        });
-        $customerAccounts = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
+        try {
+            if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+                redirect('/customer/dashboard');
+            }
+            redirect_if_authenticated('/dashboard');
+
+            $roleOrder     = ['admin' => 1, 'manager' => 2, 'accountant' => 3, 'receptionist' => 4, 'housekeeping' => 5];
+            $staffAccounts = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
+            usort($staffAccounts, static function (array $a, array $b) use ($roleOrder): int {
+                $pa = $roleOrder[(string) ($a['role_code'] ?? '')] ?? 99;
+                $pb = $roleOrder[(string) ($b['role_code'] ?? '')] ?? 99;
+                return $pa !== $pb ? ($pa <=> $pb) : ((int) ($a['id'] ?? 0) <=> (int) ($b['id'] ?? 0));
+            });
+            $customerAccounts = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
+        } catch (\Throwable $loginDbErr) {
+            $dbWarning = 'Database connection is not ready yet. Check Render Environment variables (DATABASE_URL and DB_SSL_CA) and confirm your cloud MySQL database is running.';
+        }
 
         require BASE_PATH . '/views/auth/login.php';
         exit;
@@ -3018,14 +3026,22 @@ try {
 
     // GET /order — public online remote ordering portal
     if ($method === 'GET' && $path === '/order') {
-        $custAuth       = new \App\Services\CustomerAuthService();
-        $loggedCustomer = $custAuth->currentCustomer();
-        $orderSvc       = new \App\Services\RemoteOrderService();
-        $locSvc         = new \App\Services\LocationService();
-        $catalog        = $orderSvc->catalog();
-        $accounts       = $orderSvc->paymentAccounts();
+        $loggedCustomer = null;
+        $catalog        = [];
+        $accounts       = ['cbe' => '1000371325836', 'telebirr' => '0930909214'];
+        $hotelCoords    = ['lat' => 8.6667, 'lng' => 38.2167];
         $checkpoints    = \App\Services\LocationService::corridorCheckpoints();
-        $hotelCoords    = $locSvc->hotelCoordinates();
+        try {
+            $custAuth       = new \App\Services\CustomerAuthService();
+            $loggedCustomer = $custAuth->currentCustomer();
+            $orderSvc       = new \App\Services\RemoteOrderService();
+            $locSvc         = new \App\Services\LocationService();
+            $catalog        = $orderSvc->catalog();
+            $accounts       = $orderSvc->paymentAccounts();
+            $hotelCoords    = $locSvc->hotelCoordinates();
+        } catch (\Throwable) {
+            flash('warning', 'Database connection is not configured yet — online ordering requires DATABASE_URL.');
+        }
         $errors         = $_SESSION['_remote_order_errors'] ?? [];
         unset($_SESSION['_remote_order_errors']);
 

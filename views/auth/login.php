@@ -62,6 +62,13 @@ ob_start();
             </div>
         <?php endif; ?>
 
+        <?php if (!empty($dbWarning)): ?>
+            <div class="alert alert-warning d-flex align-items-start" role="alert">
+                <i class="bi bi-database-exclamation me-2 mt-1"></i>
+                <div><?= e((string) $dbWarning) ?></div>
+            </div>
+        <?php endif; ?>
+
         <?php if (has_flash('success')): ?>
             <div class="alert alert-success d-flex align-items-start" role="alert">
                 <i class="bi bi-check-circle-fill me-2 mt-1"></i>
