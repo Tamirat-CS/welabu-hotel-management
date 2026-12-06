@@ -381,5 +381,13 @@ check('PWA icon-192.png & icon-512.png & app-icon.svg exist',
 );
 check('Offline view file exists', is_file(BASE_PATH . '/views/errors/offline.php'));
 
+$custApiRow = $custRepo->findByUsernameOrEmail('customer');
+if ($custApiRow !== null) {
+    $custApiModel  = \App\Models\Customer::fromRow($custApiRow);
+    $roRepoApi     = new \App\Repositories\RemoteOrderRepository(db());
+    $custApiOrders = $roRepoApi->listForCustomer($custApiModel->id(), $custApiModel->phone(), $custApiModel->email());
+    check('listForCustomer works with Customer model phone & email', is_array($custApiOrders));
+}
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

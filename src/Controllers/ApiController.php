@@ -98,7 +98,9 @@ final class ApiController
         if ($customerRow !== null) {
             $customer  = Customer::fromRow($customerRow);
             $orderRepo = new RemoteOrderRepository(db());
-            $myOrders  = RemoteOrder::fromRows($orderRepo->listForCustomer($customer->id(), 30));
+            $myOrders  = RemoteOrder::fromRows(
+                array_slice($orderRepo->listForCustomer($customer->id(), $customer->phone(), $customer->email()), 0, 30)
+            );
 
             $this->json(200, [
                 'ok'     => true,
@@ -149,7 +151,10 @@ final class ApiController
 
         $customerRow = (new CustomerAuthService())->currentCustomer();
         if ($customerRow !== null) {
-            $orders = RemoteOrder::fromRows($orderRepo->listForCustomer((int) $customerRow['id'], 50));
+            $customer = Customer::fromRow($customerRow);
+            $orders   = RemoteOrder::fromRows(
+                $orderRepo->listForCustomer($customer->id(), $customer->phone(), $customer->email())
+            );
             $this->json(200, ['ok' => true, 'scope' => 'customer', 'orders' => $orders]);
         }
 
