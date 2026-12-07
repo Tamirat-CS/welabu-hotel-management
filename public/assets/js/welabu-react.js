@@ -99,23 +99,17 @@
                 return;
             }
             setSelectedRole(role);
-            setSelectedUsername(val);
+            setSelectedUsername(role);
         }, [selectEl]);
 
         useEffect(function () {
             readSelection();
             if (!selectEl) return;
             selectEl.addEventListener('change', readSelection);
-            if (userInput) {
-                userInput.addEventListener('input', readSelection);
-            }
             return function () {
                 selectEl.removeEventListener('change', readSelection);
-                if (userInput) {
-                    userInput.removeEventListener('input', readSelection);
-                }
             };
-        }, [selectEl, userInput, readSelection]);
+        }, [selectEl, readSelection]);
 
         const pickRole = function (roleKey) {
             if (!selectEl) return;
@@ -124,7 +118,7 @@
                 if (o.getAttribute('data-role') === roleKey && o.value && o.value !== '__register_customer__') {
                     selectEl.value = o.value;
                     selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-                    if (pwInput) pwInput.focus();
+                    if (userInput) userInput.focus();
                     break;
                 }
             }
@@ -185,7 +179,7 @@
                         e('i', { className: 'bi ' + meta.icon + ' me-1' }),
                         meta.title
                     ),
-                    e('code', { className: 'wb-react-role-user fw-bold' }, '@' + selectedUsername)
+                    e('span', { className: 'wb-react-role-user fw-bold' }, e('i', { className: 'bi bi-lock-fill me-1' }), 'Protected Portal')
                 ),
                 e('div', { className: 'wb-react-role-desc fw-semibold' }, meta.scope)
             )

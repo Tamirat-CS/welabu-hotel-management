@@ -41,7 +41,12 @@ ob_start();
             </ol>
         </nav>
     </div>
-    <span class="badge text-bg-<?= e($bColor) ?> fs-6"><?= e($bLabel) ?></span>
+    <div class="d-flex gap-2 align-items-center flex-wrap">
+        <a href="<?= e(url('/remote-orders')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+        </a>
+        <span class="badge text-bg-<?= e($bColor) ?> fs-6"><?= e($bLabel) ?></span>
+    </div>
 </div>
 
 <?php if (!empty($order['customer_ack_at'])):

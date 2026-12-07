@@ -69,18 +69,116 @@ final class RemoteOrderService
     }
 
     /**
-     * Active catalog items customers can order remotely.
+     * Active catalog items customers can order remotely (including optional service photo metadata).
      *
      * @return array<int,array<string,mixed>>
      */
-    public function catalog(): array
+    public function catalog(bool $includeInactive = false): array
     {
+        $where = $includeInactive ? '' : 'WHERE is_active = 1 ';
         return $this->db->fetchAll(
-            'SELECT id, code, name, description, price
+            "SELECT id, code, name, description, price, image_path, image_mime, is_active
                FROM services
-              WHERE is_active = 1
-              ORDER BY id ASC'
+              {$where}ORDER BY id ASC"
         );
+    }
+
+    /**
+     * Admin creates or updates a service in the catalog, optionally uploading a service photo (JPG, PNG, WEBP).
+     *
+     * @param array<string,mixed>      $post
+     * @param array<string,mixed>|null $photoFile
+     * @return array{ok:bool,error:?string,service_id:?int}
+     */
+    public function saveCatalogService(array $post, ?array $photoFile = null, ?int $serviceId = null, int $actorId = 0): array
+    {
+        $name        = trim((string) ($post['name'] ?? ''));
+        $code        = strtoupper(preg_replace('/[^A-Za-z0-9_-]+/', '_', trim((string) ($post['code'] ?? ''))) ?? '');
+        $description = trim((string) ($post['description'] ?? ''));
+        $priceRaw    = trim((string) ($post['price'] ?? ''));
+        $isActive    = isset($post['is_active']) ? (int) ((bool) $post['is_active']) : 1;
+
+        if ($name === '' || mb_strlen($name) > 80) {
+            return ['ok' => false, 'error' => 'Please enter a valid service name (max 80 chars).', 'service_id' => null];
+        }
+        if ($code === '') {
+            $code = strtoupper(preg_replace('/[^A-Za-z0-9]+/', '_', $name) ?? 'SVC');
+            $code = trim(substr($code, 0, 24), '_');
+            if ($code === '') {
+                $code = 'SVC_' . substr(bin2hex(random_bytes(2)), 0, 4);
+            }
+        }
+        if (!is_numeric($priceRaw) || (float) $priceRaw < 0) {
+            return ['ok' => false, 'error' => 'Please enter a valid non-negative service price.', 'service_id' => null];
+        }
+        $price = number_format((float) $priceRaw, 2, '.', '');
+
+        $imgData = null;
+        if (is_array($photoFile) && (int) ($photoFile['error'] ?? UPLOAD_ERR_NO_FILE) === UPLOAD_ERR_OK) {
+            $up = $this->storeUploadedDocument($photoFile, 'svc_', 'service photo', false);
+            if (!$up['ok']) {
+                return ['ok' => false, 'error' => $up['error'], 'service_id' => null];
+            }
+            $imgData = $up;
+        }
+
+        $dupParams = [$code];
+        $dupSql    = 'SELECT id FROM services WHERE code = ?';
+        if ($serviceId !== null && $serviceId > 0) {
+            $dupSql .= ' AND id != ?';
+            $dupParams[] = $serviceId;
+        }
+        if ($this->db->fetchOne($dupSql . ' LIMIT 1', $dupParams) !== null) {
+            return ['ok' => false, 'error' => "Service code '{$code}' already exists.", 'service_id' => null];
+        }
+
+        if ($serviceId !== null && $serviceId > 0) {
+            $fields = 'code = ?, name = ?, description = ?, price = ?, is_active = ?';
+            $params = [$code, $name, $description !== '' ? $description : null, $price, $isActive];
+            if ($imgData !== null) {
+                $fields .= ', image_path = ?, image_mime = ?, image_data = ?';
+                array_push($params, $imgData['filename'], $imgData['mime'], $imgData['data']);
+            }
+            $params[] = $serviceId;
+            $this->db->execute("UPDATE services SET {$fields} WHERE id = ?", $params);
+            $savedId = $serviceId;
+        } else {
+            $this->db->execute(
+                'INSERT INTO services (code, name, description, price, image_path, image_mime, image_data, is_active)
+                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)',
+                [
+                    $code,
+                    $name,
+                    $description !== '' ? $description : null,
+                    $price,
+                    $imgData['filename'] ?? null,
+                    $imgData['mime']     ?? null,
+                    $imgData['data']     ?? null,
+                    $isActive,
+                ]
+            );
+            $savedId = (int) $this->db->lastInsertId();
+        }
+
+        if ($actorId > 0) {
+            $this->audit->log($actorId, 'services', $serviceId ? 'service.update' : 'service.create', $savedId, "Saved service {$name} ({$code})");
+        }
+
+        return ['ok' => true, 'error' => null, 'service_id' => $savedId];
+    }
+
+    /**
+     * Resolve disk or DB-persisted photo for a catalog service.
+     *
+     * @return array{path:string,mime:string,bytes:?string}|null
+     */
+    public function serviceImageFile(int $serviceId): ?array
+    {
+        $row = $this->db->fetchOne(
+            'SELECT image_path AS path, image_mime AS mime, image_data AS data FROM services WHERE id = ? LIMIT 1',
+            [$serviceId]
+        );
+        return $this->resolveDocumentRecord($row);
     }
 
     public function uploadDirectory(): string
@@ -246,8 +344,12 @@ final class RemoteOrderService
      * @param array<string,mixed> $file
      * @return array{ok:bool,filename:string,mime:string,data:?string,error:string}
      */
-    private function storeUploadedDocument(array $file, string $prefix = 'doc_', string $label = 'document'): array
-    {
+    private function storeUploadedDocument(
+        array $file,
+        string $prefix = 'doc_',
+        string $label = 'document',
+        bool $allowPdf = true
+    ): array {
         $tmpPath = (string) ($file['tmp_name'] ?? '');
         $size    = (int) ($file['size'] ?? 0);
 
@@ -270,8 +372,8 @@ final class RemoteOrderService
             }
         }
 
-        // 1. Accept real PDF document
-        if (is_string($header) && str_starts_with($header, '%PDF-')
+        // 1. Accept real PDF document when allowed
+        if ($allowPdf && is_string($header) && str_starts_with($header, '%PDF-')
             && ($finfoMime === '' || $finfoMime === 'application/pdf')) {
             $ext     = 'pdf';
             $mimeOut = 'application/pdf';
@@ -291,7 +393,8 @@ final class RemoteOrderService
         }
 
         if ($ext === null) {
-            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => "Uploaded {$label} must be a valid photo (JPG, PNG, WEBP) or PDF file."];
+            $types = $allowPdf ? 'photo (JPG, PNG, WEBP) or PDF file' : 'photo (JPG, PNG, WEBP)';
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => "Uploaded {$label} must be a valid {$types}."];
         }
 
         $rawBytes    = @file_get_contents($tmpPath);
@@ -341,7 +444,15 @@ final class RemoteOrderService
      */
     private function resolveStoredDocument(int $orderId, string $kind): ?array
     {
-        $doc = $this->orders->findStoredDocument($orderId, $kind);
+        return $this->resolveDocumentRecord($this->orders->findStoredDocument($orderId, $kind));
+    }
+
+    /**
+     * @param array<string,mixed>|null $doc
+     * @return array{path:string,mime:string,bytes:?string}|null
+     */
+    private function resolveDocumentRecord(?array $doc): ?array
+    {
         if ($doc === null) {
             return null;
         }

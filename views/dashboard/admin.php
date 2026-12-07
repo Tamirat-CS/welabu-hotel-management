@@ -53,8 +53,11 @@ ob_start();
                         <?= e((string) ($user['role_name'] ?? '')) ?>
                     </p>
                     <div class="d-flex gap-2 flex-wrap">
-                        <a class="btn btn-sm btn-warning text-dark fw-bold" href="<?= e(url('/users')) ?>">
-                            <i class="bi bi-people-fill me-1"></i><?= e(t('nav.users')) ?>
+                        <a class="btn btn-sm btn-warning text-dark fw-bold" href="<?= e(url('/services')) ?>">
+                            <i class="bi bi-images me-1"></i><?= e(t('nav.services')) ?> &amp; Photos
+                        </a>
+                        <a class="btn btn-sm btn-light text-dark fw-bold" href="<?= e(url('/users')) ?>">
+                            <i class="bi bi-people-fill text-success me-1"></i><?= e(t('nav.users')) ?>
                         </a>
                         <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
                         <a class="btn btn-sm btn-light text-dark fw-bold" href="<?= e(url('/remote-orders')) ?>">

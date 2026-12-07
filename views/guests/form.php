@@ -82,11 +82,16 @@ ob_start();
         </nav>
     </div>
 
-    <?php if ($isEdit && !empty($guest['id'])): ?>
-        <a href="<?= e(url('/guests/' . $guest['id'])) ?>" class="btn btn-outline-secondary">
-            <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="<?= e(url('/guests')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
         </a>
-    <?php endif; ?>
+        <?php if ($isEdit && !empty($guest['id'])): ?>
+            <a href="<?= e(url('/guests/' . $guest['id'])) ?>" class="btn btn-sm btn-outline-primary fw-bold">
+                <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>
+            </a>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php if (!empty($errors['_global'])): ?>

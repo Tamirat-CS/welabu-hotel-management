@@ -84,20 +84,21 @@ ob_start();
             <div class="mb-3">
                 <div class="d-flex justify-content-between align-items-center mb-1">
                     <label for="loginAccountSelect" class="form-label mb-0">
-                        <i class="bi bi-people-fill text-success me-1"></i><?= e(t('auth.quick_select_account')) ?>
+                        <i class="bi bi-shield-lock-fill text-success me-1"></i><?= e(t('auth.quick_select_account')) ?>
                     </label>
                     <span id="selectedRoleBadge" class="badge d-none"></span>
                 </div>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-person-lines-fill"></i></span>
-                    <select id="loginAccountSelect" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>">
+                    <select id="loginAccountSelect" name="selected_role" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>">
                         <option value=""><?= e(t('auth.quick_select_placeholder')) ?></option>
-                        <?php foreach ($roleTakers as $rt):
+                        <?php
+                        $oldRole = strtolower((string) old('selected_role', ''));
+                        foreach ($roleTakers as $rt):
                             $rCode = (string) ($rt['role_code'] ?? '');
                             $rLbl  = (string) ($rt['label'] ?? ucfirst($rCode));
-                            $rUser = (string) ($rt['username'] ?? '');
                         ?>
-                            <option value="<?= e($rUser) ?>" data-role="<?= e($rCode) ?>" data-role-label="<?= e($rLbl) ?>" <?= $oldUsername === $rUser ? 'selected' : '' ?>><?= e($rLbl) ?></option>
+                            <option value="<?= e($rCode) ?>" data-role="<?= e($rCode) ?>" data-role-label="<?= e($rLbl) ?>" <?= $oldRole === $rCode ? 'selected' : '' ?>><?= e($rLbl) ?></option>
                         <?php endforeach; ?>
                         <option value="__register_customer__" data-role="customer">+ <?= e(t('customer.register_btn_short')) ?>...</option>
                     </select>
@@ -186,6 +187,9 @@ ob_start();
                 <?= e(t('orders.login_promo')) ?>
             </div>
             <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
+                    <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                </a>
                 <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
                     <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
                 </a>
@@ -313,37 +317,21 @@ function togglePassword(inputId, buttonEl) {
         badge.textContent = label;
     }
 
-    function syncSelectFromInput() {
-        var val = (input.value || '').trim().toLowerCase();
-        var matched = '';
-        for (var i = 0; i < sel.options.length; i++) {
-            var optVal = sel.options[i].value;
-            if (optVal && optVal !== '__register_customer__' && optVal.toLowerCase() === val) {
-                matched = optVal;
-                break;
-            }
-        }
-        sel.value = matched;
-        updateBadge();
-    }
-
     sel.addEventListener('change', function () {
         if (sel.value === '__register_customer__') {
             window.location.href = <?= json_encode(url('/register'), JSON_UNESCAPED_SLASHES) ?>;
             return;
         }
+        updateBadge();
         if (sel.value !== '') {
-            input.value = sel.value;
+            input.value = '';
+            if (pw) pw.value = '';
             input.classList.remove('is-invalid');
-            updateBadge();
-            if (pw) pw.focus();
-        } else {
-            updateBadge();
+            input.focus();
         }
     });
 
-    input.addEventListener('input', syncSelectFromInput);
-    syncSelectFromInput();
+    updateBadge();
 })();
 </script>
 

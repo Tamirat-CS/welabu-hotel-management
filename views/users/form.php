@@ -48,19 +48,24 @@ $errorText  = static function (string $f) use ($errors): string {
 ob_start();
 ?>
 
-<div class="mb-3">
-    <h1 class="h4 mb-1"><?= e($pageTitle) ?></h1>
-    <nav aria-label="breadcrumb">
-        <ol class="breadcrumb mb-0 small">
-            <li class="breadcrumb-item">
-                <a href="<?= e(url('/dashboard')) ?>"><?= e(t('nav.dashboard')) ?></a>
-            </li>
-            <li class="breadcrumb-item">
-                <a href="<?= e(url('/users')) ?>"><?= e(t('users.title')) ?></a>
-            </li>
-            <li class="breadcrumb-item active" aria-current="page"><?= e($pageTitle) ?></li>
-        </ol>
-    </nav>
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2">
+    <div>
+        <h1 class="h4 mb-1"><?= e($pageTitle) ?></h1>
+        <nav aria-label="breadcrumb">
+            <ol class="breadcrumb mb-0 small">
+                <li class="breadcrumb-item">
+                    <a href="<?= e(url('/dashboard')) ?>"><?= e(t('nav.dashboard')) ?></a>
+                </li>
+                <li class="breadcrumb-item">
+                    <a href="<?= e(url('/users')) ?>"><?= e(t('users.title')) ?></a>
+                </li>
+                <li class="breadcrumb-item active" aria-current="page"><?= e($pageTitle) ?></li>
+            </ol>
+        </nav>
+    </div>
+    <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+        <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+    </a>
 </div>
 
 <?php if (!empty($errors['_global'])): ?>

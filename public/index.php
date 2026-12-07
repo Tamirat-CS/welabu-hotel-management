@@ -322,39 +322,11 @@ JS;
             }
             redirect_if_authenticated('/dashboard');
 
-            $activeStaff = (new \App\Repositories\UserRepository(db()))->listFiltered(['is_active' => 1]);
-            $byRole      = [];
-            foreach ($activeStaff as $sa) {
-                $rc = strtolower((string) ($sa['role_code'] ?? ''));
-                $un = (string) ($sa['username'] ?? '');
-                if ($rc === '' || $un === '') {
-                    continue;
-                }
-                $pref = $roleSpecs[$rc]['default_user'] ?? '';
-                if (!isset($byRole[$rc]) || $un === $pref) {
-                    $byRole[$rc] = $un;
-                }
-            }
-
-            $activeCustomers = (new \App\Repositories\CustomerRepository(db()))->listActiveLoginAccounts();
-            foreach ($activeCustomers as $ca) {
-                $un = (string) ($ca['username'] ?? '');
-                if ($un === '') {
-                    continue;
-                }
-                if (!isset($byRole['customer']) || $un === 'customer') {
-                    $byRole['customer'] = $un;
-                }
-            }
-
             foreach ($roleSpecs as $rc => $meta) {
-                if (isset($byRole[$rc])) {
-                    $roleTakers[] = [
-                        'role_code' => $rc,
-                        'label'     => $meta['label'],
-                        'username'  => $byRole[$rc],
-                    ];
-                }
+                $roleTakers[] = [
+                    'role_code' => $rc,
+                    'label'     => $meta['label'],
+                ];
             }
         } catch (\Throwable $loginDbErr) {
             $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
@@ -365,7 +337,6 @@ JS;
                 $roleTakers[] = [
                     'role_code' => $rc,
                     'label'     => $meta['label'],
-                    'username'  => $meta['default_user'],
                 ];
             }
         }
@@ -411,15 +382,23 @@ JS;
             error_page(419);
         }
 
-        $username = (string) ($_POST['username'] ?? '');
-        $password = (string) ($_POST['password'] ?? '');
+        $username     = (string) ($_POST['username'] ?? '');
+        $password     = (string) ($_POST['password'] ?? '');
+        $selectedRole = strtolower(trim((string) ($_POST['selected_role'] ?? '')));
 
         $result = auth_service()->login($username, $password);
 
         if ($result['ok']) {
+            $user         = $result['user'] ?? [];
+            $actualRole   = strtolower((string) ($user['role_code'] ?? ''));
+            if ($selectedRole !== '' && $selectedRole !== $actualRole) {
+                auth_service()->logout();
+                store_old(['username' => $username, 'selected_role' => $selectedRole]);
+                flash('error', t('auth.role_mismatch'));
+                redirect('/login');
+            }
             \App\Services\CustomerAuthService::logout();
             clear_old();
-            $user = $result['user'] ?? [];
             flash('success', t('auth.login_success', [
                 'name' => (string) ($user['full_name'] ?? $username),
             ]));
@@ -447,6 +426,12 @@ JS;
             $custAuth = new \App\Services\CustomerAuthService();
             $custRes  = $custAuth->attemptLogin($username, $password);
             if ($custRes['ok']) {
+                if ($selectedRole !== '' && $selectedRole !== 'customer') {
+                    \App\Services\CustomerAuthService::logout();
+                    store_old(['username' => $username, 'selected_role' => $selectedRole]);
+                    flash('error', t('auth.role_mismatch'));
+                    redirect('/login');
+                }
                 clear_old();
                 $cust = $custRes['customer'] ?? [];
                 flash('success', t('auth.login_success', [
@@ -3188,10 +3173,107 @@ JS;
     }
 
     // ---------------------------------------------------------
+    // 10x. Public Services & Photos Showcase + Admin Service Catalog
+    // ---------------------------------------------------------
+
+    // GET /services/browse & /explore — public services, photos & rates (no registration needed)
+    if ($method === 'GET' && ($path === '/services/browse' || $path === '/explore')) {
+        $loggedCustomer = null;
+        $catalog        = [];
+        $roomTypes      = [];
+        $accounts       = ['cbe' => '1000371325836', 'telebirr' => '0930909214'];
+        try {
+            \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
+            $loggedCustomer = (new \App\Services\CustomerAuthService())->currentCustomer();
+            $orderSvc       = new \App\Services\RemoteOrderService();
+            $catalog        = $orderSvc->catalog();
+            $accounts       = $orderSvc->paymentAccounts();
+            $roomTypes      = (new \App\Repositories\DashboardRepository(db()))->availableRoomTypesCatalog();
+        } catch (\Throwable) {
+            flash('warning', 'Database not ready — ' . \App\Core\Database::connectionDiagnostic());
+        }
+        require BASE_PATH . '/views/services/browse.php';
+        exit;
+    }
+
+    // GET /services/{id}/image — public service photo stream (disk or DB fallback)
+    if ($method === 'GET') {
+        $params = match_route('/services/{id}/image', $path);
+        if ($params !== null) {
+            $orderSvc = new \App\Services\RemoteOrderService();
+            $file     = $orderSvc->serviceImageFile((int) $params['id']);
+            if ($file === null) {
+                error_page(404);
+            }
+            header('Content-Type: ' . $file['mime']);
+            header('X-Content-Type-Options: nosniff');
+            header('Cache-Control: public, max-age=3600');
+            if ($file['path'] !== '' && is_file($file['path'])) {
+                header('Content-Length: ' . filesize($file['path']));
+                readfile($file['path']);
+            } elseif (isset($file['bytes']) && is_string($file['bytes'])) {
+                header('Content-Length: ' . strlen($file['bytes']));
+                echo $file['bytes'];
+            } else {
+                error_page(404);
+            }
+            exit;
+        }
+    }
+
+    // GET /services — Admin catalog & photo management
+    if ($method === 'GET' && $path === '/services') {
+        require_permission('settings.update');
+        $orderSvc = new \App\Services\RemoteOrderService();
+        $services = $orderSvc->catalog(true);
+        require BASE_PATH . '/views/services/index.php';
+        exit;
+    }
+
+    // POST /services — Admin adds new service with optional photo
+    if ($method === 'POST' && $path === '/services') {
+        require_permission('settings.update');
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+        $orderSvc = new \App\Services\RemoteOrderService();
+        $res      = $orderSvc->saveCatalogService(
+            $_POST,
+            is_array($_FILES['service_photo'] ?? null) ? $_FILES['service_photo'] : null,
+            null,
+            (int) (\App\Core\Auth::id() ?? 0)
+        );
+        flash($res['ok'] ? 'success' : 'error', $res['ok'] ? t('services.saved_ok') : (string) $res['error']);
+        redirect('/services');
+    }
+
+    // POST /services/{id}/update — Admin updates service & photo
+    if ($method === 'POST') {
+        $params = match_route('/services/{id}/update', $path);
+        if ($params !== null) {
+            require_permission('settings.update');
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+            $orderSvc = new \App\Services\RemoteOrderService();
+            $res      = $orderSvc->saveCatalogService(
+                $_POST,
+                is_array($_FILES['service_photo'] ?? null) ? $_FILES['service_photo'] : null,
+                (int) $params['id'],
+                (int) (\App\Core\Auth::id() ?? 0)
+            );
+            flash($res['ok'] ? 'success' : 'error', $res['ok'] ? t('services.saved_ok') : (string) $res['error']);
+            redirect('/services');
+        }
+    }
+
+    // ---------------------------------------------------------
     // 10y. Public Remote Ordering & Staff Verification (Tulu Bolo / Asgori-Waliso)
     // ---------------------------------------------------------
 
-    // GET /order — public online remote ordering portal
+    // GET /order — customer ordering portal (requires registration before placing orders)
     if ($method === 'GET' && ($path === '/order' || $path === '/order-now')) {
         $loggedCustomer = null;
         $catalog        = [];
@@ -3210,24 +3292,30 @@ JS;
         } catch (\Throwable) {
             flash('warning', 'Database not ready — ' . \App\Core\Database::connectionDiagnostic());
         }
-        $errors         = $_SESSION['_remote_order_errors'] ?? [];
+        $requiresRegistration = ($loggedCustomer === null);
+        $errors               = $_SESSION['_remote_order_errors'] ?? [];
         unset($_SESSION['_remote_order_errors']);
 
         require BASE_PATH . '/views/orders/create.php';
         exit;
     }
 
-    // POST /order — submit remote order + payment receipt (photo or PDF)
+    // POST /order — submit remote order + National ID + payment receipt (requires registered customer)
     if ($method === 'POST' && $path === '/order') {
         $token = $_POST['_token'] ?? null;
         if (!verify_csrf(is_string($token) ? $token : null)) {
             error_page(419);
         }
 
-        store_old($_POST);
         $custAuth       = new \App\Services\CustomerAuthService();
         $loggedCustomer = $custAuth->currentCustomer();
-        $customerId     = $loggedCustomer !== null ? (int) $loggedCustomer['id'] : null;
+        if ($loggedCustomer === null) {
+            flash('error', t('orders.registration_required'));
+            redirect('/register');
+        }
+
+        store_old($_POST);
+        $customerId = (int) $loggedCustomer['id'];
 
         $orderSvc = new \App\Services\RemoteOrderService();
         $res      = $orderSvc->submitOrder($_POST, $_FILES, $customerId);
@@ -3239,11 +3327,7 @@ JS;
 
         clear_old();
         flash('success', t('orders.submitted_ok', ['order_no' => (string) $res['order_no']]));
-        if ($loggedCustomer !== null) {
-            redirect('/customer/dashboard');
-        }
-        $phone = urlencode((string) ($_POST['customer_phone'] ?? ''));
-        redirect('/order/track?order_no=' . urlencode((string) $res['order_no']) . '&phone=' . $phone);
+        redirect('/customer/dashboard');
     }
 
     // GET /order/track — public order tracker

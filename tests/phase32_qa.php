@@ -446,6 +446,7 @@ $om = require BASE_PATH . '/translations/om.php';
 $newKeys = [
     'nav.remote_orders', 'orders.portal_title', 'orders.place_order',
     'orders.upload_national_id', 'orders.thank_you_send', 'orders.thank_you_only_delivered',
+    'orders.registration_required', 'auth.role_mismatch', 'services.browse_btn', 'services.add_new',
     'settings.otp_location_section', 'profile.saved',
     'auth.quick_select_account', 'customer.register_title', 'customer.dashboard_title',
     'otp.confirm_password_short',
@@ -530,6 +531,36 @@ check('React 18 vendor & app component scripts exist',
     && is_file(BASE_PATH . '/public/assets/js/vendor/react-dom.production.min.js')
     && is_file(BASE_PATH . '/public/assets/js/welabu-react.js')
 );
+
+// Verify Admin catalog service creation + photo persistence
+$tmpSvcPng = tempnam(sys_get_temp_dir(), 'svc_png_') . '.png';
+file_put_contents($tmpSvcPng, $pngBytes);
+$svcSave = $orderSvc->saveCatalogService([
+    'name'        => 'QA Special Lunch',
+    'code'        => 'QA_LUNCH_' . substr(bin2hex(random_bytes(2)), 0, 4),
+    'description' => 'Fresh QA dish',
+    'price'       => '390.00',
+    'is_active'   => '1',
+], [
+    'name'     => 'dish.png',
+    'type'     => 'image/png',
+    'tmp_name' => $tmpSvcPng,
+    'error'    => UPLOAD_ERR_OK,
+    'size'     => strlen($pngBytes),
+], null, 1);
+@unlink($tmpSvcPng);
+check('Admin saveCatalogService with photo succeeded', $svcSave['ok'] === true && !empty($svcSave['service_id']));
+$savedSvcId = (int) ($svcSave['service_id'] ?? 0);
+if ($savedSvcId > 0) {
+    $svcImg = $orderSvc->serviceImageFile($savedSvcId);
+    check('Service photo stored on disk', $svcImg !== null && is_file($svcImg['path']));
+    if ($svcImg !== null && is_file($svcImg['path'])) {
+        @unlink($svcImg['path']);
+    }
+    $svcImgDb = $orderSvc->serviceImageFile($savedSvcId);
+    check('Service photo streams cleanly from DB fallback', $svcImgDb !== null && ($svcImgDb['bytes'] ?? '') === $pngBytes);
+    $db->execute('DELETE FROM services WHERE id = ?', [$savedSvcId]);
+}
 
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

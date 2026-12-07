@@ -116,11 +116,11 @@ ob_start();
         </form>
 
         <div class="login-footer">
-            <a href="<?= e(url('/login')) ?>" class="btn btn-sm btn-link text-decoration-none">
-                <i class="bi bi-box-arrow-in-right me-1"></i><?= e(t('customer.already_have_account')) ?>
+            <a href="<?= e(url('/login')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+                <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
             </a>
-            <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-outline-success">
-                <i class="bi bi-bag-heart me-1"></i><?= e(t('orders.order_now_btn')) ?>
+            <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
+                <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
             </a>
         </div>
     </div>

@@ -65,6 +65,12 @@ ob_start();
                 </p>
             </div>
             <div class="d-flex gap-2 flex-wrap">
+                <a href="<?= e(url($customer !== null ? '/customer/dashboard' : '/services/browse')) ?>" class="btn btn-outline-light btn-sm fw-bold">
+                    <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+                </a>
+                <a href="<?= e(url('/services/browse')) ?>" class="btn btn-light text-dark btn-sm fw-bold">
+                    <i class="bi bi-images text-success me-1"></i><?= e(t('services.browse_btn')) ?>
+                </a>
                 <?php if ($customer !== null): ?>
                     <a href="<?= e(url('/customer/dashboard')) ?>" class="btn btn-warning text-dark btn-sm fw-semibold">
                         <i class="bi bi-speedometer2 me-1"></i>My Dashboard
@@ -83,6 +89,31 @@ ob_start();
             </div>
         </div>
     </div>
+
+    <?php if (!empty($requiresRegistration)): ?>
+        <div class="card border-0 shadow-sm mb-4">
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-person-check-fill text-warning me-2"></i><?= e(t('orders.registration_gate_title')) ?></h2>
+            </div>
+            <div class="card-body p-4 text-center">
+                <p class="mb-3 fw-semibold text-dark"><?= e(t('orders.registration_required')) ?></p>
+                <div class="d-flex gap-2 justify-content-center flex-wrap">
+                    <a href="<?= e(url('/services/browse')) ?>" class="btn btn-outline-success fw-bold">
+                        <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                    </a>
+                    <a href="<?= e(url('/register')) ?>" class="btn btn-success fw-bold">
+                        <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
+                    </a>
+                    <a href="<?= e(url('/login')) ?>" class="btn btn-primary fw-bold">
+                        <i class="bi bi-box-arrow-in-right me-1"></i><?= e(t('auth.login_button')) ?>
+                    </a>
+                    <a href="<?= e(url('/order/track')) ?>" class="btn btn-warning text-dark fw-bold">
+                        <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
+                    </a>
+                </div>
+            </div>
+        </div>
+    <?php else: ?>
 
     <?php if ($errors !== []): ?>
         <div class="alert alert-danger border-0 shadow-sm mb-4" role="alert">
@@ -118,6 +149,12 @@ ob_start();
                             ?>
                                 <div class="col-md-6">
                                     <div class="order-item-tile <?= $qty > 0 ? 'is-selected' : '' ?>" data-price="<?= e((string) $price) ?>">
+                                        <?php if (!empty($svc['image_path'])): ?>
+                                            <img src="<?= e(url('/services/' . $id . '/image')) ?>"
+                                                 alt="<?= e((string) $svc['name']) ?>"
+                                                 class="w-100 rounded mb-2"
+                                                 style="height:105px;object-fit:cover;">
+                                        <?php endif; ?>
                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                             <div class="fw-semibold"><?= e((string) $svc['name']) ?></div>
                                             <span class="badge text-bg-light border text-success fw-bold flex-shrink-0">
@@ -379,6 +416,7 @@ ob_start();
             </div>
         </div>
     </form>
+    <?php endif; ?>
 
 </div>
 

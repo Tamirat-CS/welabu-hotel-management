@@ -44,9 +44,17 @@ ob_start();
                         <div class="small text-muted"><?= e($appName) ?> &middot; Tulu Bolo</div>
                     </div>
                 </div>
-                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-outline-success">
-                    <i class="bi bi-bag-plus me-1"></i><?= e(t('orders.new_order')) ?>
-                </a>
+                <div class="d-flex gap-2 flex-wrap">
+                    <a href="<?= e(url($customer !== null ? '/customer/dashboard' : '/services/browse')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+                        <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+                    </a>
+                    <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-primary fw-bold">
+                        <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                    </a>
+                    <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-success fw-bold">
+                        <i class="bi bi-bag-plus me-1"></i><?= e(t('orders.new_order')) ?>
+                    </a>
+                </div>
             </div>
 
             <?php if (has_flash('success')): ?>

@@ -136,6 +136,23 @@ foreach ([
     }
 }
 
+foreach ([
+    'image_path' => 'ADD COLUMN `image_path` VARCHAR(255) NULL AFTER `price`',
+    'image_mime' => 'ADD COLUMN `image_mime` VARCHAR(80) NULL AFTER `image_path`',
+    'image_data' => 'ADD COLUMN `image_data` MEDIUMTEXT NULL AFTER `image_mime`',
+] as $svcCol => $svcAlterSql) {
+    $svcColExists = (int) $db->fetchValue(
+        'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
+          WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = \'services\' AND COLUMN_NAME = ?',
+        [$svcCol],
+        0
+    );
+    if ($svcColExists === 0) {
+        $db->execute('ALTER TABLE `services` ' . $svcAlterSql);
+        echo "  ✓ Added {$svcCol} column to services\n";
+    }
+}
+
 $db->execute("
 CREATE TABLE IF NOT EXISTS `remote_order_items` (
   `id`              BIGINT UNSIGNED NOT NULL AUTO_INCREMENT,
