@@ -42,23 +42,23 @@ ob_start();
                     <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
                     <div class="d-flex gap-2 flex-wrap">
                         <?php if (\App\Core\Auth::can('reservations.create')): ?>
-                            <a class="btn btn-success btn-sm" href="<?= e(url('/reservations/new')) ?>">
-                                <i class="bi bi-plus-circle me-1"></i><?= e(t('reservations.add')) ?>
+                            <a class="btn btn-warning text-dark btn-sm fw-bold" href="<?= e(url('/reservations/new')) ?>">
+                                <i class="bi bi-plus-circle-fill me-1"></i><?= e(t('reservations.add')) ?>
                             </a>
                         <?php endif; ?>
                         <?php if (\App\Core\Auth::can('guests.create')): ?>
-                            <a class="btn btn-outline-success btn-sm" href="<?= e(url('/guests/new')) ?>">
-                                <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+                            <a class="btn btn-light text-dark btn-sm fw-bold" href="<?= e(url('/guests/new')) ?>">
+                                <i class="bi bi-person-plus-fill text-success me-1"></i><?= e(t('guests.add')) ?>
                             </a>
                         <?php endif; ?>
                         <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
-                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/remote-orders')) ?>">
-                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('nav.remote_orders')) ?>
                             <?php if ($roPendingCount > 0): ?>
                                 <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
                             <?php endif; ?>
                         </a>
-                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>
                     </div>

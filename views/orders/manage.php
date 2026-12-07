@@ -57,9 +57,7 @@ $statusBadge = [
                 <select name="status" id="ro-st" class="form-select form-select-sm">
                     <option value="">All Statuses</option>
                     <?php foreach ($statusBadge as $k => [$c, $lbl]): ?>
-                        <option value="<?= e($k) ?>" <?= ($filters['status'] ?? '') === $k ? 'selected' : '' ?>>
-                            <?= e($lbl) ?>
-                        </option>
+                        <option value="<?= e($k) ?>" <?= ($filters['status'] ?? '') === $k ? 'selected' : '' ?>><?= e($lbl) ?></option>
                     <?php endforeach; ?>
                 </select>
             </div>

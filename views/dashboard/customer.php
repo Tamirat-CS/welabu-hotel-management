@@ -61,10 +61,13 @@ ob_start();
                 CBE <strong><?= e($cbeAccount) ?></strong> &middot; Telebirr <strong><?= e($telebirrNum) ?></strong>
             </p>
             <div class="d-flex gap-2 flex-wrap">
-                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-success">
+                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
                     <i class="bi bi-bag-plus-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
                 </a>
-                <a href="<?= e(url('/customer/profile')) ?>" class="btn btn-sm btn-outline-secondary">
+                <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-light text-dark fw-bold">
+                    <i class="bi bi-search text-success me-1"></i><?= e(t('orders.track_order')) ?>
+                </a>
+                <a href="<?= e(url('/customer/profile')) ?>" class="btn btn-sm btn-outline-light fw-bold">
                     <i class="bi bi-envelope-at me-1"></i><?= e(t('customer.edit_profile')) ?>
                 </a>
             </div>
@@ -190,7 +193,7 @@ ob_start();
                                 </td>
                                 <td class="text-end">
                                     <a href="<?= e(url('/order/track?order_no=' . urlencode((string) $o['order_no']) . '&phone=' . urlencode((string) $o['customer_phone']))) ?>"
-                                       class="btn btn-sm btn-outline-primary">
+                                       class="btn btn-sm btn-primary fw-bold">
                                         <i class="bi bi-search me-1"></i>Track
                                     </a>
                                 </td>
@@ -207,9 +210,9 @@ ob_start();
 <div class="row g-4">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white d-flex justify-content-between align-items-center">
-                <h2 class="h6 mb-0"><i class="bi bi-stars text-warning me-2"></i><?= e(t('customer.all_services_catalog')) ?></h2>
-                <a href="<?= e(url('/order')) ?>" class="btn btn-xs btn-outline-success">Order Any Service</a>
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-stars text-warning me-2"></i><?= e(t('customer.all_services_catalog')) ?></h2>
+                <a href="<?= e(url('/order')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">Order Any Service</a>
             </div>
             <div class="card-body">
                 <div class="row g-3">
@@ -221,7 +224,7 @@ ob_start();
                                     <span class="badge text-bg-success flex-shrink-0">ETB <?= e(number_format((float) $svc['price'], 2)) ?></span>
                                 </div>
                                 <p class="small text-muted mb-2"><?= e((string) ($svc['description'] ?? '')) ?></p>
-                                <a href="<?= e(url('/order?service=' . (int) $svc['id'])) ?>" class="btn btn-xs btn-outline-primary mt-auto">
+                                <a href="<?= e(url('/order?service=' . (int) $svc['id'])) ?>" class="btn btn-xs btn-success text-white fw-bold mt-auto">
                                     <i class="bi bi-cart-plus me-1"></i>Order Service
                                 </a>
                             </div>

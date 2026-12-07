@@ -46,25 +46,25 @@ ob_start();
                 <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
                     <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
                     <div class="d-flex gap-2 flex-wrap">
-                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/housekeeping/my')) ?>">
-                            <i class="bi bi-person-check me-1"></i><?= e(t('nav.my_tasks')) ?>
+                        <a class="btn btn-warning text-dark btn-sm fw-bold" href="<?= e(url('/housekeeping')) ?>">
+                            <i class="bi bi-kanban-fill me-1"></i><?= e(t('dashboard.open_board')) ?>
                         </a>
-                        <a class="btn btn-success btn-sm" href="<?= e(url('/housekeeping')) ?>">
-                            <i class="bi bi-kanban me-1"></i><?= e(t('dashboard.open_board')) ?>
+                        <a class="btn btn-light text-dark btn-sm fw-bold" href="<?= e(url('/housekeeping/my')) ?>">
+                            <i class="bi bi-person-check-fill text-success me-1"></i><?= e(t('nav.my_tasks')) ?>
                         </a>
                         <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
-                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/remote-orders')) ?>">
-                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('nav.remote_orders')) ?>
                             <?php if ($roPendingCount > 0): ?>
                                 <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
                             <?php endif; ?>
                         </a>
                         <?php if (\App\Core\Auth::can('maintenance.create')): ?>
-                            <a class="btn btn-outline-warning btn-sm" href="<?= e(url('/maintenance/new')) ?>">
+                            <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/maintenance/new')) ?>">
                                 <i class="bi bi-tools me-1"></i><?= e(t('dashboard.new_report')) ?>
                             </a>
                         <?php endif; ?>
-                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>
                     </div>
@@ -163,8 +163,8 @@ ob_start();
                                             <?= e((string) $task['created_at']) ?>
                                         </td>
                                         <td class="text-end">
-                                            <a class="btn btn-xs btn-outline-success py-0 px-2 small" href="<?= e(url('/housekeeping/my')) ?>">
-                                                <?= e(t('common.view')) ?>
+                                            <a class="btn btn-xs btn-success text-white fw-bold" href="<?= e(url('/housekeeping/my')) ?>">
+                                                <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>
                                             </a>
                                         </td>
                                     </tr>
@@ -191,25 +191,26 @@ ob_start();
         ?>
         <div class="col-lg-3 col-md-6">
             <div class="card border-0 shadow-sm h-100">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                    <span class="h6 text-uppercase text-white fw-bold mb-0"><?= e($meta['label']) ?></span>
+                    <span class="badge text-bg-<?= e($meta['color']) ?>"><?= count($roomsInGroup) ?></span>
+                </div>
                 <div class="card-body">
-                    <h3 class="h6 text-uppercase text-muted mb-3">
-                        <span class="badge text-bg-<?= e($meta['color']) ?> me-1"><?= count($roomsInGroup) ?></span>
-                        <?= e($meta['label']) ?>
-                    </h3>
                     <?php if ($roomsInGroup === []): ?>
                         <p class="text-muted small mb-0"><?= e(t('common.none')) ?></p>
                     <?php else: ?>
-                        <ul class="list-unstyled mb-0">
+                        <div class="d-grid gap-2">
                             <?php foreach ($roomsInGroup as $room): ?>
-                                <li class="d-flex justify-content-between align-items-center py-1 border-bottom small">
+                                <a href="<?= e(url('/rooms/' . (int) $room['id'])) ?>"
+                                   class="btn btn-sm btn-outline-<?= e($meta['color']) ?> wb-hk-room-btn d-flex justify-content-between align-items-center text-start">
                                     <span>
-                                        <i class="bi bi-door-closed me-1 text-muted"></i>
+                                        <i class="bi bi-door-closed-fill me-1"></i>
                                         <?= e((string) $room['room_number']) ?>
                                     </span>
-                                    <span class="text-muted"><?= e(t('rooms.status.' . $room['status'])) ?></span>
-                                </li>
+                                    <span class="badge text-bg-<?= e($meta['color']) ?>"><?= e(t('rooms.status.' . $room['status'])) ?></span>
+                                </a>
                             <?php endforeach; ?>
-                        </ul>
+                        </div>
                     <?php endif; ?>
                 </div>
             </div>

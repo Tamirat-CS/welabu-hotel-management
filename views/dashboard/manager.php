@@ -48,16 +48,19 @@ ob_start();
                     <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
                     <div class="d-flex gap-2 flex-wrap">
                         <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
-                        <a class="btn btn-success btn-sm" href="<?= e(url('/remote-orders')) ?>">
-                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        <a class="btn btn-warning text-dark btn-sm fw-bold" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('nav.remote_orders')) ?>
                             <?php if ($roPendingCount > 0): ?>
                                 <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
                             <?php endif; ?>
                         </a>
-                        <a class="btn btn-outline-success btn-sm" href="<?= e(url('/reports')) ?>">
-                            <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
+                        <a class="btn btn-light text-dark btn-sm fw-bold" href="<?= e(url('/reports')) ?>">
+                            <i class="bi bi-graph-up-arrow text-primary me-1"></i><?= e(t('nav.reports')) ?>
                         </a>
-                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/rooms')) ?>">
+                            <i class="bi bi-door-closed-fill me-1"></i><?= e(t('nav.rooms')) ?>
+                        </a>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>
                     </div>
@@ -169,14 +172,18 @@ include __DIR__ . '/partials/remote_orders_list.php';
 <div class="row g-3">
     <div class="col-12">
         <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-grid-1x2 me-1"></i>
-                    <?= e(t('nav.room_types')) ?>
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-grid-1x2-fill text-warning me-2"></i><?= e(t('nav.room_types')) ?>
                 </h3>
+                <a href="<?= e(url('/room-types')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
+                    <i class="bi bi-eye me-1"></i><?= e(t('dashboard.view_all')) ?>
+                </a>
+            </div>
+            <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead class="text-muted small">
+                    <table class="table table-hover table-sm align-middle mb-0">
+                        <thead>
                             <tr>
                                 <th><?= e(t('room_types.name')) ?></th>
                                 <th class="text-end"><?= e(t('common.total')) ?></th>
@@ -187,10 +194,14 @@ include __DIR__ . '/partials/remote_orders_list.php';
                         <tbody>
                             <?php foreach ($roomTypes as $rt): ?>
                                 <tr>
-                                    <td class="small"><?= e($rt['name']) ?></td>
-                                    <td class="small text-end"><?= (int) $rt['total'] ?></td>
-                                    <td class="small text-end"><?= (int) $rt['occupied'] ?></td>
-                                    <td class="small text-end"><?= e((string) $rt['rate']) ?>%</td>
+                                    <td class="small fw-bold text-dark"><?= e($rt['name']) ?></td>
+                                    <td class="small text-end fw-semibold"><?= (int) $rt['total'] ?></td>
+                                    <td class="small text-end fw-semibold"><?= (int) $rt['occupied'] ?></td>
+                                    <td class="small text-end">
+                                        <span class="badge text-bg-<?= ((float) $rt['rate']) >= 70 ? 'success' : 'info' ?>">
+                                            <?= e((string) $rt['rate']) ?>%
+                                        </span>
+                                    </td>
                                 </tr>
                             <?php endforeach; ?>
                         </tbody>

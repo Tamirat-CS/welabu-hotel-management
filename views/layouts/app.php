@@ -222,7 +222,10 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
                     <button class="btn btn-sm btn-light dropdown-toggle d-flex align-items-center gap-2"
                             type="button" data-bs-toggle="dropdown" aria-expanded="false">
                         <span class="user-avatar"><?= e($userInitial) ?></span>
-                        <span class="d-none d-md-inline"><?= e($userName) ?></span>
+                        <span class="d-none d-md-inline fw-bold"><?= e($userName) ?></span>
+                        <?php if ($userRole !== ''): ?>
+                            <span class="badge text-bg-success wb-topbar-role-pill d-none d-sm-inline-block"><?= e($userRole) ?></span>
+                        <?php endif; ?>
                     </button>
                     <ul class="dropdown-menu dropdown-menu-end">
                         <li class="dropdown-header">

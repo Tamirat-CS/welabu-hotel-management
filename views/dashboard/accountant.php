@@ -41,20 +41,20 @@ ob_start();
                 <div class="d-flex flex-column align-items-start align-items-md-end gap-2">
                     <?php $devBrandVariant = 'dark'; require BASE_PATH . '/views/partials/developer_brand.php'; ?>
                     <div class="d-flex gap-2 flex-wrap">
-                        <a class="btn btn-outline-primary btn-sm" href="<?= e(url('/invoices')) ?>">
-                            <i class="bi bi-receipt me-1"></i><?= e(t('dashboard.all_invoices')) ?>
-                        </a>
-                        <a class="btn btn-primary btn-sm" href="<?= e(url('/reports')) ?>">
-                            <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
-                        </a>
                         <?php $roPendingCount = (int) ($summary['remote_orders']['pending'] ?? 0); ?>
-                        <a class="btn btn-<?= $roPendingCount > 0 ? 'warning text-dark fw-semibold' : 'outline-success' ?> btn-sm" href="<?= e(url('/remote-orders')) ?>">
-                            <i class="bi bi-bag-heart me-1"></i><?= e(t('nav.remote_orders')) ?>
+                        <a class="btn btn-warning text-dark btn-sm fw-bold" href="<?= e(url('/remote-orders')) ?>">
+                            <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('nav.remote_orders')) ?>
                             <?php if ($roPendingCount > 0): ?>
                                 <span class="badge text-bg-danger ms-1"><?= $roPendingCount ?></span>
                             <?php endif; ?>
                         </a>
-                        <a class="btn btn-outline-secondary btn-sm" href="<?= e(url('/profile')) ?>">
+                        <a class="btn btn-light text-dark btn-sm fw-bold" href="<?= e(url('/invoices')) ?>">
+                            <i class="bi bi-receipt text-success me-1"></i><?= e(t('dashboard.all_invoices')) ?>
+                        </a>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/reports')) ?>">
+                            <i class="bi bi-graph-up me-1"></i><?= e(t('nav.reports')) ?>
+                        </a>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>
                     </div>

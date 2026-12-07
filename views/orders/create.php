@@ -211,21 +211,16 @@ ob_start();
 
                         <div id="deliveryDetailsBlock">
                             <div class="row g-3 mb-3">
-                                <div class="col-md-6">
+                                <div class="col-md-7">
                                     <label for="corridor_point" class="form-label"><?= e(t('orders.corridor_checkpoint')) ?></label>
                                     <?php $oldCp = (string) old('corridor_point', 'tulu_bolo_center'); ?>
                                     <select name="corridor_point" id="corridor_point" class="form-select">
                                         <?php foreach ($checkpoints as $cpKey => $cp): ?>
-                                            <option value="<?= e($cpKey) ?>"
-                                                    data-lat="<?= e((string) $cp['lat']) ?>"
-                                                    data-lng="<?= e((string) $cp['lng']) ?>"
-                                                    <?= $oldCp === $cpKey ? 'selected' : '' ?>>
-                                                <?= e($cp['label']) ?>
-                                            </option>
+                                            <option value="<?= e($cpKey) ?>" data-lat="<?= e((string) $cp['lat']) ?>" data-lng="<?= e((string) $cp['lng']) ?>" <?= $oldCp === $cpKey ? 'selected' : '' ?>><?= e($cp['label']) ?></option>
                                         <?php endforeach; ?>
                                     </select>
                                 </div>
-                                <div class="col-md-6 d-flex flex-column justify-content-end">
+                                <div class="col-md-5 d-flex flex-column justify-content-end">
                                     <button type="button" class="btn btn-outline-success w-100" id="detectGpsBtn">
                                         <i class="bi bi-crosshair me-1"></i><?= e(t('orders.detect_gps')) ?>
                                     </button>

@@ -28,21 +28,21 @@ $statusBadge = [
      id="remoteOrdersCard"
      data-orders-total="<?= (int) ($roSummary['total'] ?? 0) ?>"
      data-orders-pending="<?= (int) ($roSummary['pending'] ?? 0) ?>">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3">
         <div class="d-flex align-items-center gap-2 flex-wrap">
-            <h3 class="h6 text-uppercase mb-0">
-                <i class="bi bi-bag-heart-fill text-success me-1"></i>
+            <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                <i class="bi bi-bag-heart-fill text-warning me-1"></i>
                 Incoming Customer Orders &amp; Delivery (Tulu Bolo &amp; Asgori&ndash;Waliso)
             </h3>
-            <span class="badge text-bg-warning" id="roBadgePending"><?= (int) ($roSummary['pending'] ?? 0) ?> pending verification</span>
-            <span class="badge text-bg-info" id="roBadgeActive"><?= (int) ($roSummary['active_delivery'] ?? 0) ?> in progress</span>
-            <span class="badge text-bg-success" id="roBadgeDelivered"><?= (int) ($roSummary['delivered'] ?? 0) ?> delivered</span>
+            <span class="badge text-bg-warning text-dark fw-bold" id="roBadgePending"><?= (int) ($roSummary['pending'] ?? 0) ?> pending verification</span>
+            <span class="badge text-bg-info text-dark fw-bold" id="roBadgeActive"><?= (int) ($roSummary['active_delivery'] ?? 0) ?> in progress</span>
+            <span class="badge text-bg-success fw-bold" id="roBadgeDelivered"><?= (int) ($roSummary['delivered'] ?? 0) ?> delivered</span>
         </div>
         <div class="d-flex gap-2 align-items-center">
             <span id="roLiveSyncNotice" class="badge text-bg-danger d-none" style="cursor:pointer;" onclick="window.location.reload()">
                 <i class="bi bi-bell-fill me-1"></i>New order — Tap to refresh
             </span>
-            <a href="<?= e(url('/remote-orders')) ?>" class="btn btn-sm btn-outline-primary">
+            <a href="<?= e(url('/remote-orders')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
                 <i class="bi bi-grid me-1"></i><?= e(t('dashboard.view_all')) ?> (<?= (int) ($roSummary['total'] ?? 0) ?>)
             </a>
         </div>
@@ -108,15 +108,15 @@ $statusBadge = [
                                     <?php endif; ?>
                                     <?php if (($o['customer_lat'] ?? null) !== null && ($o['customer_lng'] ?? null) !== null): ?>
                                         <a href="https://www.google.com/maps?q=<?= e((string) $o['customer_lat']) ?>,<?= e((string) $o['customer_lng']) ?>"
-                                           target="_blank" rel="noopener" class="small text-success fw-semibold text-decoration-none">
-                                            <i class="bi bi-geo-alt-fill"></i> Map
+                                           target="_blank" rel="noopener" class="btn btn-xs btn-outline-success fw-bold mt-1">
+                                            <i class="bi bi-geo-alt-fill me-1"></i>Map
                                         </a>
                                     <?php endif; ?>
                                 </td>
                                 <td class="small">
                                     <span class="badge text-bg-light border"><?= e(strtoupper((string) $o['payment_method'])) ?></span>
                                     <a href="<?= e(url('/remote-orders/' . (int) $o['id'] . '/screenshot')) ?>" target="_blank" rel="noopener"
-                                       class="ms-1 fw-semibold <?= $isPdf ? 'text-danger' : 'text-success' ?>">
+                                       class="btn btn-xs <?= $isPdf ? 'btn-outline-danger' : 'btn-outline-success' ?> fw-bold ms-1">
                                         <i class="bi <?= $isPdf ? 'bi-file-earmark-pdf-fill' : 'bi-image' ?> me-1"></i><?= $isPdf ? 'PDF' : 'Photo' ?>
                                     </a>
                                 </td>
@@ -161,8 +161,8 @@ $statusBadge = [
                                                 </button>
                                             </form>
                                         <?php endif; ?>
-                                        <a href="<?= e(url('/remote-orders/' . (int) $o['id'])) ?>" class="btn btn-xs btn-outline-primary">
-                                            <i class="bi bi-eye"></i> Inspect
+                                        <a href="<?= e(url('/remote-orders/' . (int) $o['id'])) ?>" class="btn btn-xs btn-primary fw-bold">
+                                            <i class="bi bi-eye me-1"></i>Inspect
                                         </a>
                                     </div>
                                 </td>

@@ -621,12 +621,25 @@ dl.row dt, dl.row dd { overflow-wrap: anywhere; word-break: break-word; }
 
 .card-header {
     padding: 15px 20px;
-    background: linear-gradient(180deg, #ffffff 0%, #fcfaf5 100%) !important;
+    background: linear-gradient(180deg, #ffffff 0%, #fcfaf5 100%);
     border-bottom: 1px solid var(--warm-border);
     border-radius: var(--radius-lg) var(--radius-lg) 0 0 !important;
     gap: 8px;
     flex-wrap: wrap;
     min-width: 0;
+}
+
+.card-header.bg-dark {
+    background: linear-gradient(135deg, #064e3b 0%, #0b6e3a 100%) !important;
+    border-bottom: 2px solid rgba(212, 160, 23, 0.65) !important;
+    color: #ffffff !important;
+}
+
+.card-header.bg-dark h2,
+.card-header.bg-dark h3,
+.card-header.bg-dark .h6,
+.card-header.bg-dark > span:not(.badge) {
+    color: #ffffff !important;
 }
 
 .card-header h2, .card-header h3 {
@@ -2486,8 +2499,8 @@ body.page-customer-portal {
     overflow: hidden;
 }
 
-.remote-orders-dashboard-card .card-header {
-    background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 70%) !important;
+.remote-orders-dashboard-card .card-header:not(.bg-dark) {
+    background: linear-gradient(90deg, #f0fdf4 0%, #ffffff 70%);
     border-bottom: 1px solid #dcfce7;
 }
 
@@ -3052,11 +3065,11 @@ body.layout-minimal {
         align-items: center;
         justify-content: center;
         gap: 2px;
-        padding: 6px 4px;
+        padding: 6px 2px;
         border-radius: 10px;
         color: var(--text-muted);
         text-decoration: none;
-        font-size: 0.7rem;
+        font-size: 0.64rem;
         font-weight: 700;
         transition: color var(--dur) var(--ease), background-color var(--dur) var(--ease), transform var(--dur) var(--ease);
     }
@@ -3188,8 +3201,46 @@ body.role-receptionist .app-main {
 body.role-housekeeping .app-main {
     background: linear-gradient(155deg, #e7f9ed 0%, #f3fbf6 50%, #eef6ff 100%);
 }
+body.page-customer-portal,
 body.page-remote-order {
     background: linear-gradient(155deg, #e7faee 0%, #f8fafc 55%, #fef9e7 100%);
+}
+
+/* Topbar interactive dropdown & action buttons across all staff roles */
+.app-topbar .dropdown-toggle {
+    background: #eefaf3 !important;
+    border: 1.6px solid rgba(11, 110, 58, 0.32) !important;
+    color: #064e3b !important;
+    font-weight: 700 !important;
+    border-radius: 10px !important;
+    padding: 6px 12px !important;
+    box-shadow: 0 2px 6px rgba(5, 47, 24, 0.08);
+}
+
+.app-topbar .dropdown-toggle:hover,
+.app-topbar .dropdown-toggle:focus {
+    background: #dcfce7 !important;
+    border-color: var(--brand-green) !important;
+    color: #052f18 !important;
+}
+
+.wb-topbar-role-pill {
+    font-size: 0.7rem !important;
+    letter-spacing: 0.02em;
+    padding: 3px 8px !important;
+}
+
+.wb-hk-room-btn {
+    border-radius: 10px !important;
+    padding: 7px 10px !important;
+    font-weight: 700 !important;
+    border-width: 1.5px !important;
+    transition: transform 140ms var(--ease), box-shadow 140ms var(--ease);
+}
+
+.wb-hk-room-btn:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 4px 10px rgba(5, 47, 24, 0.12);
 }
 
 /* Bold, button-oriented, high-contrast typography & controls across ALL pages */
@@ -3228,11 +3279,13 @@ body.page-remote-order {
 .login-card .form-select {
     min-height: 44px;
     height: 44px;
-    padding: 8px 38px 8px 14px !important;
+    padding: 8px 42px 8px 14px !important;
     font-size: 0.94rem;
     font-weight: 700;
     line-height: 1.35;
     white-space: nowrap;
+    text-overflow: ellipsis;
+    overflow: hidden;
     -webkit-appearance: none !important;
     appearance: none !important;
     background-position: right 0.85rem center;
@@ -3240,6 +3293,13 @@ body.page-remote-order {
     border: 1.8px solid rgba(11, 110, 58, 0.34);
     background-color: #f8fdf9;
     border-radius: 10px;
+}
+
+.form-select.form-select-sm {
+    min-height: 36px;
+    height: 36px;
+    padding: 5px 36px 5px 12px !important;
+    font-size: 0.85rem;
 }
 
 .form-select::picker-icon {
@@ -3301,23 +3361,40 @@ body.page-remote-order {
 
 .dashboard-hero .btn-outline-danger,
 .dashboard-hero .btn-outline-info,
-.dashboard-hero .btn-outline-light {
+.dashboard-hero .btn-outline-light,
+.dashboard-hero .btn-outline-success,
+.dashboard-hero .btn-outline-primary,
+.dashboard-hero .btn-outline-secondary,
+.dashboard-hero .btn-outline-warning {
     background: rgba(255, 255, 255, 0.16);
-    border-color: rgba(255, 255, 255, 0.55);
+    border: 1.5px solid rgba(255, 255, 255, 0.62) !important;
     color: #ffffff !important;
+    font-weight: 700 !important;
 }
 
 .dashboard-hero .btn-outline-danger:hover,
 .dashboard-hero .btn-outline-info:hover,
-.dashboard-hero .btn-outline-light:hover {
-    background: #ffffff;
+.dashboard-hero .btn-outline-light:hover,
+.dashboard-hero .btn-outline-success:hover,
+.dashboard-hero .btn-outline-primary:hover,
+.dashboard-hero .btn-outline-secondary:hover,
+.dashboard-hero .btn-outline-warning:hover {
+    background: #ffffff !important;
     color: var(--brand-green-900) !important;
+    border-color: #ffffff !important;
+}
+
+.dashboard-hero .btn-success,
+.dashboard-hero .btn-primary {
+    border: 1.5px solid rgba(255, 255, 255, 0.42) !important;
+    box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22);
 }
 
 .dashboard-hero .btn-warning,
 .dashboard-hero .btn-light {
     color: #111827 !important;
     font-weight: 700 !important;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.18);
 }
 
 .app-content .btn-xs,
