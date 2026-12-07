@@ -152,17 +152,34 @@ $statusBadge = [
                                     <?php endif; ?>
                                 </td>
                                 <td>
-                                    <?php $isPdf = str_ends_with(strtolower((string) ($o['screenshot_path'] ?? '')), '.pdf'); ?>
-                                    <span class="badge text-bg-light border text-dark">
-                                        <?= e(strtoupper((string) $o['payment_method'])) ?>
-                                    </span>
-                                    <a href="<?= e(url('/remote-orders/' . $o['id'] . '/screenshot')) ?>" target="_blank"
-                                       class="small <?= $isPdf ? 'text-danger' : 'text-success' ?> ms-1 fw-semibold">
-                                        <i class="bi <?= $isPdf ? 'bi-file-earmark-pdf-fill' : 'bi-image' ?> me-1"></i><?= $isPdf ? 'PDF' : 'Photo' ?>
-                                    </a>
+                                    <?php
+                                    $isPdf    = str_ends_with(strtolower((string) ($o['screenshot_path'] ?? '')), '.pdf');
+                                    $hasNid   = !empty($o['national_id_path']);
+                                    $nidIsPdf = $hasNid && str_ends_with(strtolower((string) $o['national_id_path']), '.pdf');
+                                    ?>
+                                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                                        <span class="badge text-bg-light border text-dark">
+                                            <?= e(strtoupper((string) $o['payment_method'])) ?>
+                                        </span>
+                                        <a href="<?= e(url('/remote-orders/' . $o['id'] . '/screenshot')) ?>" target="_blank" rel="noopener"
+                                           class="btn btn-xs <?= $isPdf ? 'btn-outline-danger' : 'btn-outline-success' ?> fw-bold">
+                                            <i class="bi <?= $isPdf ? 'bi-file-earmark-pdf-fill' : 'bi-image' ?> me-1"></i><?= $isPdf ? 'PDF' : 'Photo' ?>
+                                        </a>
+                                        <?php if ($hasNid): ?>
+                                            <a href="<?= e(url('/remote-orders/' . $o['id'] . '/national-id')) ?>" target="_blank" rel="noopener"
+                                               class="btn btn-xs <?= $nidIsPdf ? 'btn-outline-danger' : 'btn-outline-primary' ?> fw-bold">
+                                                <i class="bi bi-person-vcard me-1"></i>ID
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td class="text-end fw-semibold">ETB <?= e(number_format((float) $o['total_amount'], 2)) ?></td>
-                                <td class="text-center"><span class="badge text-bg-<?= e($bColor) ?>"><?= e($bLabel) ?></span></td>
+                                <td class="text-center">
+                                    <span class="badge text-bg-<?= e($bColor) ?>"><?= e($bLabel) ?></span>
+                                    <?php if (!empty($o['customer_ack_at'])): ?>
+                                        <div class="mt-1"><span class="badge text-bg-success-subtle text-success border border-success-subtle"><i class="bi bi-heart-fill text-danger me-1"></i>Thank You</span></div>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="text-end">
                                     <a href="<?= e(url('/remote-orders/' . $o['id'])) ?>" class="btn btn-sm btn-outline-primary">
                                         <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>

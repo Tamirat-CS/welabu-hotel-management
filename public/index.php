@@ -3261,6 +3261,49 @@ JS;
         exit;
     }
 
+    // POST /order/thank-you — customer sends thank-you strictly when order status is `delivered`
+    if ($method === 'POST' && $path === '/order/thank-you') {
+        $token = $_POST['_token'] ?? null;
+        if (!verify_csrf(is_string($token) ? $token : null)) {
+            error_page(419);
+        }
+
+        $custAuth       = new \App\Services\CustomerAuthService();
+        $loggedCustomer = $custAuth->currentCustomer();
+        $orderId        = (int) ($_POST['order_id'] ?? 0);
+        $orderNo        = trim((string) ($_POST['order_no'] ?? ''));
+        $recipient      = trim((string) ($_POST['recipient'] ?? 'both'));
+        $message        = trim((string) ($_POST['message'] ?? ''));
+        $phone          = $loggedCustomer !== null
+            ? (string) ($loggedCustomer['phone'] ?? '')
+            : trim((string) ($_POST['phone'] ?? ''));
+
+        $orderSvc = new \App\Services\RemoteOrderService();
+        $res      = $orderSvc->submitDeliveryThankYou(
+            $orderId,
+            $recipient,
+            $message,
+            $loggedCustomer !== null ? (int) $loggedCustomer['id'] : null,
+            $phone,
+            $loggedCustomer !== null ? (string) ($loggedCustomer['email'] ?? '') : ''
+        );
+
+        if ($res['ok']) {
+            flash('success', t('orders.thank_you_sent'));
+        } else {
+            flash('error', (string) ($res['error'] ?? t('orders.thank_you_only_delivered')));
+        }
+
+        $returnTo = trim((string) ($_POST['return_to'] ?? ''));
+        if ($loggedCustomer !== null && $returnTo === '/customer/dashboard') {
+            redirect('/customer/dashboard');
+        }
+        if ($orderNo !== '' && $phone !== '') {
+            redirect('/order/track?order_no=' . urlencode($orderNo) . '&phone=' . urlencode($phone));
+        }
+        redirect($loggedCustomer !== null ? '/customer/dashboard' : '/order/track');
+    }
+
     // GET /remote-orders — staff management queue
     if ($method === 'GET' && $path === '/remote-orders') {
         require_permission('remote_orders.view');
@@ -3279,13 +3322,20 @@ JS;
         exit;
     }
 
-    // GET /remote-orders/{id}/screenshot — authenticated screenshot stream
+    // GET /remote-orders/{id}/screenshot & /remote-orders/{id}/national-id — authenticated document streams
     if ($method === 'GET') {
-        $params = match_route('/remote-orders/{id}/screenshot', $path);
+        $params    = match_route('/remote-orders/{id}/screenshot', $path);
+        $docKind   = 'screenshot';
+        if ($params === null) {
+            $params  = match_route('/remote-orders/{id}/national-id', $path);
+            $docKind = 'national_id';
+        }
         if ($params !== null) {
             require_permission('remote_orders.view');
             $orderSvc = new \App\Services\RemoteOrderService();
-            $file     = $orderSvc->screenshotFile((int) $params['id']);
+            $file     = $docKind === 'national_id'
+                ? $orderSvc->nationalIdFile((int) $params['id'])
+                : $orderSvc->screenshotFile((int) $params['id']);
             if ($file === null) {
                 error_page(404);
             }

@@ -35,15 +35,15 @@ final class SchemaBootstrap
         if ($dbConfig !== null) {
             $cacheDir = (defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 2) . '/storage') . '/cache';
             if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
-                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v4');
+                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v5');
                 $flagFile = $cacheDir . '/schema_ready_' . $sig . '.flag';
             }
         }
 
         try {
-            // Fast probe (0 rows): confirms users, remote_orders.receipt_data, and hk remote_orders.view exist
+            // Fast probe (0 rows): confirms users, latest remote_orders columns, and hk remote_orders.view exist
             $db->pdo()->query('SELECT 1 FROM users LIMIT 0');
-            $db->pdo()->query('SELECT receipt_data FROM remote_orders LIMIT 0');
+            $db->pdo()->query('SELECT receipt_data, national_id_data, customer_ack_at FROM remote_orders LIMIT 0');
             if ($flagFile !== null && is_file($flagFile)) {
                 return;
             }
@@ -121,7 +121,7 @@ final class SchemaBootstrap
         if ($hasServiceCfg > 0) {
             $hasReceiptCol = (int) $db->fetchValue(
                 "SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS
-                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'remote_orders' AND COLUMN_NAME = 'receipt_data'",
+                  WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = 'remote_orders' AND COLUMN_NAME = 'customer_ack_at'",
                 [],
                 0
             );

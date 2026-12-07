@@ -1027,6 +1027,15 @@ return [
     'orders.status_updated'             => 'Haalli ajajaa haaromfameera.',
     'orders.login_promo'                => 'Tajaajila ajaja toora interneetii fi geejjibaa Tulu Bolo fi gidduu Asgorii-Walisoo.',
     'orders.order_now_btn'              => 'Toora Interneetiin Ajaji',
+    'orders.upload_national_id'         => 'Waraqaa Eenyummaa Biyyaalessaa Ol-kaa\'i (Suuraa ykn PDF)',
+    'orders.national_id_hint'           => 'Fudhatamoo: Suuraa Waraqaa Eenyummaa (JPG, PNG, WEBP) ykn PDF (hanga 5 MB).',
+    'orders.thank_you_title'            => 'Tajaajilli Dhaqqabeera! Admin ykn Hooggansaaf Galata Ergi',
+    'orders.thank_you_default'          => 'Galatoomaa! Tajaajilli keessan guutamee na gaheera, galatoomaa!',
+    'orders.thank_you_recipient'        => 'Gara Eenyuutti Ergi',
+    'orders.thank_you_send'             => 'Galata Ergi',
+    'orders.thank_you_sent'             => 'Ergaan galataa Admin / Hooggansaaf ergameera!',
+    'orders.thank_you_only_delivered'   => 'Ergaan galataa kan ergamu tajaajilli erga dhaqqabee booda qofa.',
+    'orders.thank_you_admin_manager'    => 'Admin fi Hooggansaa',
 
     // ---------- Poortaalii Maamilaa fi Filannoo Seensaa ----------
     'auth.quick_select_account'         => 'Gahee Filadhu',

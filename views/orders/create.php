@@ -332,6 +332,23 @@ ob_start();
                                 </div>
                             </div>
                         </div>
+
+                        <div class="mb-0 pt-2 border-top">
+                            <label for="national_id_file" class="form-label fw-semibold">
+                                <i class="bi bi-person-vcard-fill me-1 text-success"></i><?= e(t('orders.upload_national_id')) ?> <span class="text-danger">*</span>
+                            </label>
+                            <input type="file" name="national_id_file" id="national_id_file"
+                                   class="form-control" accept="image/png,image/jpeg,image/webp,application/pdf,.pdf" required>
+                            <div class="form-text small"><?= e(t('orders.national_id_hint')) ?></div>
+                            <div id="nationalIdPreviewWrap" class="mt-2 d-none">
+                                <img id="nationalIdPreviewImg" src="" alt="National ID preview"
+                                     class="img-fluid rounded border shadow-sm d-none" style="max-height:190px;object-fit:contain;">
+                                <div id="nationalIdPreviewPdf" class="alert alert-success py-2 px-3 small mb-0 d-none align-items-center gap-2">
+                                    <i class="bi bi-file-earmark-pdf-fill text-danger fs-4"></i>
+                                    <span id="nationalIdPreviewPdfName" class="fw-semibold"></span>
+                                </div>
+                            </div>
+                        </div>
                     </div>
                 </div>
 
@@ -507,13 +524,14 @@ ob_start();
         });
     });
 
-    const fileInput = document.getElementById('payment_screenshot');
-    if (fileInput) {
+    function bindDocPreview(inputId, wrapId, imgId, pdfId, pdfNameId) {
+        const fileInput = document.getElementById(inputId);
+        if (!fileInput) return;
         fileInput.addEventListener('change', () => {
-            const wrap = document.getElementById('screenshotPreviewWrap');
-            const img = document.getElementById('screenshotPreviewImg');
-            const pdfBox = document.getElementById('screenshotPreviewPdf');
-            const pdfName = document.getElementById('screenshotPreviewPdfName');
+            const wrap = document.getElementById(wrapId);
+            const img = document.getElementById(imgId);
+            const pdfBox = document.getElementById(pdfId);
+            const pdfName = document.getElementById(pdfNameId);
             if (fileInput.files && fileInput.files[0]) {
                 const f = fileInput.files[0];
                 wrap.classList.remove('d-none');
@@ -535,6 +553,9 @@ ob_start();
             }
         });
     }
+
+    bindDocPreview('payment_screenshot', 'screenshotPreviewWrap', 'screenshotPreviewImg', 'screenshotPreviewPdf', 'screenshotPreviewPdfName');
+    bindDocPreview('national_id_file', 'nationalIdPreviewWrap', 'nationalIdPreviewImg', 'nationalIdPreviewPdf', 'nationalIdPreviewPdfName');
 
     recalc();
 })();

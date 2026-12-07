@@ -179,10 +179,13 @@ ob_start();
                                 </td>
                                 <td class="small">
                                     <span class="badge text-bg-light border"><?= e(strtoupper((string) $o['payment_method'])) ?></span>
+                                    <?php if (!empty($o['national_id_path'])): ?>
+                                        <span class="badge text-bg-success-subtle text-success border border-success-subtle">National ID</span>
+                                    <?php endif; ?>
                                     <div class="text-muted font-monospace" style="font-size:.75rem;"><?= e((string) $o['payment_account']) ?></div>
                                 </td>
                                 <td class="text-end fw-bold">ETB <?= e(number_format((float) $o['total_amount'], 2)) ?></td>
-                                <td style="min-width:170px;">
+                                <td style="min-width:220px;">
                                     <span class="badge text-bg-<?= e($bColor) ?> mb-1"><?= e($bLabel) ?></span>
                                     <div class="progress" style="height:6px;">
                                         <div class="progress-bar bg-<?= e($bColor) ?>" style="width: <?= (int) $pct ?>%;"></div>
@@ -190,6 +193,13 @@ ob_start();
                                     <?php if ($st === 'rejected' && !empty($o['rejection_reason'])): ?>
                                         <div class="small text-danger mt-1"><?= e((string) $o['rejection_reason']) ?></div>
                                     <?php endif; ?>
+                                    <?php
+                                    $tyOrder    = $o;
+                                    $tyReturnTo = '/customer/dashboard';
+                                    $tyPhone    = (string) ($customer['phone'] ?? '');
+                                    $tyCompact  = true;
+                                    require BASE_PATH . '/views/orders/partials/thank_you_box.php';
+                                    ?>
                                 </td>
                                 <td class="text-end">
                                     <a href="<?= e(url('/order/track?order_no=' . urlencode((string) $o['order_no']) . '&phone=' . urlencode((string) $o['customer_phone']))) ?>"

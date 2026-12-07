@@ -177,20 +177,27 @@ final class RemoteOrderService
             $errors[] = 'Selected location is ' . $locEval['distance_km'] . ' km from Welabu Motel (Tulu Bolo). Delivery is available along Tulu Bolo town and the Asgori to Waliso corridor (up to 45 km).';
         }
 
-        // Validate payment screenshot upload
-        $upload = $files['payment_screenshot'] ?? null;
-        $storedFilename = null;
+        // Validate payment screenshot and National ID uploads
+        $upload         = $files['payment_screenshot'] ?? null;
+        $nationalIdFile = $files['national_id_file'] ?? null;
         if (!is_array($upload) || (int) ($upload['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
-            $errors[] = 'Please attach a screenshot photo of your CBE or Telebirr payment receipt.';
+            $errors[] = 'Please attach a screenshot photo or PDF of your CBE or Telebirr payment receipt.';
+        }
+        if (!is_array($nationalIdFile) || (int) ($nationalIdFile['error'] ?? UPLOAD_ERR_NO_FILE) !== UPLOAD_ERR_OK) {
+            $errors[] = 'Please upload a photo or PDF copy of your National ID.';
         }
 
         if ($errors !== []) {
             return ['ok' => false, 'errors' => $errors, 'order_no' => null, 'order_id' => null];
         }
 
-        $uploadRes = $this->storeScreenshot($upload);
+        $uploadRes = $this->storeUploadedDocument($upload, 'pay_', 'payment receipt');
         if (!$uploadRes['ok']) {
             return ['ok' => false, 'errors' => [$uploadRes['error']], 'order_no' => null, 'order_id' => null];
+        }
+        $nidRes = $this->storeUploadedDocument($nationalIdFile, 'nid_', 'National ID');
+        if (!$nidRes['ok']) {
+            return ['ok' => false, 'errors' => [$nidRes['error']], 'order_no' => null, 'order_id' => null];
         }
         $storedFilename = $uploadRes['filename'];
 
@@ -219,6 +226,9 @@ final class RemoteOrderService
             'screenshot_path'   => $storedFilename,
             'receipt_mime'      => $uploadRes['mime'],
             'receipt_data'      => $uploadRes['data'],
+            'national_id_path'  => $nidRes['filename'],
+            'national_id_mime'  => $nidRes['mime'],
+            'national_id_data'  => $nidRes['data'],
             'subtotal'          => number_format($subtotal, 2, '.', ''),
             'delivery_fee'      => number_format($deliveryFee, 2, '.', ''),
             'total_amount'      => number_format($totalAmount, 2, '.', ''),
@@ -230,22 +240,22 @@ final class RemoteOrderService
     }
 
     /**
-     * Validate and store an uploaded payment receipt (JPG, PNG, WEBP photo or PDF)
+     * Validate and store an uploaded document (payment receipt or National ID: JPG, PNG, WEBP or PDF)
      * in the database (for cloud persistence) and safely outside the web root on disk.
      *
      * @param array<string,mixed> $file
      * @return array{ok:bool,filename:string,mime:string,data:?string,error:string}
      */
-    private function storeScreenshot(array $file): array
+    private function storeUploadedDocument(array $file, string $prefix = 'doc_', string $label = 'document'): array
     {
         $tmpPath = (string) ($file['tmp_name'] ?? '');
         $size    = (int) ($file['size'] ?? 0);
 
         if ($tmpPath === '' || (!is_uploaded_file($tmpPath) && !is_file($tmpPath))) {
-            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Invalid uploaded file.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => "Invalid uploaded {$label} file."];
         }
         if ($size <= 0 || $size > self::MAX_UPLOAD_BYTES) {
-            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Receipt file size must be under 5 MB.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => ucfirst($label) . ' file size must be under 5 MB.'];
         }
 
         $ext       = null;
@@ -260,7 +270,7 @@ final class RemoteOrderService
             }
         }
 
-        // 1. Accept real PDF receipt
+        // 1. Accept real PDF document
         if (is_string($header) && str_starts_with($header, '%PDF-')
             && ($finfoMime === '' || $finfoMime === 'application/pdf')) {
             $ext     = 'pdf';
@@ -281,12 +291,12 @@ final class RemoteOrderService
         }
 
         if ($ext === null) {
-            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Uploaded receipt must be a valid photo (JPG, PNG, WEBP) or PDF file.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => "Uploaded {$label} must be a valid photo (JPG, PNG, WEBP) or PDF file."];
         }
 
         $rawBytes    = @file_get_contents($tmpPath);
         $encodedData = is_string($rawBytes) && $rawBytes !== '' ? base64_encode($rawBytes) : null;
-        $filename    = 'pay_' . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
+        $filename    = $prefix . date('Ymd_His') . '_' . bin2hex(random_bytes(8)) . '.' . $ext;
 
         // Also cache on disk when storage directory is writable (best-effort on ephemeral cloud containers)
         $dir = $this->uploadDirectory();
@@ -300,7 +310,7 @@ final class RemoteOrderService
         }
 
         if ($encodedData === null && !is_file($dir . DIRECTORY_SEPARATOR . $filename)) {
-            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => 'Failed to save payment receipt file.'];
+            return ['ok' => false, 'filename' => '', 'mime' => '', 'data' => null, 'error' => "Failed to save {$label} file."];
         }
 
         return ['ok' => true, 'filename' => $filename, 'mime' => $mimeOut, 'data' => $encodedData, 'error' => ''];
@@ -313,13 +323,31 @@ final class RemoteOrderService
      */
     public function screenshotFile(int $orderId): ?array
     {
-        $order = $this->orders->findReceipt($orderId);
-        if ($order === null) {
+        return $this->resolveStoredDocument($orderId, 'receipt');
+    }
+
+    /**
+     * Resolve safe disk path or DB-persisted bytes & MIME for an order's customer National ID (photo or PDF).
+     *
+     * @return array{path:string,mime:string,bytes:?string}|null
+     */
+    public function nationalIdFile(int $orderId): ?array
+    {
+        return $this->resolveStoredDocument($orderId, 'national_id');
+    }
+
+    /**
+     * @return array{path:string,mime:string,bytes:?string}|null
+     */
+    private function resolveStoredDocument(int $orderId, string $kind): ?array
+    {
+        $doc = $this->orders->findStoredDocument($orderId, $kind);
+        if ($doc === null) {
             return null;
         }
-        $name = basename((string) ($order['screenshot_path'] ?? ''));
+        $name = basename((string) ($doc['path'] ?? ''));
         $ext  = strtolower(pathinfo($name, PATHINFO_EXTENSION));
-        $mime = (string) ($order['receipt_mime'] ?? '');
+        $mime = (string) ($doc['mime'] ?? '');
         if ($mime === '') {
             $mime = match ($ext) {
                 'pdf'   => 'application/pdf',
@@ -336,7 +364,7 @@ final class RemoteOrderService
             }
         }
 
-        $b64 = (string) ($order['receipt_data'] ?? '');
+        $b64 = (string) ($doc['data'] ?? '');
         if ($b64 !== '') {
             $decoded = base64_decode($b64, true);
             if (is_string($decoded) && $decoded !== '') {
@@ -381,6 +409,85 @@ final class RemoteOrderService
             'remote_order.' . $newStatus,
             $orderId,
             "Remote order {$order['order_no']} status changed to {$newStatus}"
+        );
+
+        return ['ok' => true, 'error' => null];
+    }
+
+    /**
+     * Allow a customer to send a post-delivery "Thank you, your services are met / delivered"
+     * confirmation to the Admin or Manager STRICTLY when order status is `delivered`.
+     *
+     * @return array{ok:bool,error:?string}
+     */
+    public function submitDeliveryThankYou(
+        int $orderId,
+        string $recipient,
+        string $message,
+        ?int $customerId = null,
+        string $phone = '',
+        string $customerEmail = ''
+    ): array {
+        $order = $this->orders->findWithItems($orderId);
+        if ($order === null) {
+            return ['ok' => false, 'error' => 'Order not found.'];
+        }
+
+        // Verify ownership either by signed-in customer identity or by matching phone suffix from tracker
+        $authorized = false;
+        if ($customerId !== null && $customerId > 0) {
+            $rowCustId = (int) ($order['customer_id'] ?? 0);
+            if ($rowCustId === $customerId) {
+                $authorized = true;
+            } else {
+                $storedDigits = preg_replace('/\D+/', '', (string) ($order['customer_phone'] ?? '')) ?? '';
+                $custDigits   = preg_replace('/\D+/', '', $phone) ?? '';
+                $emailMatch   = $customerEmail !== ''
+                    && strtolower(trim((string) ($order['customer_email'] ?? ''))) === strtolower(trim($customerEmail));
+                if ($emailMatch || (strlen($custDigits) >= 7 && str_ends_with($storedDigits, substr($custDigits, -9)))) {
+                    $authorized = true;
+                }
+            }
+        } else {
+            $inputDigits  = preg_replace('/\D+/', '', $phone) ?? '';
+            $storedDigits = preg_replace('/\D+/', '', (string) ($order['customer_phone'] ?? '')) ?? '';
+            if (strlen($inputDigits) >= 6 && (str_ends_with($storedDigits, substr($inputDigits, -8)) || $storedDigits === $inputDigits)) {
+                $authorized = true;
+            }
+        }
+
+        if (!$authorized) {
+            return ['ok' => false, 'error' => 'Unable to verify ownership for this order.'];
+        }
+
+        // Strict business rule: ONLY when services are delivered!
+        if ((string) ($order['status'] ?? '') !== 'delivered') {
+            return ['ok' => false, 'error' => 'Thank-you confirmation can only be sent after your services are marked as delivered.'];
+        }
+
+        $recipient = strtolower(trim($recipient));
+        if (!in_array($recipient, ['admin', 'manager', 'both'], true)) {
+            $recipient = 'both';
+        }
+
+        $cleanMsg = trim($message);
+        if ($cleanMsg === '') {
+            $cleanMsg = 'Thank you! Your services are met and delivered to me. Thank you!';
+        }
+        $cleanMsg = mb_substr($cleanMsg, 0, 400);
+
+        $this->orders->update($orderId, [
+            'customer_ack_recipient' => $recipient,
+            'customer_ack_message'   => $cleanMsg,
+            'customer_ack_at'        => date('Y-m-d H:i:s'),
+        ]);
+
+        $this->audit->log(
+            0,
+            'remote_orders',
+            'remote_order.customer_thank_you',
+            $orderId,
+            "Customer confirmed delivery & sent thank-you for {$order['order_no']} to {$recipient}"
         );
 
         return ['ok' => true, 'error' => null];

@@ -583,6 +583,9 @@ final class DashboardRepository
                 ? (new HousekeepingTaskRepository($this->db))->myOpenTasks($userId, 10)
                 : [];
         }
+        if (in_array($role, ['admin', 'manager'], true)) {
+            $summary['customer_thank_yous'] = (new RemoteOrderRepository($this->db))->recentAcknowledgementsForRole($role, 10);
+        }
         return $summary;
     }
 

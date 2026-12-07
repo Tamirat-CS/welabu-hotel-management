@@ -1028,6 +1028,15 @@ return [
     'orders.status_updated'             => 'Remote order status updated.',
     'orders.login_promo'                => 'Remote food & motel service ordering with delivery in Tulu Bolo and between Asgori & Waliso.',
     'orders.order_now_btn'              => 'Order Online & Delivery',
+    'orders.upload_national_id'         => 'Upload National ID (Photo or PDF)',
+    'orders.national_id_hint'           => 'Accepted: Clear photo of National ID / Kebele ID (JPG, PNG, WEBP) or PDF (max 5 MB).',
+    'orders.thank_you_title'            => 'Services Delivered! Send Thank You to Admin or Manager',
+    'orders.thank_you_default'          => 'Thank you! Your services are met and delivered to me. Thank you!',
+    'orders.thank_you_recipient'        => 'Send Thank You To',
+    'orders.thank_you_send'             => 'Send Thank You',
+    'orders.thank_you_sent'             => 'Thank-you message sent to Admin / Manager!',
+    'orders.thank_you_only_delivered'   => 'Thank-you confirmation can only be sent after your order is delivered.',
+    'orders.thank_you_admin_manager'    => 'Admin & Manager',
 
     // ---------- Customer Portal & Unified Login Selector ----------
     'auth.quick_select_account'         => 'Select Role',

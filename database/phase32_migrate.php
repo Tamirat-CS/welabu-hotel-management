@@ -114,9 +114,15 @@ echo "  ✓ remote_orders table ensured\n";
 
 // Add missing columns on existing remote_orders tables cleanly (single change per ALTER for TiDB compatibility)
 foreach ([
-    'customer_id'  => 'ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`',
-    'receipt_mime' => 'ADD COLUMN `receipt_mime` VARCHAR(80) NULL AFTER `screenshot_path`',
-    'receipt_data' => 'ADD COLUMN `receipt_data` MEDIUMTEXT NULL AFTER `receipt_mime`',
+    'customer_id'            => 'ADD COLUMN `customer_id` BIGINT UNSIGNED NULL AFTER `id`',
+    'receipt_mime'           => 'ADD COLUMN `receipt_mime` VARCHAR(80) NULL AFTER `screenshot_path`',
+    'receipt_data'           => 'ADD COLUMN `receipt_data` MEDIUMTEXT NULL AFTER `receipt_mime`',
+    'national_id_path'       => 'ADD COLUMN `national_id_path` VARCHAR(255) NULL AFTER `receipt_data`',
+    'national_id_mime'       => 'ADD COLUMN `national_id_mime` VARCHAR(80) NULL AFTER `national_id_path`',
+    'national_id_data'       => 'ADD COLUMN `national_id_data` MEDIUMTEXT NULL AFTER `national_id_mime`',
+    'customer_ack_recipient' => "ADD COLUMN `customer_ack_recipient` ENUM('admin','manager','both') NULL AFTER `rejection_reason`",
+    'customer_ack_message'   => 'ADD COLUMN `customer_ack_message` VARCHAR(400) NULL AFTER `customer_ack_recipient`',
+    'customer_ack_at'        => 'ADD COLUMN `customer_ack_at` DATETIME NULL AFTER `customer_ack_message`',
 ] as $colName => $alterSql) {
     $colExists = (int) $db->fetchValue(
         'SELECT COUNT(*) FROM INFORMATION_SCHEMA.COLUMNS

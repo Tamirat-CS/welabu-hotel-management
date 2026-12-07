@@ -1024,6 +1024,15 @@ return [
     'orders.status_updated'             => 'የትዕዛዝ ሁኔታ ተዘምኗል።',
     'orders.login_promo'                => 'በቱሉ ቦሎ እና በአስጎሪ-ወሊሶ መካከል የኦንላይን ትዕዛዝ እና ማድረሻ አገልግሎት።',
     'orders.order_now_btn'              => 'በኦንላይን ይዘዙ',
+    'orders.upload_national_id'         => 'ብሔራዊ መታወቂያ ይጫኑ (ፎቶ ወይም PDF)',
+    'orders.national_id_hint'           => 'ተቀባይነት ያላቸው: ግልጽ የብሔራዊ/የቀበሌ መታወቂያ ፎቶ (JPG, PNG, WEBP) ወይም PDF (እስከ 5 MB)።',
+    'orders.thank_you_title'            => 'አገልግሎቱ ደርሷል! ለአስተዳዳሪ ወይም ለሥራ አስኪያጅ ምስጋና ይላኩ',
+    'orders.thank_you_default'          => 'አመሰግናለሁ! አገልግሎታችሁ ተሟልቶ ደርሶኛል፣ አመሰግናለሁ!',
+    'orders.thank_you_recipient'        => 'ምስጋና መላኪያ',
+    'orders.thank_you_send'             => 'ምስጋና ላክ',
+    'orders.thank_you_sent'             => 'የምስጋና መልዕክትዎ ለአስተዳዳሪ / ሥራ አስኪያጅ ተልኳል!',
+    'orders.thank_you_only_delivered'   => 'የምስጋና መልዕክት መላክ የሚቻለው አገልግሎቱ ከደረሰ በኋላ ብቻ ነው።',
+    'orders.thank_you_admin_manager'    => 'አስተዳዳሪ እና ሥራ አስኪያጅ',
 
     // ---------- የደንበኞች ፖርታል እና መግቢያ ምርጫ ----------
     'auth.quick_select_account'         => 'ሚና / Role ይምረጡ',

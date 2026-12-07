@@ -38,7 +38,7 @@ ob_start();
         <div class="card-body p-4">
             <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
                 <div class="d-flex align-items-center gap-2">
-                    <span class="brand-mark-sm"><?= e(hotel_initials($appName)) ?></span>
+                    <span class="brand-mark-sm"><?php $wmSize = 24; require BASE_PATH . '/views/partials/wm_logo.php'; ?></span>
                     <div>
                         <h1 class="h5 mb-0"><?= e(t('orders.track_order')) ?></h1>
                         <div class="small text-muted"><?= e($appName) ?> &middot; Tulu Bolo</div>
@@ -103,6 +103,12 @@ ob_start();
                         <div class="col-sm-6"><strong>Total Paid:</strong> ETB <?= e(number_format((float) $order['total_amount'], 2)) ?></div>
                     </div>
 
+                    <?php if (has_flash('error')): ?>
+                        <div class="alert alert-danger" role="alert">
+                            <i class="bi bi-exclamation-triangle-fill me-2"></i><?= e((string) flash('error')) ?>
+                        </div>
+                    <?php endif; ?>
+
                     <h2 class="h6 mb-2">Items Ordered</h2>
                     <ul class="list-group list-group-flush small mb-0">
                         <?php foreach (($order['items'] ?? []) as $it): ?>
@@ -112,6 +118,14 @@ ob_start();
                             </li>
                         <?php endforeach; ?>
                     </ul>
+
+                    <?php
+                    $tyOrder    = $order;
+                    $tyReturnTo = '/order/track';
+                    $tyPhone    = $phone;
+                    $tyCompact  = false;
+                    require BASE_PATH . '/views/orders/partials/thank_you_box.php';
+                    ?>
                 </div>
             <?php endif; ?>
         </div>

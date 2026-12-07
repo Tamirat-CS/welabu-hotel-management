@@ -114,14 +114,27 @@ $statusBadge = [
                                     <?php endif; ?>
                                 </td>
                                 <td class="small">
-                                    <span class="badge text-bg-light border"><?= e(strtoupper((string) $o['payment_method'])) ?></span>
-                                    <a href="<?= e(url('/remote-orders/' . (int) $o['id'] . '/screenshot')) ?>" target="_blank" rel="noopener"
-                                       class="btn btn-xs <?= $isPdf ? 'btn-outline-danger' : 'btn-outline-success' ?> fw-bold ms-1">
-                                        <i class="bi <?= $isPdf ? 'bi-file-earmark-pdf-fill' : 'bi-image' ?> me-1"></i><?= $isPdf ? 'PDF' : 'Photo' ?>
-                                    </a>
+                                    <div class="d-flex flex-wrap gap-1 align-items-center">
+                                        <span class="badge text-bg-light border"><?= e(strtoupper((string) $o['payment_method'])) ?></span>
+                                        <a href="<?= e(url('/remote-orders/' . (int) $o['id'] . '/screenshot')) ?>" target="_blank" rel="noopener"
+                                           class="btn btn-xs <?= $isPdf ? 'btn-outline-danger' : 'btn-outline-success' ?> fw-bold">
+                                            <i class="bi <?= $isPdf ? 'bi-file-earmark-pdf-fill' : 'bi-image' ?> me-1"></i><?= $isPdf ? 'PDF' : 'Photo' ?>
+                                        </a>
+                                        <?php if (!empty($o['national_id_path'])): ?>
+                                            <a href="<?= e(url('/remote-orders/' . (int) $o['id'] . '/national-id')) ?>" target="_blank" rel="noopener"
+                                               class="btn btn-xs btn-outline-primary fw-bold">
+                                                <i class="bi bi-person-vcard me-1"></i>ID
+                                            </a>
+                                        <?php endif; ?>
+                                    </div>
                                 </td>
                                 <td class="text-end fw-bold">ETB <?= e(number_format((float) $o['total_amount'], 2)) ?></td>
-                                <td class="text-center"><span class="badge text-bg-<?= e($bColor) ?>"><?= e($bLabel) ?></span></td>
+                                <td class="text-center">
+                                    <span class="badge text-bg-<?= e($bColor) ?>"><?= e($bLabel) ?></span>
+                                    <?php if (!empty($o['customer_ack_at'])): ?>
+                                        <div class="mt-1"><span class="badge text-bg-success-subtle text-success border border-success-subtle"><i class="bi bi-heart-fill text-danger me-1"></i>Thank You</span></div>
+                                    <?php endif; ?>
+                                </td>
                                 <td class="text-end">
                                     <div class="d-inline-flex gap-1 flex-wrap justify-content-end">
                                         <?php if ($canManage && $st === 'pending_verification'): ?>

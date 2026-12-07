@@ -44,6 +44,22 @@ ob_start();
     <span class="badge text-bg-<?= e($bColor) ?> fs-6"><?= e($bLabel) ?></span>
 </div>
 
+<?php if (!empty($order['customer_ack_at'])):
+    $ackRec = match ((string) ($order['customer_ack_recipient'] ?? 'both')) {
+        'admin'   => 'Admin',
+        'manager' => 'Manager',
+        default   => 'Admin & Manager',
+    };
+?>
+    <div class="alert alert-success border-success shadow-sm d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+        <div>
+            <div class="fw-bold"><i class="bi bi-heart-fill text-danger me-1"></i>Customer Delivery Thank-You (Sent to <?= e($ackRec) ?>)</div>
+            <div class="small mt-1">&ldquo;<?= e((string) ($order['customer_ack_message'] ?? '')) ?>&rdquo;</div>
+        </div>
+        <span class="badge text-bg-success"><?= e(ago((string) $order['customer_ack_at'])) ?></span>
+    </div>
+<?php endif; ?>
+
 <div class="row g-3">
     <div class="col-lg-7">
         <div class="card border-0 shadow-sm mb-3">
@@ -191,6 +207,39 @@ ob_start();
                 <?php endif; ?>
             </div>
         </div>
+
+        <?php if (!empty($order['national_id_path'])):
+            $nidUrl   = url('/remote-orders/' . $order['id'] . '/national-id');
+            $nidIsPdf = str_ends_with(strtolower((string) ($order['national_id_path'] ?? '')), '.pdf');
+        ?>
+            <div class="card border-0 shadow-sm mb-3">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center">
+                    <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-person-vcard-fill text-warning me-2"></i>Customer National ID</h2>
+                    <span class="badge text-bg-warning text-dark fw-bold"><?= $nidIsPdf ? 'PDF' : 'Photo' ?></span>
+                </div>
+                <div class="card-body text-center">
+                    <?php if ($nidIsPdf): ?>
+                        <iframe src="<?= e($nidUrl) ?>" title="Customer National ID PDF"
+                                class="w-100 rounded border bg-white mb-2" style="height:260px;"></iframe>
+                        <a href="<?= e($nidUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-danger fw-bold">
+                            <i class="bi bi-box-arrow-up-right me-1"></i>Open Full National ID PDF
+                        </a>
+                    <?php else: ?>
+                        <a href="<?= e($nidUrl) ?>" target="_blank" rel="noopener">
+                            <img src="<?= e($nidUrl) ?>"
+                                 alt="Customer National ID"
+                                 class="img-fluid rounded border shadow-sm mb-2"
+                                 style="max-height:280px;object-fit:contain;">
+                        </a>
+                        <div>
+                            <a href="<?= e($nidUrl) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-outline-success fw-bold">
+                                <i class="bi bi-box-arrow-up-right me-1"></i>Open Full National ID
+                            </a>
+                        </div>
+                    <?php endif; ?>
+                </div>
+            </div>
+        <?php endif; ?>
     </div>
 </div>
 

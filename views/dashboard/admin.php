@@ -210,6 +210,9 @@ ob_start();
 <?php
 $remoteOrders = $summary['remote_orders'] ?? [];
 include __DIR__ . '/partials/remote_orders_list.php';
+
+$thankYous = $summary['customer_thank_yous'] ?? [];
+include __DIR__ . '/partials/customer_thank_yous_list.php';
 ?>
 
 <!-- Operational lists -->

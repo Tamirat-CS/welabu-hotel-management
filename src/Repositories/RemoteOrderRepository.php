@@ -25,17 +25,20 @@ final class RemoteOrderRepository extends Repository
         'customer_lat', 'customer_lng', 'distance_km', 'delivery_zone',
         'payment_method', 'payment_account', 'payment_reference',
         'screenshot_path', 'receipt_mime', 'receipt_data',
+        'national_id_path', 'national_id_mime', 'national_id_data',
         'subtotal', 'delivery_fee', 'total_amount',
         'notes', 'status', 'verified_by', 'verified_at', 'rejection_reason',
+        'customer_ack_recipient', 'customer_ack_message', 'customer_ack_at',
     ];
 
     private const LIST_COLUMNS = 'o.id, o.customer_id, o.order_no, o.customer_name, o.customer_phone, o.customer_email,
         o.service_mode, o.corridor_point, o.delivery_address,
         o.customer_lat, o.customer_lng, o.distance_km, o.delivery_zone,
         o.payment_method, o.payment_account, o.payment_reference,
-        o.screenshot_path, o.receipt_mime,
+        o.screenshot_path, o.receipt_mime, o.national_id_path, o.national_id_mime,
         o.subtotal, o.delivery_fee, o.total_amount,
         o.notes, o.status, o.verified_by, o.verified_at, o.rejection_reason,
+        o.customer_ack_recipient, o.customer_ack_message, o.customer_ack_at,
         o.created_at, o.updated_at';
 
     protected bool $timestamps = false;
@@ -132,6 +135,23 @@ final class RemoteOrderRepository extends Repository
     }
 
     /**
+     * Fetch stored payment receipt or customer National ID binary/base64 payload from the database.
+     *
+     * @return array{path:?string,mime:?string,data:?string}|null
+     */
+    public function findStoredDocument(int $orderId, string $kind): ?array
+    {
+        $cols = $kind === 'national_id'
+            ? 'national_id_path AS path, national_id_mime AS mime, national_id_data AS data'
+            : 'screenshot_path AS path, receipt_mime AS mime, receipt_data AS data';
+
+        return $this->db->fetchOne(
+            "SELECT {$cols} FROM remote_orders WHERE id = ? LIMIT 1",
+            [$orderId]
+        );
+    }
+
+    /**
      * Fetch payment receipt binary/base64 payload stored in the database.
      *
      * @return array{screenshot_path:string,receipt_mime:?string,receipt_data:?string}|null
@@ -145,6 +165,34 @@ final class RemoteOrderRepository extends Repository
               LIMIT 1',
             [$orderId]
         );
+    }
+
+    /**
+     * Recent delivered-service thank-you confirmations addressed to Admin or Manager.
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function recentAcknowledgementsForRole(string $roleCode, int $limit = 10): array
+    {
+        if (!in_array($roleCode, ['admin', 'manager'], true)) {
+            return [];
+        }
+
+        try {
+            $rows = $this->db->fetchAll(
+                "SELECT " . self::LIST_COLUMNS . "
+                   FROM remote_orders o
+                  WHERE o.status = 'delivered'
+                    AND o.customer_ack_at IS NOT NULL
+                    AND o.customer_ack_recipient IN (?, 'both')
+                  ORDER BY o.customer_ack_at DESC, o.id DESC
+                  LIMIT " . max(1, (int) $limit),
+                [$roleCode]
+            );
+            return $this->attachItems($rows);
+        } catch (\Throwable) {
+            return [];
+        }
     }
 
     /**

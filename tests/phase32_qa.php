@@ -84,9 +84,29 @@ check('Catalog has active items >= 6', count($catalog) >= 6);
 
 $firstSvcId = (int) ($catalog[0]['id'] ?? 0);
 $tmpPng     = tempnam(sys_get_temp_dir(), 'ro_png_') . '.png';
+$tmpNidPng  = tempnam(sys_get_temp_dir(), 'ro_nid_') . '.png';
 // Minimal valid 1x1 PNG binary
 $pngBytes = base64_decode('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=');
 file_put_contents($tmpPng, $pngBytes);
+file_put_contents($tmpNidPng, $pngBytes);
+
+$missingNidRes = $orderSvc->submitOrder([
+    'customer_name'     => 'Missing NID Customer',
+    'customer_phone'    => '0930001122',
+    'customer_email'    => 'qa@example.com',
+    'service_mode'      => 'pickup',
+    'payment_method'    => 'cbe',
+    'qty'               => [$firstSvcId => 1],
+], [
+    'payment_screenshot' => [
+        'name'     => 'receipt.png',
+        'type'     => 'image/png',
+        'tmp_name' => $tmpPng,
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => strlen($pngBytes),
+    ],
+]);
+check('Missing National ID upload rejected on remote order', $missingNidRes['ok'] === false);
 
 $submitRes = $orderSvc->submitOrder([
     'customer_name'     => 'QA Test Customer',
@@ -106,8 +126,16 @@ $submitRes = $orderSvc->submitOrder([
         'error'    => UPLOAD_ERR_OK,
         'size'     => strlen($pngBytes),
     ],
+    'national_id_file' => [
+        'name'     => 'national_id.png',
+        'type'     => 'image/png',
+        'tmp_name' => $tmpNidPng,
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => strlen($pngBytes),
+    ],
 ]);
 @unlink($tmpPng);
+@unlink($tmpNidPng);
 
 check('submitOrder succeeded', $submitRes['ok'] === true && !empty($submitRes['order_id']));
 $createdId = (int) ($submitRes['order_id'] ?? 0);
@@ -161,6 +189,52 @@ if ($createdId > 0) {
     $adminId = (int) $db->fetchValue("SELECT id FROM users WHERE username = 'admin' LIMIT 1", [], 1);
     $updRes  = $orderSvc->updateStatus($createdId, 'verified', $adminId);
     check('Staff verified payment status', $updRes['ok'] === true);
+
+    $nidFile = $orderSvc->nationalIdFile($createdId);
+    check('National ID file stored safely on disk', $nidFile !== null && is_file($nidFile['path']));
+    if ($nidFile !== null && is_file($nidFile['path'])) {
+        @unlink($nidFile['path']);
+    }
+    $nidFromDb = $orderSvc->nationalIdFile($createdId);
+    check('National ID streams cleanly from DB when disk file missing',
+        $nidFromDb !== null && ($nidFromDb['mime'] ?? '') === 'image/png' && ($nidFromDb['bytes'] ?? '') === $pngBytes
+    );
+
+    $tyBlocked = $orderSvc->submitDeliveryThankYou($createdId, 'admin', 'Thank you!', null, '0930001122');
+    check('Customer thank-you blocked before order is delivered', $tyBlocked['ok'] === false);
+
+    $delivRes = $orderSvc->updateStatus($createdId, 'delivered', $adminId);
+    check('Staff marked order delivered', $delivRes['ok'] === true);
+
+    $tyAllowed = $orderSvc->submitDeliveryThankYou(
+        $createdId,
+        'both',
+        'Thank you! Your services are met and delivered to me. Thank you!',
+        null,
+        '0930001122'
+    );
+    check('Customer thank-you succeeds after delivery', $tyAllowed['ok'] === true);
+
+    $adminSummaryCheck   = $roleDashTmp->summaryForRole('admin');
+    $managerSummaryCheck = $roleDashTmp->summaryForRole('manager');
+    $hkSummaryCheck      = $roleDashTmp->summaryForRole('housekeeping');
+    $adminHasAck = false;
+    foreach (($adminSummaryCheck['customer_thank_yous'] ?? []) as $ackRow) {
+        if ((int) ($ackRow['id'] ?? 0) === $createdId) {
+            $adminHasAck = true;
+            break;
+        }
+    }
+    $mgrHasAck = false;
+    foreach (($managerSummaryCheck['customer_thank_yous'] ?? []) as $ackRow) {
+        if ((int) ($ackRow['id'] ?? 0) === $createdId) {
+            $mgrHasAck = true;
+            break;
+        }
+    }
+    check('Admin & Manager dashboards receive delivered thank-you (Housekeeping excluded)',
+        $adminHasAck && $mgrHasAck && !isset($hkSummaryCheck['customer_thank_yous'])
+    );
 
     // Clean up created test order
     $db->execute('DELETE FROM remote_orders WHERE id = ?', [$createdId]);
@@ -225,9 +299,11 @@ $badRes = $orderSvc->submitOrder([
 ], []);
 check('Blank email rejected on remote order', $badRes['ok'] === false && in_array('Please enter a valid email address.', $badRes['errors'] ?? [], true));
 
-$tmpPdf   = tempnam(sys_get_temp_dir(), 'ro_pdf_') . '.pdf';
-$pdfBytes = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
+$tmpPdf    = tempnam(sys_get_temp_dir(), 'ro_pdf_') . '.pdf';
+$tmpNidPdf = tempnam(sys_get_temp_dir(), 'ro_nid_pdf_') . '.pdf';
+$pdfBytes  = "%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n";
 file_put_contents($tmpPdf, $pdfBytes);
+file_put_contents($tmpNidPdf, $pdfBytes);
 $pdfRes = $orderSvc->submitOrder([
     'customer_name'     => 'QA PDF Customer',
     'customer_phone'    => '0930002233',
@@ -246,8 +322,16 @@ $pdfRes = $orderSvc->submitOrder([
         'error'    => UPLOAD_ERR_OK,
         'size'     => strlen($pdfBytes),
     ],
+    'national_id_file' => [
+        'name'     => 'national_id.pdf',
+        'type'     => 'application/pdf',
+        'tmp_name' => $tmpNidPdf,
+        'error'    => UPLOAD_ERR_OK,
+        'size'     => strlen($pdfBytes),
+    ],
 ]);
 @unlink($tmpPdf);
+@unlink($tmpNidPdf);
 check('PDF receipt order succeeded', $pdfRes['ok'] === true && !empty($pdfRes['order_id']));
 $pdfOrderId = (int) ($pdfRes['order_id'] ?? 0);
 if ($pdfOrderId > 0) {
@@ -255,6 +339,11 @@ if ($pdfOrderId > 0) {
     check('PDF receipt MIME resolved as application/pdf', $pdfShot !== null && ($pdfShot['mime'] ?? '') === 'application/pdf' && is_file($pdfShot['path']));
     if ($pdfShot !== null && is_file($pdfShot['path'])) {
         @unlink($pdfShot['path']);
+    }
+    $pdfNid = $orderSvc->nationalIdFile($pdfOrderId);
+    check('PDF National ID MIME resolved as application/pdf', $pdfNid !== null && ($pdfNid['mime'] ?? '') === 'application/pdf' && is_file($pdfNid['path']));
+    if ($pdfNid !== null && is_file($pdfNid['path'])) {
+        @unlink($pdfNid['path']);
     }
     $db->execute('DELETE FROM remote_orders WHERE id = ?', [$pdfOrderId]);
 }
@@ -356,6 +445,7 @@ $am = require BASE_PATH . '/translations/am.php';
 $om = require BASE_PATH . '/translations/om.php';
 $newKeys = [
     'nav.remote_orders', 'orders.portal_title', 'orders.place_order',
+    'orders.upload_national_id', 'orders.thank_you_send', 'orders.thank_you_only_delivered',
     'settings.otp_location_section', 'profile.saved',
     'auth.quick_select_account', 'customer.register_title', 'customer.dashboard_title',
     'otp.confirm_password_short',
