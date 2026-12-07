@@ -125,12 +125,16 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
 </head>
 <body class="<?= e($bodyClass) ?>">
 
+<?php require BASE_PATH . '/views/partials/window_titlebar.php'; ?>
+
 <div class="app-shell">
 
     <aside class="app-sidebar" id="appSidebar">
 
         <div class="app-sidebar-brand">
-            <div class="brand-mark-sm"><?= e($appMonogram) ?></div>
+            <div class="brand-mark-sm" aria-label="Welabu Motel Logo WM">
+                <?php $wmSize = 26; require BASE_PATH . '/views/partials/wm_logo.php'; ?>
+            </div>
             <div class="brand-text">
                 <div class="brand-name"><?= e($appName) ?></div>
                 <div class="brand-sub"><?= e(t('app.footer')) ?></div>

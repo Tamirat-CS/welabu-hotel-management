@@ -16,8 +16,8 @@ $listTitle  = $listTitle ?? t('dashboard.today_departures');
 <div class="card border-0 shadow-sm h-100">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h6 text-uppercase text-muted mb-0">
-                <i class="bi bi-box-arrow-right me-1"></i>
+            <h3 class="h6 text-uppercase text-dark fw-bold mb-0">
+                <i class="bi bi-box-arrow-right text-danger me-1"></i>
                 <?= e($listTitle) ?>
             </h3>
             <span class="badge text-bg-danger rounded-pill"><?= count($departures) ?></span>

@@ -36,7 +36,9 @@ ob_start();
     <div class="login-card">
 
         <div class="login-brand">
-            <div class="brand-mark-lg" aria-hidden="true"><?= e(hotel_initials($appName)) ?></div>
+            <div class="brand-mark-lg" aria-label="Welabu Motel Logo WM">
+                <?php $wmSize = 40; require BASE_PATH . '/views/partials/wm_logo.php'; ?>
+            </div>
             <div class="login-brand-text">
                 <div class="login-brand-name"><?= e($appName) ?></div>
                 <div class="login-brand-sub"><?= e(t('app.tagline')) ?></div>
@@ -95,16 +97,9 @@ ob_start();
                             $rLbl  = (string) ($rt['label'] ?? ucfirst($rCode));
                             $rUser = (string) ($rt['username'] ?? '');
                         ?>
-                            <option value="<?= e($rUser) ?>"
-                                    data-role="<?= e($rCode) ?>"
-                                    data-role-label="<?= e($rLbl) ?>"
-                                    <?= $oldUsername === $rUser ? 'selected' : '' ?>>
-                                <?= e($rLbl) ?>
-                            </option>
+                            <option value="<?= e($rUser) ?>" data-role="<?= e($rCode) ?>" data-role-label="<?= e($rLbl) ?>" <?= $oldUsername === $rUser ? 'selected' : '' ?>><?= e($rLbl) ?></option>
                         <?php endforeach; ?>
-                        <option value="__register_customer__" data-role="customer">
-                            + <?= e(t('customer.register_btn_short')) ?>...
-                        </option>
+                        <option value="__register_customer__" data-role="customer">+ <?= e(t('customer.register_btn_short')) ?>...</option>
                     </select>
                 </div>
                 <div id="reactLoginRoleMount" class="mt-2"></div>
@@ -157,24 +152,24 @@ ob_start();
                 </div>
             </div>
 
-            <div class="d-flex justify-content-between align-items-center mb-4">
-                <div class="form-check">
+            <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-3">
+                <div class="form-check mb-0">
                     <input
                         class="form-check-input"
                         type="checkbox"
                         id="remember_username"
                         name="remember_username"
                         value="1">
-                    <label class="form-check-label small" for="remember_username">
+                    <label class="form-check-label small fw-bold text-dark" for="remember_username">
                         <?= e(t('auth.remember_me')) ?>
                     </label>
                 </div>
-                <a href="<?= e(url('/forgot-password')) ?>" class="small text-decoration-none link-secondary">
-                    <i class="bi bi-key me-1"></i><?= e(t('auth.forgot_password')) ?>
+                <a href="<?= e(url('/forgot-password')) ?>" class="btn btn-sm btn-outline-success fw-bold px-3">
+                    <i class="bi bi-key-fill me-1"></i><?= e(t('auth.forgot_password')) ?>
                 </a>
             </div>
 
-            <button type="submit" class="btn btn-login w-100" id="loginSubmitBtn">
+            <button type="submit" class="btn btn-login w-100 fw-bold" id="loginSubmitBtn">
                 <i class="bi bi-box-arrow-in-right btn-icon"></i>
                 <span class="btn-spinner" aria-hidden="true"></span>
                 <span><?= e(t('auth.login_button')) ?></span>
@@ -183,21 +178,21 @@ ob_start();
         </form>
 
         <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
-            <div class="small fw-semibold text-dark mb-1">
+            <div class="small fw-bold text-dark mb-1">
                 <i class="bi bi-geo-alt-fill text-success me-1"></i>
                 <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
             </div>
-            <div class="text-muted mb-2" style="font-size:.78rem;">
+            <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
                 <?= e(t('orders.login_promo')) ?>
             </div>
             <div class="d-flex gap-2 justify-content-center flex-wrap">
-                <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-semibold">
+                <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
                     <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
                 </a>
-                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-outline-success fw-semibold">
-                    <i class="bi bi-bag-heart me-1"></i><?= e(t('orders.order_now_btn')) ?>
+                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
+                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
                 </a>
-                <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-outline-secondary">
+                <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
                     <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
                 </a>
             </div>
@@ -206,7 +201,7 @@ ob_start();
         <div class="login-footer">
 
             <div class="dropdown">
-                <button class="btn btn-sm btn-link text-decoration-none dropdown-toggle"
+                <button class="btn btn-sm btn-outline-success fw-bold dropdown-toggle"
                         type="button" data-bs-toggle="dropdown" aria-expanded="false">
                     <i class="bi bi-translate me-1"></i>
                     <?= e((string) ($currentMeta['flag'] ?? '')) ?>
@@ -215,7 +210,7 @@ ob_start();
                 <ul class="dropdown-menu">
                     <?php foreach ($languages as $code => $meta): ?>
                         <li>
-                            <a class="dropdown-item <?= $code === $currentLang ? 'active' : '' ?>"
+                            <a class="dropdown-item fw-semibold <?= $code === $currentLang ? 'active' : '' ?>"
                                href="<?= e(url('/language/switch?to=' . $code)) ?>">
                                 <?= e((string) $meta['flag']) ?>
                                 <?= e((string) $meta['native_name']) ?>
@@ -225,7 +220,7 @@ ob_start();
                 </ul>
             </div>
 
-            <div class="text-muted small">
+            <div class="text-dark fw-semibold small">
                 &copy; <?= date('Y') ?> <?= e($appName) ?>
             </div>
 

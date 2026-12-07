@@ -14,8 +14,8 @@ $pending = $pending ?? [];
 <div class="card border-0 shadow-sm h-100">
     <div class="card-body">
         <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h6 text-uppercase text-muted mb-0">
-                <i class="bi bi-hourglass-split me-1"></i>
+            <h3 class="h6 text-uppercase text-dark fw-bold mb-0">
+                <i class="bi bi-hourglass-split text-warning me-1"></i>
                 <?= e(t('dashboard.pending_reservations')) ?>
             </h3>
             <span class="badge text-bg-warning rounded-pill"><?= count($pending) ?></span>
@@ -47,8 +47,8 @@ $pending = $pending ?? [];
                         <div class="small text-end">
                             <div class="fw-semibold"><?= e((string) $p['check_in_date']) ?></div>
                             <div class="text-muted mb-1"><?= e(number_format((float) $p['total_amount'], 2)) ?> ETB</div>
-                            <a class="btn btn-xs btn-outline-warning py-0 px-2 small" href="<?= e(url('/reservations/' . (int) $p['id'])) ?>">
-                                <?= e(t('common.view')) ?>
+                            <a class="btn btn-xs btn-warning text-dark fw-bold" href="<?= e(url('/reservations/' . (int) $p['id'])) ?>">
+                                <i class="bi bi-eye-fill me-1"></i><?= e(t('common.view')) ?>
                             </a>
                         </div>
                     </li>

@@ -9,7 +9,9 @@ ob_start();
 ?>
 <div class="login-page">
     <div class="login-card text-center">
-        <div class="brand-mark-lg mx-auto mb-3" aria-hidden="true">WH</div>
+        <div class="brand-mark-lg mx-auto mb-3" aria-label="Welabu Motel Logo WM">
+            <?php $wmSize = 40; require BASE_PATH . '/views/partials/wm_logo.php'; ?>
+        </div>
         <h1 class="login-title mb-2">You Are Offline</h1>
         <p class="text-muted small mb-4">
             Welabu Motel App cannot reach the server right now. Check your mobile data or Wi-Fi connection and tap Retry.

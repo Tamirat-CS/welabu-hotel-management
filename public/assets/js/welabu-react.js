@@ -57,9 +57,34 @@
         },
     };
 
+    function WmInlineSvg(size) {
+        return e(
+            'svg',
+            { viewBox: '0 0 64 64', width: size || 22, height: size || 22, 'aria-hidden': 'true' },
+            e('polygon', { points: '27,13 32,7 37,13 35,16 29,16', fill: '#fde047' }),
+            e('path', {
+                d: 'M10 21 L16 44 L22 29 L28 44 L34 21',
+                fill: 'none',
+                stroke: '#ffffff',
+                strokeWidth: '5.2',
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+            }),
+            e('path', {
+                d: 'M33 44 L33 21 L43.5 35 L54 21 L54 44',
+                fill: 'none',
+                stroke: '#facc15',
+                strokeWidth: '5.2',
+                strokeLinecap: 'round',
+                strokeLinejoin: 'round',
+            })
+        );
+    }
+
     function LoginRolePreview() {
         const selectEl = document.getElementById('loginAccountSelect');
         const userInput = document.getElementById('username');
+        const pwInput = document.getElementById('password');
         const [selectedRole, setSelectedRole] = useState('');
         const [selectedUsername, setSelectedUsername] = useState('');
 
@@ -92,38 +117,78 @@
             };
         }, [selectEl, userInput, readSelection]);
 
+        const pickRole = function (roleKey) {
+            if (!selectEl) return;
+            for (let i = 0; i < selectEl.options.length; i++) {
+                const o = selectEl.options[i];
+                if (o.getAttribute('data-role') === roleKey && o.value && o.value !== '__register_customer__') {
+                    selectEl.value = o.value;
+                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
+                    if (pwInput) pwInput.focus();
+                    break;
+                }
+            }
+        };
+
+        const quickButtons = e(
+            'div',
+            { className: 'wb-role-btn-grid' },
+            Object.keys(ROLE_META).map(function (rk) {
+                const m = ROLE_META[rk];
+                const isActive = selectedRole === rk;
+                return e(
+                    'button',
+                    {
+                        key: rk,
+                        type: 'button',
+                        className: 'wb-role-quick-btn' + (isActive ? ' is-active' : ''),
+                        style: isActive ? { backgroundColor: m.badgeBg, color: m.badgeFg, borderColor: m.badgeBg } : null,
+                        onClick: function () { pickRole(rk); },
+                    },
+                    e('i', { className: 'bi ' + m.icon + ' me-1' }),
+                    m.title
+                );
+            })
+        );
+
         if (!selectedRole || !ROLE_META[selectedRole]) {
             return e(
                 'div',
-                { className: 'wb-react-role-hint' },
-                e('i', { className: 'bi bi-person-check text-success me-2' }),
-                e('span', null, 'Select your role above to sign in directly to your workspace.')
+                { className: 'wb-react-role-wrap' },
+                quickButtons,
+                e(
+                    'div',
+                    { className: 'wb-react-role-hint mt-2' },
+                    e('i', { className: 'bi bi-person-check-fill text-success me-2' }),
+                    e('span', { className: 'fw-semibold' }, 'Choose a role from the dropdown or tap a role button above.')
+                )
             );
         }
 
         const meta = ROLE_META[selectedRole];
         return e(
             'div',
-            { className: 'wb-react-role-card', role: 'status', 'aria-live': 'polite' },
+            { className: 'wb-react-role-wrap' },
+            quickButtons,
             e(
                 'div',
-                { className: 'wb-react-role-top' },
+                { className: 'wb-react-role-card mt-2', role: 'status', 'aria-live': 'polite' },
                 e(
-                    'span',
-                    {
-                        className: 'wb-react-role-pill',
-                        style: { backgroundColor: meta.badgeBg, color: meta.badgeFg },
-                    },
-                    e('i', { className: 'bi ' + meta.icon + ' me-1' }),
-                    meta.title
+                    'div',
+                    { className: 'wb-react-role-top' },
+                    e(
+                        'span',
+                        {
+                            className: 'wb-react-role-pill',
+                            style: { backgroundColor: meta.badgeBg, color: meta.badgeFg },
+                        },
+                        e('i', { className: 'bi ' + meta.icon + ' me-1' }),
+                        meta.title
+                    ),
+                    e('code', { className: 'wb-react-role-user fw-bold' }, '@' + selectedUsername)
                 ),
-                e(
-                    'code',
-                    { className: 'wb-react-role-user' },
-                    '@' + selectedUsername
-                )
-            ),
-            e('div', { className: 'wb-react-role-desc' }, meta.scope)
+                e('div', { className: 'wb-react-role-desc fw-semibold' }, meta.scope)
+            )
         );
     }
 
@@ -171,7 +236,7 @@
             e(
                 'div',
                 { className: 'wb-react-appbar-left' },
-                e('span', { className: 'wb-react-appbar-logo', 'aria-hidden': 'true' }, 'WH'),
+                e('span', { className: 'wb-react-appbar-logo', 'aria-hidden': 'true' }, WmInlineSvg(22)),
                 e(
                     'div',
                     null,
@@ -180,7 +245,7 @@
                         'div',
                         { className: 'wb-react-appbar-sub' },
                         e('span', { className: 'wb-dot ' + (dbReady ? 'is-online' : 'is-offline') }),
-                        dbReady ? 'Cloud Sync Active' : 'Offline Mode'
+                        dbReady ? 'Cloud Sync Live' : 'Offline Mode'
                     )
                 )
             ),
@@ -189,7 +254,7 @@
                 { className: 'wb-react-appbar-metrics' },
                 e('span', { className: 'wb-metric-chip is-warn' }, metrics.pending + ' Pending'),
                 e('span', { className: 'wb-metric-chip is-info' }, metrics.active_delivery + ' Active'),
-                e('span', { className: 'wb-metric-chip is-ok' }, metrics.delivered + ' Done')
+                e('span', { className: 'wb-metric-chip is-ok' }, metrics.delivered + ' Delivered')
             ),
             e(
                 'div',
@@ -197,26 +262,35 @@
                 portal === 'customer'
                     ? e(
                         'a',
-                        { href: base + '/order', className: 'btn btn-sm btn-success fw-semibold' },
+                        { href: base + '/order', className: 'btn btn-sm btn-success fw-bold' },
                         e('i', { className: 'bi bi-bag-plus-fill me-1' }),
                         'Order Now'
                     )
-                    : (canViewOrders && e(
-                        'a',
-                        { href: base + '/remote-orders', className: 'btn btn-sm btn-success fw-semibold' },
-                        e('i', { className: 'bi bi-bag-heart-fill me-1' }),
-                        'Orders' + (metrics && metrics.pending > 0 ? ' (' + metrics.pending + ')' : '')
-                    )),
+                    : [
+                        e(
+                            'a',
+                            { key: 'dash', href: base + '/dashboard', className: 'btn btn-sm btn-outline-success fw-bold' },
+                            e('i', { className: 'bi bi-speedometer2 me-1' }),
+                            'Dashboard'
+                        ),
+                        canViewOrders && e(
+                            'a',
+                            { key: 'ord', href: base + '/remote-orders', className: 'btn btn-sm btn-success fw-bold' },
+                            e('i', { className: 'bi bi-bag-heart-fill me-1' }),
+                            'Orders' + (metrics && metrics.pending > 0 ? ' (' + metrics.pending + ')' : '')
+                        ),
+                    ],
                 e(
                     'button',
                     {
                         type: 'button',
-                        className: 'btn btn-sm btn-outline-secondary',
+                        className: 'btn btn-sm btn-warning text-dark fw-bold',
                         onClick: fetchLive,
                         disabled: refreshing,
                         title: 'Sync Live App Data',
                     },
-                    e('i', { className: 'bi ' + (refreshing ? 'bi-hourglass-split' : 'bi-arrow-repeat') })
+                    e('i', { className: 'bi ' + (refreshing ? 'bi-hourglass-split' : 'bi-arrow-repeat') + ' me-1' }),
+                    'Sync'
                 )
             )
         );

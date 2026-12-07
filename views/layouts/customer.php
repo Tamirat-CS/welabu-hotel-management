@@ -45,10 +45,12 @@ $currentLang = Translator::current();
 </head>
 <body class="page-customer-portal">
 
+<?php require BASE_PATH . '/views/partials/window_titlebar.php'; ?>
+
 <nav class="customer-topbar">
     <div class="container-xl d-flex align-items-center justify-content-between flex-wrap gap-2 py-2">
         <a href="<?= e(url('/customer/dashboard')) ?>" class="d-flex align-items-center gap-2 text-decoration-none text-white">
-            <span class="brand-mark-sm"><?= e($appMonogram) ?></span>
+            <span class="brand-mark-sm"><?php $wmSize = 26; require BASE_PATH . '/views/partials/wm_logo.php'; ?></span>
             <div>
                 <div class="fw-bold" style="line-height:1.15;"><?= e($appName) ?></div>
                 <div class="small" style="color:#d1fae5;font-size:.72rem;">

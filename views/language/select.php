@@ -26,7 +26,9 @@ ob_start();
 
 <div class="card-elevated">
 
-    <div class="brand-mark" aria-hidden="true"><?= e(hotel_initials()) ?></div>
+    <div class="brand-mark" aria-label="Welabu Motel Logo WM">
+        <?php $wmSize = 36; require BASE_PATH . '/views/partials/wm_logo.php'; ?>
+    </div>
     <div class="text-center small fw-semibold text-muted mb-2">
         <?= e((string) setting('hotel.name', config('app.name', 'Welabu Motel'))) ?>
     </div>

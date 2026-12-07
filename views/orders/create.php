@@ -53,7 +53,7 @@ ob_start();
         <div class="d-flex justify-content-between align-items-start flex-wrap gap-3">
             <div>
                 <div class="d-flex align-items-center gap-2 mb-2">
-                    <span class="brand-mark-sm"><?= e(hotel_initials($appName)) ?></span>
+                    <span class="brand-mark-sm"><?php $wmSize = 24; require BASE_PATH . '/views/partials/wm_logo.php'; ?></span>
                     <span class="badge bg-warning text-dark fw-semibold">
                         <i class="bi bi-geo-alt-fill me-1"></i><?= e($hotelCity) ?> &middot; Asgori &harr; Waliso Corridor
                     </span>
@@ -291,8 +291,8 @@ ob_start();
                                             <div class="small text-muted"><?= e($appName) ?></div>
                                         </div>
                                     </label>
-                                    <button type="button" class="btn btn-sm btn-outline-success copy-acct-btn" data-copy="<?= e($accounts['cbe']) ?>">
-                                        <i class="bi bi-clipboard"></i> Copy
+                                    <button type="button" class="btn btn-sm btn-outline-success copy-acct-btn flex-shrink-0 text-nowrap" data-copy="<?= e($accounts['cbe']) ?>">
+                                        <i class="bi bi-clipboard me-1"></i>Copy
                                     </button>
                                 </div>
                             </div>
@@ -307,8 +307,8 @@ ob_start();
                                             <div class="small text-muted"><?= e($appName) ?></div>
                                         </div>
                                     </label>
-                                    <button type="button" class="btn btn-sm btn-outline-success copy-acct-btn" data-copy="<?= e($accounts['telebirr']) ?>">
-                                        <i class="bi bi-clipboard"></i> Copy
+                                    <button type="button" class="btn btn-sm btn-outline-success copy-acct-btn flex-shrink-0 text-nowrap" data-copy="<?= e($accounts['telebirr']) ?>">
+                                        <i class="bi bi-clipboard me-1"></i>Copy
                                     </button>
                                 </div>
                             </div>

@@ -23,7 +23,9 @@ ob_start();
     <div class="login-card" style="max-width:440px">
 
         <div class="login-brand">
-            <div class="brand-mark-lg" aria-hidden="true"><?= e(hotel_initials($appName)) ?></div>
+            <div class="brand-mark-lg" aria-label="Welabu Motel Logo WM">
+                <?php $wmSize = 40; require BASE_PATH . '/views/partials/wm_logo.php'; ?>
+            </div>
             <div class="login-brand-text">
                 <div class="login-brand-name"><?= e($appName) ?></div>
                 <div class="login-brand-sub"><?= e(t('auth.otp.title')) ?></div>

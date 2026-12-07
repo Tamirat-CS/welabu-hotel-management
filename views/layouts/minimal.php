@@ -69,6 +69,8 @@ $content   = $content ?? '';
 </head>
 <body class="<?= e($bodyClass) ?>">
 
+    <?php require BASE_PATH . '/views/partials/window_titlebar.php'; ?>
+
     <!-- Ethiopian flag stripe -->
     <div class="flag-stripe" aria-hidden="true"></div>
 

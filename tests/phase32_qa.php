@@ -49,7 +49,7 @@ echo "=== Phase 32 QA — Welabu Hotel (Tulu Bolo) & Remote Ordering ===\n\n";
 // 1. Hotel identity & location
 echo "1. Welabu Motel Tulu Bolo settings & service_config\n";
 check("hotel.name = 'Welabu Motel'", setting('hotel.name') === 'Welabu Motel');
-check("hotel_initials('Welabu Motel') = 'WH'", hotel_initials('Welabu Motel') === 'WH');
+check("hotel_initials('Welabu Motel') = 'WM'", hotel_initials('Welabu Motel') === 'WM');
 check("hotel.city = 'Tulu Bolo'", setting('hotel.city') === 'Tulu Bolo');
 check("CBE account = '1000371325836'", service_config('payment.cbe_account') === '1000371325836');
 check("Telebirr number = '0930909214'", service_config('payment.telebirr_number') === '0930909214');

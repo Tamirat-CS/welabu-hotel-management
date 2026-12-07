@@ -145,7 +145,7 @@ try {
             'start_url'        => url('/login'),
             'scope'            => rtrim(url('/'), '/') . '/',
             'display'          => 'standalone',
-            'display_override' => ['window-controls-overlay', 'standalone'],
+            'display_override' => ['standalone', 'minimal-ui'],
             'orientation'      => 'any',
             'background_color' => '#063d20',
             'theme_color'      => '#0b6e3a',
@@ -185,7 +185,7 @@ try {
         header('Content-Type: application/javascript; charset=utf-8');
         header('Service-Worker-Allowed: ' . $scopePath);
         header('Cache-Control: no-cache');
-        echo "const CACHE_NAME = 'welabu-motel-v2';\n";
+        echo "const CACHE_NAME = 'welabu-motel-v3';\n";
         echo 'const PRECACHE_URLS = ' . json_encode($precache, JSON_UNESCAPED_SLASHES) . ";\n";
         echo 'const OFFLINE_URL = ' . json_encode($offlineUrl, JSON_UNESCAPED_SLASHES) . ";\n";
         echo <<<'JS'
@@ -3192,7 +3192,7 @@ JS;
     // ---------------------------------------------------------
 
     // GET /order — public online remote ordering portal
-    if ($method === 'GET' && $path === '/order') {
+    if ($method === 'GET' && ($path === '/order' || $path === '/order-now')) {
         $loggedCustomer = null;
         $catalog        = [];
         $accounts       = ['cbe' => '1000371325836', 'telebirr' => '0930909214'];
