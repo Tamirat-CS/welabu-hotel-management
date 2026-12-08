@@ -14,14 +14,18 @@ declare(strict_types=1);
 
 use App\Core\Translator;
 
-$appName   = (string) setting('hotel.name', config('app.name', 'Hotel Management System'));
-$pageTitle = t('auth.login_title');
+$appName    = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
+$portalSpec = is_array($portalSpec ?? null) ? $portalSpec : null;
+$loginAction = (string) ($loginAction ?? '/login');
+$portalTitle = $portalSpec !== null
+    ? ((string) $portalSpec['label'] . ' Portal — ' . t('auth.login_title'))
+    : t('auth.login_title');
+$pageTitle = $portalTitle;
 
 $hadError  = has_flash('error') || has_flash('warning');
 
 // Old username (kept on error)
 $oldUsername = (string) old('username', '');
-$roleTakers  = $roleTakers ?? [];
 
 // Language metadata
 $currentLang  = Translator::current();
@@ -47,7 +51,25 @@ ob_start();
 
         <hr class="login-divider">
 
-        <h1 class="login-title" id="loginHeading" data-default-title="<?= e(t('auth.login_title')) ?>"><?= e(t('auth.login_title')) ?></h1>
+        <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
+            <?php if ($portalSpec !== null): ?>
+                <span class="badge text-bg-<?= e((string) $portalSpec['badge']) ?> fs-6 px-3 py-2">
+                    <i class="bi <?= e((string) $portalSpec['icon']) ?> me-1"></i>
+                    <?= e((string) $portalSpec['label']) ?> Portal
+                </span>
+            <?php else: ?>
+                <span class="badge role-badge-customer px-3 py-2">
+                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('auth.customer_portal_badge')) ?>
+                </span>
+            <?php endif; ?>
+            <span class="badge text-bg-light border text-dark fw-semibold">
+                <i class="bi bi-lock-fill text-success me-1"></i><?= e(t('auth.private_credentials')) ?>
+            </span>
+        </div>
+
+        <h1 class="login-title" id="loginHeading">
+            <?= e($portalSpec !== null ? ($portalSpec['label'] . ' Sign In') : t('auth.login_title')) ?>
+        </h1>
 
         <?php if (has_flash('error')): ?>
             <div class="alert alert-danger d-flex align-items-start" role="alert">
@@ -77,34 +99,9 @@ ob_start();
             </div>
         <?php endif; ?>
 
-        <form method="post" action="<?= e(url('/login')) ?>" novalidate autocomplete="on">
+        <form method="post" action="<?= e(url($loginAction)) ?>" novalidate autocomplete="on">
 
             <?= csrf_field() ?>
-
-            <div class="mb-3">
-                <div class="d-flex justify-content-between align-items-center mb-1">
-                    <label for="loginAccountSelect" class="form-label mb-0">
-                        <i class="bi bi-shield-lock-fill text-success me-1"></i><?= e(t('auth.quick_select_account')) ?>
-                    </label>
-                    <span id="selectedRoleBadge" class="badge d-none"></span>
-                </div>
-                <div class="input-group">
-                    <span class="input-group-text"><i class="bi bi-person-lines-fill"></i></span>
-                    <select id="loginAccountSelect" name="selected_role" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>" required>
-                        <option value=""><?= e(t('auth.quick_select_placeholder')) ?></option>
-                        <?php
-                        $oldRole = strtolower((string) old('selected_role', ''));
-                        foreach ($roleTakers as $rt):
-                            $rCode = (string) ($rt['role_code'] ?? '');
-                            $rLbl  = (string) ($rt['label'] ?? ucfirst($rCode));
-                        ?>
-                            <option value="<?= e($rCode) ?>" data-role="<?= e($rCode) ?>" data-role-label="<?= e($rLbl) ?>" <?= $oldRole === $rCode ? 'selected' : '' ?>><?= e($rLbl) ?></option>
-                        <?php endforeach; ?>
-                        <option value="__register_customer__" data-role="customer">+ <?= e(t('customer.register_btn_short')) ?>...</option>
-                    </select>
-                </div>
-                <div id="reactLoginRoleMount" class="mt-2"></div>
-            </div>
 
             <div class="mb-3">
                 <label for="username" class="form-label">
@@ -178,29 +175,41 @@ ob_start();
 
         </form>
 
-        <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
-            <div class="small fw-bold text-dark mb-1">
-                <i class="bi bi-geo-alt-fill text-success me-1"></i>
-                <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+        <?php if ($portalSpec === null): ?>
+            <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
+                <div class="small fw-bold text-dark mb-1">
+                    <i class="bi bi-geo-alt-fill text-success me-1"></i>
+                    <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
+                </div>
+                <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
+                    <?= e(t('orders.login_promo')) ?>
+                </div>
+                <div class="d-flex gap-2 justify-content-center flex-wrap">
+                    <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
+                        <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                    </a>
+                    <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
+                        <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
+                    </a>
+                    <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
+                        <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
+                    </a>
+                    <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
+                        <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
+                    </a>
+                </div>
             </div>
-            <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
-                <?= e(t('orders.login_promo')) ?>
-            </div>
-            <div class="d-flex gap-2 justify-content-center flex-wrap">
-                <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
-                    <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
-                </a>
-                <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
-                    <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
-                </a>
-                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
-                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
-                </a>
-                <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
-                    <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
+        <?php else: ?>
+            <div class="mt-3 p-2 rounded-3 border bg-light-subtle d-flex justify-content-between align-items-center flex-wrap gap-2">
+                <span class="small text-muted fw-semibold">
+                    <i class="bi bi-shield-check text-success me-1"></i>
+                    <?= e((string) $portalSpec['label']) ?> portal &middot; isolated credentials required
+                </span>
+                <a href="<?= e(url('/login')) ?>" class="btn btn-xs btn-outline-secondary fw-bold">
+                    <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
                 </a>
             </div>
-        </div>
+        <?php endif; ?>
 
         <div class="login-footer">
 
@@ -285,63 +294,6 @@ function togglePassword(inputId, buttonEl) {
             }
         });
     }
-})();
-
-(function () {
-    var sel   = document.getElementById('loginAccountSelect');
-    var input = document.getElementById('username');
-    var pw    = document.getElementById('password');
-    var badge = document.getElementById('selectedRoleBadge');
-    if (!sel || !input) return;
-
-    var roleBadgeClass = {
-        admin: 'badge text-bg-danger',
-        manager: 'badge text-bg-primary',
-        accountant: 'badge text-bg-warning text-dark',
-        receptionist: 'badge text-bg-info text-dark',
-        housekeeping: 'badge text-bg-success',
-        customer: 'badge role-badge-customer'
-    };
-
-    function updateBadge() {
-        var heading = document.getElementById('loginHeading');
-        var opt = sel.options[sel.selectedIndex];
-        var role = opt ? (opt.getAttribute('data-role') || '') : '';
-        var label = opt ? (opt.getAttribute('data-role-label') || '') : '';
-        if (!sel.value || sel.value === '__register_customer__' || !label) {
-            if (badge) {
-                badge.className = 'badge d-none';
-                badge.textContent = '';
-            }
-            if (heading) {
-                heading.textContent = heading.getAttribute('data-default-title') || '';
-            }
-            return;
-        }
-        if (badge) {
-            badge.className = roleBadgeClass[role] || 'badge text-bg-secondary';
-            badge.textContent = label;
-        }
-        if (heading) {
-            heading.textContent = label + ' Sign In';
-        }
-    }
-
-    sel.addEventListener('change', function () {
-        if (sel.value === '__register_customer__') {
-            window.location.href = <?= json_encode(url('/register'), JSON_UNESCAPED_SLASHES) ?>;
-            return;
-        }
-        updateBadge();
-        if (sel.value !== '') {
-            input.value = '';
-            if (pw) pw.value = '';
-            input.classList.remove('is-invalid');
-            input.focus();
-        }
-    });
-
-    updateBadge();
 })();
 </script>
 

@@ -372,12 +372,24 @@ if ($newCustId > 0) {
     check('Customer login succeeds with username', $loginOk['ok'] === true);
 
     $updProf = $custAuth->updateProfile($newCustId, [
+        'username'       => $testUser . '_v2',
         'full_name'      => 'QA Customer Updated',
         'email'          => $testMail,
         'phone'          => '0930005577',
         'preferred_lang' => 'am',
     ]);
-    check('Customer updateProfile succeeds', $updProf['ok'] === true);
+    check('Customer updateProfile succeeds with username change', $updProf['ok'] === true);
+    $dupStaffUser = $custAuth->updateProfile($newCustId, [
+        'username'       => 'admin',
+        'full_name'      => 'QA Customer Updated',
+        'email'          => $testMail,
+        'phone'          => '0930005577',
+        'preferred_lang' => 'am',
+    ]);
+    check('Customer updateProfile rejects collision with staff username', $dupStaffUser['ok'] === false);
+    $custOptsBeforeDel = array_column($custRepo->listActiveLoginAccounts(), 'username');
+    check('Updated customer username reflected cleanly', in_array($testUser . '_v2', $custOptsBeforeDel, true));
+    $testUser = $testUser . '_v2';
 
     $otpReq = $custAuth->requestPasswordResetOtp($testMail, '127.0.0.1');
     check('Customer OTP request succeeded', $otpReq['ok'] === true && $otpReq['dispatched'] === true);
@@ -446,7 +458,10 @@ $om = require BASE_PATH . '/translations/om.php';
 $newKeys = [
     'nav.remote_orders', 'orders.portal_title', 'orders.place_order',
     'orders.upload_national_id', 'orders.thank_you_send', 'orders.thank_you_only_delivered',
-    'orders.registration_required', 'auth.role_mismatch', 'auth.role_required', 'services.browse_btn', 'services.add_new',
+    'orders.registration_required', 'auth.role_mismatch', 'auth.role_required',
+    'auth.customer_portal_badge', 'auth.private_credentials',
+    'profile.username_invalid', 'profile.username_taken', 'profile.full_name_invalid',
+    'services.browse_btn', 'services.add_new',
     'settings.otp_location_section', 'profile.saved',
     'auth.quick_select_account', 'customer.register_title', 'customer.dashboard_title',
     'otp.confirm_password_short',

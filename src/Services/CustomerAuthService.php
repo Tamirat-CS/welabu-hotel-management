@@ -183,7 +183,13 @@ final class CustomerAuthService
      */
     public function updateProfile(int $customerId, array $input): array
     {
+        $existing = $this->customers->findById($customerId);
+        if ($existing === null) {
+            return ['ok' => false, 'errors' => ['Customer account not found.']];
+        }
+
         $fullName = trim((string) ($input['full_name'] ?? ''));
+        $username = trim((string) ($input['username'] ?? ($existing['username'] ?? '')));
         $email    = strtolower(trim((string) ($input['email'] ?? '')));
         $phone    = trim((string) ($input['phone'] ?? ''));
         $lang     = trim((string) ($input['preferred_lang'] ?? 'en'));
@@ -191,6 +197,11 @@ final class CustomerAuthService
         $errors = [];
         if ($fullName === '' || mb_strlen($fullName) > 120) {
             $errors[] = 'Full name is required (max 120 characters).';
+        }
+        if ($username === '' || mb_strlen($username) < 3 || mb_strlen($username) > 50 || !preg_match('/^[A-Za-z0-9_.-]+$/', $username)) {
+            $errors[] = 'Username must be 3–50 characters (letters, numbers, _, ., -).';
+        } elseif ($this->customers->usernameExists($username, $customerId) || $this->staffUsers->usernameExists($username)) {
+            $errors[] = 'That username is already taken by another account.';
         }
         if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || mb_strlen($email) > 120) {
             $errors[] = 'Please enter a valid email address.';
@@ -209,6 +220,7 @@ final class CustomerAuthService
         }
 
         $this->customers->update($customerId, [
+            'username'       => $username,
             'full_name'      => $fullName,
             'email'          => $email,
             'phone'          => $phone,

@@ -303,17 +303,75 @@ JS;
     // 10a. Auth routes
     // ---------------------------------------------------------
 
+    $rolePortalMap = [
+        '/admin/login'        => ['role' => 'admin',        'label' => 'Admin',        'icon' => 'bi-shield-lock-fill',  'badge' => 'danger'],
+        '/manager/login'      => ['role' => 'manager',      'label' => 'Manager',      'icon' => 'bi-briefcase-fill',    'badge' => 'primary'],
+        '/accountant/login'   => ['role' => 'accountant',   'label' => 'Accountant',   'icon' => 'bi-calculator-fill',   'badge' => 'warning text-dark'],
+        '/receptionist/login' => ['role' => 'receptionist', 'label' => 'Receptionist', 'icon' => 'bi-person-badge-fill', 'badge' => 'info text-dark'],
+        '/reception/login'    => ['role' => 'receptionist', 'label' => 'Receptionist', 'icon' => 'bi-person-badge-fill', 'badge' => 'info text-dark'],
+        '/housekeeping/login' => ['role' => 'housekeeping', 'label' => 'Housekeeping', 'icon' => 'bi-brush-fill',        'badge' => 'success'],
+    ];
+
+    // 5 Dedicated, Separate Staff Role Portal Login Screens (zero cross-role disclosure)
+    if (isset($rolePortalMap[$path])) {
+        $portalSpec  = $rolePortalMap[$path];
+        $loginAction = $path;
+
+        if ($method === 'GET') {
+            $dbWarning = null;
+            try {
+                \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
+                redirect_if_authenticated('/dashboard');
+            } catch (\Throwable) {
+                $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
+            }
+            require BASE_PATH . '/views/auth/login.php';
+            exit;
+        }
+
+        if ($method === 'POST') {
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $username = (string) ($_POST['username'] ?? '');
+            $password = (string) ($_POST['password'] ?? '');
+            $result   = auth_service()->login($username, $password);
+
+            if ($result['ok']) {
+                $user       = $result['user'] ?? [];
+                $actualRole = strtolower((string) ($user['role_code'] ?? ''));
+                if ($actualRole !== $portalSpec['role']) {
+                    auth_service()->logout();
+                    store_old(['username' => $username]);
+                    flash('error', t('auth.invalid_credentials'));
+                    redirect($path);
+                }
+                \App\Services\CustomerAuthService::logout();
+                clear_old();
+                flash('success', t('auth.login_success', [
+                    'name' => (string) ($user['full_name'] ?? $username),
+                ]));
+                redirect('/dashboard');
+            }
+
+            store_old(['username' => $username]);
+            $reason  = (string) ($result['reason'] ?? 'invalid');
+            $message = match ($reason) {
+                'disabled' => t('auth.account_disabled'),
+                'locked'   => t('auth.account_locked'),
+                default    => t('auth.invalid_credentials'),
+            };
+            flash('error', $message);
+            redirect($path);
+        }
+    }
+
     if ($method === 'GET' && $path === '/login') {
-        $dbWarning  = null;
-        $roleSpecs  = [
-            'admin'        => ['label' => 'Admin',        'default_user' => 'admin'],
-            'manager'      => ['label' => 'Manager',      'default_user' => 'manager'],
-            'accountant'   => ['label' => 'Accountant',   'default_user' => 'accountant'],
-            'receptionist' => ['label' => 'Receptionist', 'default_user' => 'reception'],
-            'housekeeping' => ['label' => 'Housekeeping', 'default_user' => 'hk_staff'],
-            'customer'     => ['label' => 'Customer',     'default_user' => 'customer'],
-        ];
-        $roleTakers = [];
+        $dbWarning   = null;
+        $portalSpec  = null;
+        $loginAction = '/login';
 
         try {
             \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
@@ -321,24 +379,8 @@ JS;
                 redirect('/customer/dashboard');
             }
             redirect_if_authenticated('/dashboard');
-
-            foreach ($roleSpecs as $rc => $meta) {
-                $roleTakers[] = [
-                    'role_code' => $rc,
-                    'label'     => $meta['label'],
-                ];
-            }
-        } catch (\Throwable $loginDbErr) {
+        } catch (\Throwable) {
             $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
-        }
-
-        if ($roleTakers === []) {
-            foreach ($roleSpecs as $rc => $meta) {
-                $roleTakers[] = [
-                    'role_code' => $rc,
-                    'label'     => $meta['label'],
-                ];
-            }
         }
 
         require BASE_PATH . '/views/auth/login.php';
@@ -382,82 +424,25 @@ JS;
             error_page(419);
         }
 
-        $username     = (string) ($_POST['username'] ?? '');
-        $password     = (string) ($_POST['password'] ?? '');
-        $selectedRole = strtolower(trim((string) ($_POST['selected_role'] ?? '')));
+        $username = (string) ($_POST['username'] ?? '');
+        $password = (string) ($_POST['password'] ?? '');
 
-        $allowedLoginRoles = ['admin', 'manager', 'accountant', 'receptionist', 'housekeeping', 'customer'];
-        if (!in_array($selectedRole, $allowedLoginRoles, true)) {
-            store_old(['username' => $username, 'selected_role' => $selectedRole]);
-            flash('error', t('auth.role_required'));
-            redirect('/login');
-        }
-
-        $result = auth_service()->login($username, $password);
-
-        if ($result['ok']) {
-            $user         = $result['user'] ?? [];
-            $actualRole   = strtolower((string) ($user['role_code'] ?? ''));
-            if ($selectedRole !== '' && $selectedRole !== $actualRole) {
-                auth_service()->logout();
-                store_old(['username' => $username, 'selected_role' => $selectedRole]);
-                flash('error', t('auth.role_mismatch'));
-                redirect('/login');
-            }
-            \App\Services\CustomerAuthService::logout();
+        $custAuth = new \App\Services\CustomerAuthService();
+        $custRes  = $custAuth->attemptLogin($username, $password);
+        if ($custRes['ok']) {
             clear_old();
+            $cust = $custRes['customer'] ?? [];
             flash('success', t('auth.login_success', [
-                'name' => (string) ($user['full_name'] ?? $username),
+                'name' => (string) ($cust['full_name'] ?? $username),
             ]));
-
-            $intended = $_SESSION['_intended_url'] ?? null;
-            unset($_SESSION['_intended_url']);
-
-            $basePath = parse_url((string) config('app.url', ''), PHP_URL_PATH);
-            $basePath = is_string($basePath) ? rtrim($basePath, '/') : '';
-            if (is_string($intended) && $basePath !== '' && str_starts_with($intended, $basePath)) {
-                $intended = substr($intended, strlen($basePath));
-                if ($intended === '' || $intended[0] !== '/') {
-                    $intended = '/' . $intended;
-                }
-            }
-
-            $destination = (is_string($intended) && $intended !== '' && $intended !== '/')
-                ? $intended
-                : '/dashboard';
-            redirect($destination);
+            redirect('/customer/dashboard');
         }
 
-        // Fallback: check registered Customer accounts on the same login screen
-        if ($result['reason'] === 'invalid') {
-            $custAuth = new \App\Services\CustomerAuthService();
-            $custRes  = $custAuth->attemptLogin($username, $password);
-            if ($custRes['ok']) {
-                if ($selectedRole !== '' && $selectedRole !== 'customer') {
-                    \App\Services\CustomerAuthService::logout();
-                    store_old(['username' => $username, 'selected_role' => $selectedRole]);
-                    flash('error', t('auth.role_mismatch'));
-                    redirect('/login');
-                }
-                clear_old();
-                $cust = $custRes['customer'] ?? [];
-                flash('success', t('auth.login_success', [
-                    'name' => (string) ($cust['full_name'] ?? $username),
-                ]));
-                redirect('/customer/dashboard');
-            }
-            if ($custRes['reason'] === 'disabled') {
-                $result['reason'] = 'disabled';
-            }
-        }
-
-        store_old($_POST);
-        $reason = (string) $result['reason'];
-        $message = match ($reason) {
-            'disabled' => t('auth.account_disabled'),
-            'locked'   => t('auth.account_locked'),
-            default    => t('auth.invalid_credentials'),
-        };
+        store_old(['username' => $username]);
+        $reason  = (string) ($custRes['reason'] ?? 'invalid');
+        $message = $reason === 'disabled'
+            ? t('auth.account_disabled')
+            : t('auth.invalid_credentials');
         flash('error', $message);
         redirect('/login');
     }
@@ -467,10 +452,20 @@ JS;
         if (!verify_csrf(is_string($token) ? $token : null)) {
             error_page(419);
         }
+        $staffUser = \App\Core\Auth::user();
+        $roleCode  = strtolower((string) ($staffUser['role_code'] ?? ''));
+        $logoutTo  = match ($roleCode) {
+            'admin'        => '/admin/login',
+            'manager'      => '/manager/login',
+            'accountant'   => '/accountant/login',
+            'receptionist' => '/receptionist/login',
+            'housekeeping' => '/housekeeping/login',
+            default        => '/login',
+        };
         \App\Services\CustomerAuthService::logout();
         auth_service()->logout();
         flash('success', t('auth.logout_success'));
-        redirect('/login');
+        redirect($logoutTo);
     }
 
     if ($method === 'GET' && $path === '/logout') {
@@ -489,18 +484,32 @@ JS;
             error_page(419);
         }
 
-        $userId   = (int) (\App\Core\Auth::id() ?? 0);
-        $newLang  = (string) ($_POST['preferred_lang'] ?? '');
-        $newPhone = trim((string) ($_POST['phone'] ?? ''));
-        $newEmail = strtolower(trim((string) ($_POST['email'] ?? '')));
+        $userId      = (int) (\App\Core\Auth::id() ?? 0);
+        $currentUser = \App\Core\Auth::user() ?? [];
+        $newUsername = trim((string) ($_POST['username'] ?? ($currentUser['username'] ?? '')));
+        $newFullName = trim((string) ($_POST['full_name'] ?? ($currentUser['full_name'] ?? '')));
+        $newLang     = (string) ($_POST['preferred_lang'] ?? '');
+        $newPhone    = trim((string) ($_POST['phone'] ?? ''));
+        $newEmail    = strtolower(trim((string) ($_POST['email'] ?? '')));
 
-        $errors = [];
+        $errors   = [];
+        $repo     = new \App\Repositories\UserRepository(db());
+        $custRepo = new \App\Repositories\CustomerRepository(db());
+
+        if ($newFullName === '' || mb_strlen($newFullName) > 120) {
+            $errors[] = t('profile.full_name_invalid');
+        }
+        if ($newUsername === '' || mb_strlen($newUsername) < 3 || mb_strlen($newUsername) > 50 || !preg_match('/^[A-Za-z0-9_.-]+$/', $newUsername)) {
+            $errors[] = t('profile.username_invalid');
+        } elseif ($repo->usernameExists($newUsername, $userId) || $custRepo->usernameExists($newUsername)) {
+            $errors[] = t('profile.username_taken');
+        }
 
         if (!\App\Core\Translator::isSupported($newLang)) {
             $errors[] = t('language.invalid');
         }
-        if (mb_strlen($newPhone) > 20) {
-            $errors[] = t('validation.max_length', ['max' => '20']);
+        if (mb_strlen($newPhone) > 25) {
+            $errors[] = t('validation.max_length', ['max' => '25']);
         }
 
         // Email validation
@@ -509,8 +518,7 @@ JS;
         } elseif (mb_strlen($newEmail) > 120) {
             $errors[] = t('profile.email_too_long');
         } else {
-            $repo = new \App\Repositories\UserRepository(db());
-            if ($newEmail !== '' && $repo->emailExists($newEmail, $userId)) {
+            if ($newEmail !== '' && ($repo->emailExists($newEmail, $userId) || $custRepo->emailExists($newEmail))) {
                 $errors[] = t('profile.email_taken');
             }
         }
@@ -521,8 +529,9 @@ JS;
             redirect('/profile');
         }
 
-        $repo = new \App\Repositories\UserRepository(db());
         $updateData = [
+            'full_name'      => $newFullName,
+            'username'       => $newUsername,
             'preferred_lang' => $newLang,
             'phone'          => $newPhone === '' ? null : $newPhone,
         ];

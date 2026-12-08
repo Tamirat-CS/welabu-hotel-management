@@ -300,11 +300,6 @@
             }
         };
 
-        const loginMount = document.getElementById('reactLoginRoleMount');
-        if (loginMount) {
-            mountNode(loginMount, e(LoginRolePreview));
-        }
-
         const appBarMount = document.getElementById('reactAppLiveMount');
         if (appBarMount) {
             mountNode(appBarMount, e(AppLiveCommandBar, {

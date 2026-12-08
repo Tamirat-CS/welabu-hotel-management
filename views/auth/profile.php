@@ -129,6 +129,43 @@ ob_start();
 
                     <?= csrf_field() ?>
 
+                    <div class="row g-3 mb-3">
+                        <div class="col-md-6">
+                            <label for="profile_full_name" class="form-label fw-semibold">
+                                <?= e(t('orders.customer_name')) ?> <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-person-badge"></i></span>
+                                <input
+                                    type="text"
+                                    name="full_name"
+                                    id="profile_full_name"
+                                    class="form-control fw-semibold"
+                                    value="<?= e((string) old('full_name', $user['full_name'] ?? '')) ?>"
+                                    maxlength="120"
+                                    required>
+                            </div>
+                        </div>
+                        <div class="col-md-6">
+                            <label for="profile_username" class="form-label fw-semibold">
+                                <?= e(t('auth.username')) ?> <span class="text-danger">*</span>
+                            </label>
+                            <div class="input-group">
+                                <span class="input-group-text"><i class="bi bi-at"></i></span>
+                                <input
+                                    type="text"
+                                    name="username"
+                                    id="profile_username"
+                                    class="form-control fw-semibold font-monospace"
+                                    value="<?= e((string) old('username', $user['username'] ?? '')) ?>"
+                                    minlength="3"
+                                    maxlength="50"
+                                    pattern="[A-Za-z0-9_.-]+"
+                                    required>
+                            </div>
+                        </div>
+                    </div>
+
                     <div class="mb-3">
                         <label for="preferred_lang" class="form-label">
                             <?= e(t('users.preferred_lang')) ?>

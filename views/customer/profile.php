@@ -49,6 +49,12 @@ ob_start();
                     </div>
 
                     <div class="mb-3">
+                        <label for="cp_username" class="form-label fw-semibold"><?= e(t('auth.username')) ?></label>
+                        <input type="text" name="username" id="cp_username" class="form-control font-monospace fw-semibold"
+                               value="<?= e((string) ($customer['username'] ?? '')) ?>" minlength="3" maxlength="50" pattern="[A-Za-z0-9_.-]+" required>
+                    </div>
+
+                    <div class="mb-3">
                         <label for="cp_email" class="form-label fw-semibold">
                             <?= e(t('users.email')) ?>
                             <span class="badge text-bg-warning ms-1" style="font-size:.7rem;">OTP Recovery</span>

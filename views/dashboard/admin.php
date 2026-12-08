@@ -218,6 +218,35 @@ $thankYous = $summary['customer_thank_yous'] ?? [];
 include __DIR__ . '/partials/customer_thank_yous_list.php';
 ?>
 
+<!-- Separate Private Staff Role Portal URLs (visible only to signed-in Admin) -->
+<div class="card border-0 shadow-sm mb-4">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3">
+        <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+            <i class="bi bi-shield-lock-fill text-warning me-2"></i>Separate Private Staff Role Login Portals
+        </h3>
+        <span class="badge text-bg-warning text-dark fw-bold">Admin Directory Only</span>
+    </div>
+    <div class="card-body">
+        <p class="small text-muted mb-2">
+            Each staff role logs in at its own isolated portal URL (public <code>/login</code> does not show any staff role list):
+        </p>
+        <div class="d-flex flex-wrap gap-2">
+            <?php foreach ([
+                ['/admin/login',        'Admin Portal',        'danger',           'bi-shield-lock-fill'],
+                ['/manager/login',      'Manager Portal',      'primary',          'bi-briefcase-fill'],
+                ['/accountant/login',   'Accountant Portal',   'warning text-dark','bi-calculator-fill'],
+                ['/receptionist/login', 'Receptionist Portal', 'info text-dark',   'bi-person-badge-fill'],
+                ['/housekeeping/login', 'Housekeeping Portal', 'success',          'bi-brush-fill'],
+            ] as [$pUrl, $pLabel, $pBtn, $pIco]): ?>
+                <a href="<?= e(url($pUrl)) ?>" target="_blank" rel="noopener" class="btn btn-sm btn-<?= e($pBtn) ?> fw-bold">
+                    <i class="bi <?= e($pIco) ?> me-1"></i><?= e($pLabel) ?>
+                    <span class="ms-1 font-monospace small opacity-75">(<?= e($pUrl) ?>)</span>
+                </a>
+            <?php endforeach; ?>
+        </div>
+    </div>
+</div>
+
 <!-- Operational lists -->
 <div class="row g-3 mb-4">
     <div class="col-lg-6">
