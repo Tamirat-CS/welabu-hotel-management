@@ -386,6 +386,13 @@ JS;
         $password     = (string) ($_POST['password'] ?? '');
         $selectedRole = strtolower(trim((string) ($_POST['selected_role'] ?? '')));
 
+        $allowedLoginRoles = ['admin', 'manager', 'accountant', 'receptionist', 'housekeeping', 'customer'];
+        if (!in_array($selectedRole, $allowedLoginRoles, true)) {
+            store_old(['username' => $username, 'selected_role' => $selectedRole]);
+            flash('error', t('auth.role_required'));
+            redirect('/login');
+        }
+
         $result = auth_service()->login($username, $password);
 
         if ($result['ok']) {

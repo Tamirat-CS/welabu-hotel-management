@@ -47,7 +47,7 @@ ob_start();
 
         <hr class="login-divider">
 
-        <h1 class="login-title"><?= e(t('auth.login_title')) ?></h1>
+        <h1 class="login-title" id="loginHeading" data-default-title="<?= e(t('auth.login_title')) ?>"><?= e(t('auth.login_title')) ?></h1>
 
         <?php if (has_flash('error')): ?>
             <div class="alert alert-danger d-flex align-items-start" role="alert">
@@ -90,7 +90,7 @@ ob_start();
                 </div>
                 <div class="input-group">
                     <span class="input-group-text"><i class="bi bi-person-lines-fill"></i></span>
-                    <select id="loginAccountSelect" name="selected_role" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>">
+                    <select id="loginAccountSelect" name="selected_role" class="form-select" aria-label="<?= e(t('auth.quick_select_account')) ?>" required>
                         <option value=""><?= e(t('auth.quick_select_placeholder')) ?></option>
                         <?php
                         $oldRole = strtolower((string) old('selected_role', ''));
@@ -304,17 +304,27 @@ function togglePassword(inputId, buttonEl) {
     };
 
     function updateBadge() {
-        if (!badge) return;
+        var heading = document.getElementById('loginHeading');
         var opt = sel.options[sel.selectedIndex];
         var role = opt ? (opt.getAttribute('data-role') || '') : '';
         var label = opt ? (opt.getAttribute('data-role-label') || '') : '';
         if (!sel.value || sel.value === '__register_customer__' || !label) {
-            badge.className = 'badge d-none';
-            badge.textContent = '';
+            if (badge) {
+                badge.className = 'badge d-none';
+                badge.textContent = '';
+            }
+            if (heading) {
+                heading.textContent = heading.getAttribute('data-default-title') || '';
+            }
             return;
         }
-        badge.className = roleBadgeClass[role] || 'badge text-bg-secondary';
-        badge.textContent = label;
+        if (badge) {
+            badge.className = roleBadgeClass[role] || 'badge text-bg-secondary';
+            badge.textContent = label;
+        }
+        if (heading) {
+            heading.textContent = label + ' Sign In';
+        }
     }
 
     sel.addEventListener('change', function () {

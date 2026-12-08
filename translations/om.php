@@ -1039,6 +1039,7 @@ return [
     'orders.registration_gate_title'    => 'Ajajuuf Galmeen Maamilaa Ni Barbaachisa',
     'orders.registration_required'      => 'Galmee malee tajaajiloota, suuraalee fi haala ajajaa ilaaluu ni dandeessu. Ajajuuf garuu maaloo galmaa\'aa ykn seenaa.',
     'auth.role_mismatch'                => 'Gaheen filatame herrega keessan waliin hin walsimne. Maaloo gahee sirrii filadhaa maqaa fayyadamaa fi jecha iccitii galchaa.',
+    'auth.role_required'                => 'Maaloo maqaa fayyadamaa fi jecha iccitii galchuun dura gahee keessan filadhaa.',
     'services.browse_btn'               => 'Tajaajilootaa fi Suuraalee Ilaali',
     'services.browse_title'             => 'Tajaajiloota Jiranii fi Suuraalee',
     'services.public_preview'           => 'Dursitee Ilaali (Galmee Hin Barbaachisu)',

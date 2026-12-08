@@ -38,9 +38,17 @@ $statusBadge = [
             Tulu Bolo Town &amp; Asgori &harr; Waliso Delivery &middot; CBE <code>1000371325836</code> &middot; Telebirr <code>0930909214</code>
         </p>
     </div>
-    <a href="<?= e(url('/order')) ?>" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm">
-        <i class="bi bi-box-arrow-up-right me-1"></i><?= e(t('orders.open_public_portal')) ?>
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="<?= e(url('/dashboard')) ?>" class="btn btn-outline-secondary btn-sm fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+        </a>
+        <a href="<?= e(url('/services/browse')) ?>" target="_blank" rel="noopener" class="btn btn-outline-primary btn-sm fw-bold">
+            <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+        </a>
+        <a href="<?= e(url('/order')) ?>" target="_blank" rel="noopener" class="btn btn-outline-success btn-sm fw-bold">
+            <i class="bi bi-box-arrow-up-right me-1"></i><?= e(t('orders.open_public_portal')) ?>
+        </a>
+    </div>
 </div>
 
 <div class="card border-0 shadow-sm mb-3">

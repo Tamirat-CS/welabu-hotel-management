@@ -446,7 +446,7 @@ $om = require BASE_PATH . '/translations/om.php';
 $newKeys = [
     'nav.remote_orders', 'orders.portal_title', 'orders.place_order',
     'orders.upload_national_id', 'orders.thank_you_send', 'orders.thank_you_only_delivered',
-    'orders.registration_required', 'auth.role_mismatch', 'services.browse_btn', 'services.add_new',
+    'orders.registration_required', 'auth.role_mismatch', 'auth.role_required', 'services.browse_btn', 'services.add_new',
     'settings.otp_location_section', 'profile.saved',
     'auth.quick_select_account', 'customer.register_title', 'customer.dashboard_title',
     'otp.confirm_password_short',

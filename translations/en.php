@@ -1040,6 +1040,7 @@ return [
     'orders.registration_gate_title'    => 'Customer Registration Required to Order',
     'orders.registration_required'      => 'You can browse services, photos, and track orders anytime. To place an order, please complete customer registration or sign in first.',
     'auth.role_mismatch'                => 'Selected role does not match your account. Please choose the matching role and enter your own username and password.',
+    'auth.role_required'                => 'Please select your role portal before entering your username and password.',
     'services.browse_btn'               => 'Browse Services & Photos',
     'services.browse_title'             => 'Available Services & Photos',
     'services.public_preview'           => 'Public Preview (No Registration Needed)',

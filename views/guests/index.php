@@ -58,11 +58,16 @@ ob_start();
         </nav>
     </div>
 
-    <?php if ($canCreate): ?>
-        <a href="<?= e(url('/guests/new')) ?>" class="btn btn-success">
-            <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="<?= e(url('/dashboard')) ?>" class="btn btn-outline-secondary fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
         </a>
-    <?php endif; ?>
+        <?php if ($canCreate): ?>
+            <a href="<?= e(url('/guests/new')) ?>" class="btn btn-success fw-bold">
+                <i class="bi bi-person-plus me-1"></i><?= e(t('guests.add')) ?>
+            </a>
+        <?php endif; ?>
+    </div>
 </div>
 
 <!-- Filter / search bar -->

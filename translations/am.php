@@ -1036,6 +1036,7 @@ return [
     'orders.registration_gate_title'    => 'ለማዘዝ የደንበኛ ምዝገባ ያስፈልጋል',
     'orders.registration_required'      => 'ያለምንም ምዝገባ አገልግሎቶችን፣ ፎቶዎችን እና የትዕዛዝ ሁኔታን መመልከት ይችላሉ። ለማዘዝ ግን እባክዎ የደንበኛ ምዝገባ ያጠናቅቁ ወይም ይግቡ።',
     'auth.role_mismatch'                => 'የተመረጠው ሚና ከመለያዎ ጋር አይዛመድም። እባክዎ ትክክለኛውን ሚና ይምረጡ እና የተጠቃሚ ስምና የይለፍ ቃልዎን ያስገቡ።',
+    'auth.role_required'                => 'የተጠቃሚ ስምና የይለፍ ቃል ከማስገባትዎ በፊት እባክዎ ሚናዎን ይምረጡ።',
     'services.browse_btn'               => 'አገልግሎቶችን እና ፎቶዎችን ይመልከቱ',
     'services.browse_title'             => 'ያሉ አገልግሎቶች እና ፎቶዎች',
     'services.public_preview'           => 'ነጻ ቅድመ-እይታ (ምዝገባ አያስፈልግም)',

@@ -229,6 +229,12 @@ ob_start();
                     <?php foreach ($catalog as $svc): ?>
                         <div class="col-md-6">
                             <div class="service-catalog-card">
+                                <?php if (!empty($svc['image_path'])): ?>
+                                    <img src="<?= e(url('/services/' . (int) $svc['id'] . '/image')) ?>"
+                                         alt="<?= e((string) $svc['name']) ?>"
+                                         class="w-100 rounded mb-2"
+                                         style="height:110px;object-fit:cover;">
+                                <?php endif; ?>
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                     <div class="fw-bold text-dark"><?= e((string) $svc['name']) ?></div>
                                     <span class="badge text-bg-success flex-shrink-0">ETB <?= e(number_format((float) $svc['price'], 2)) ?></span>
