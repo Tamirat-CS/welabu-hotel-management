@@ -269,10 +269,30 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
                     <p class="text-muted small mb-0"><?= e(t('common.no_results')) ?></p>
                 <?php else: ?>
                     <ul class="list-unstyled mb-0">
-                        <?php foreach ($summary['top_services'] as $s): ?>
-                            <li class="d-flex justify-content-between py-2 border-bottom">
-                                <div class="small"><?= e((string) $s['name']) ?></div>
-                                <div class="small fw-semibold">
+                        <?php foreach ($summary['top_services'] as $s):
+                            $svcId  = (int) ($s['id'] ?? 0);
+                            $hasImg = !empty($s['image_path']) && $svcId > 0;
+                        ?>
+                            <li class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
+                                <div class="d-flex align-items-center gap-2 min-width-0">
+                                    <?php if ($hasImg): ?>
+                                        <img src="<?= e(url('/services/' . $svcId . '/image')) ?>"
+                                             alt="<?= e((string) $s['name']) ?>"
+                                             class="rounded shadow-sm flex-shrink-0"
+                                             style="width:46px;height:34px;object-fit:cover;">
+                                    <?php else: ?>
+                                        <span class="badge text-bg-success-subtle text-success-emphasis flex-shrink-0">
+                                            <i class="bi bi-stars"></i>
+                                        </span>
+                                    <?php endif; ?>
+                                    <div class="min-width-0">
+                                        <div class="small fw-bold text-dark text-truncate"><?= e((string) $s['name']) ?></div>
+                                        <div class="text-muted" style="font-size:.72rem;">
+                                            Rate: ETB <?= e(number_format((float) ($s['price'] ?? 0), 2)) ?>
+                                        </div>
+                                    </div>
+                                </div>
+                                <div class="small fw-bold text-success flex-shrink-0">
                                     ETB <?= e(number_format((float) $s['revenue'], 2)) ?>
                                 </div>
                             </li>

@@ -517,10 +517,10 @@ final class DashboardRepository
      *
      * @return array<int,array<string,mixed>>
      */
-    public function topServices(int $limit = 5): array
+    public function topServices(int $limit = 10): array
     {
         return $this->db->fetchAll(
-            "SELECT s.code, s.name,
+            "SELECT s.id, s.code, s.name, s.price, s.image_path,
                     COUNT(rs.id)                AS times_used,
                     COALESCE(SUM(rs.amount), 0) AS revenue
                FROM services s
@@ -529,8 +529,8 @@ final class DashboardRepository
                      AND YEAR(rs.service_date)  = YEAR(CURDATE())
                      AND MONTH(rs.service_date) = MONTH(CURDATE())
               WHERE s.is_active = 1
-              GROUP BY s.id, s.code, s.name
-              ORDER BY revenue DESC
+              GROUP BY s.id, s.code, s.name, s.price, s.image_path
+              ORDER BY revenue DESC, s.id ASC
               LIMIT " . (int) $limit
         );
     }
@@ -562,7 +562,7 @@ final class DashboardRepository
             'departures'    => $this->todayDepartures($asOf),
             'pending'       => $this->pendingReservations(5),
             'recent'        => $this->recentReservations(5),
-            'top_services'  => $this->topServices(5),
+            'top_services'  => $this->topServices(10),
             'maintenance'   => $this->maintenanceOpen(5),
             'remote_orders' => (new RemoteOrderRepository($this->db))->dashboardSummary(8),
         ];

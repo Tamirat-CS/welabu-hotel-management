@@ -745,5 +745,20 @@ if ($custQaRow !== null) {
 $db->execute("DELETE FROM audit_logs WHERE module = 'users' AND record_id = ?", [$tmpId]);
 $db->execute('DELETE FROM users WHERE id = ?', [$tmpId]);
 
+// 14. Default catalog service photographs exist and stream via RemoteOrderService
+echo "\n14. Curated Catalog Service Photos Verification\n";
+\App\Core\SchemaBootstrap::seedDefaultServiceImages($db);
+$activeCatalogQa = $orderSvc->catalog();
+check('Catalog has at least 10 active services with images populated', count($activeCatalogQa) >= 10);
+$allImgsResolve = true;
+foreach ($activeCatalogQa as $svcItem) {
+    $imgRec = $orderSvc->serviceImageFile((int) $svcItem['id']);
+    if ($imgRec === null || (($imgRec['path'] === '' || !is_file($imgRec['path'])) && empty($imgRec['bytes']))) {
+        $allImgsResolve = false;
+        break;
+    }
+}
+check('All catalog services resolve valid photo files', $allImgsResolve);
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

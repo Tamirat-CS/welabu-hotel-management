@@ -175,10 +175,26 @@ final class RemoteOrderService
     public function serviceImageFile(int $serviceId): ?array
     {
         $row = $this->db->fetchOne(
-            'SELECT image_path AS path, image_mime AS mime, image_data AS data FROM services WHERE id = ? LIMIT 1',
+            'SELECT code, image_path AS path, image_mime AS mime, image_data AS data FROM services WHERE id = ? LIMIT 1',
             [$serviceId]
         );
-        return $this->resolveDocumentRecord($row);
+        if ($row === null) {
+            return null;
+        }
+        $resolved = $this->resolveDocumentRecord($row);
+        if ($resolved !== null) {
+            return $resolved;
+        }
+
+        // Fall back to committed bundled service photo matching the service code (if present)
+        $codeSlug = strtolower(preg_replace('/[^a-z0-9_-]+/i', '', (string) ($row['code'] ?? '')) ?? '');
+        if ($codeSlug !== '') {
+            $bundled = $this->resolveBundledServiceAsset('assets/images/services/' . $codeSlug . '.jpg');
+            if ($bundled !== null) {
+                return $bundled;
+            }
+        }
+        return null;
     }
 
     public function uploadDirectory(): string
@@ -483,7 +499,38 @@ final class RemoteOrderService
             }
         }
 
+        $rel = ltrim(str_replace('\\', '/', (string) ($doc['path'] ?? '')), '/');
+        if (str_starts_with($rel, 'assets/images/services/')) {
+            return $this->resolveBundledServiceAsset($rel, $mime);
+        }
+
         return null;
+    }
+
+    /**
+     * Resolve a bundled static service photograph shipped in public/assets/images/services/.
+     *
+     * @return array{path:string,mime:string,bytes:?string}|null
+     */
+    private function resolveBundledServiceAsset(string $relPath, string $fallbackMime = 'image/jpeg'): ?array
+    {
+        $baseDir = realpath(BASE_PATH . '/public/assets/images/services');
+        if ($baseDir === false) {
+            return null;
+        }
+        $target = realpath(BASE_PATH . '/public/' . ltrim($relPath, '/'));
+        if ($target === false || !is_file($target) || !str_starts_with($target, $baseDir . DIRECTORY_SEPARATOR)) {
+            return null;
+        }
+        $ext = strtolower(pathinfo($target, PATHINFO_EXTENSION));
+        $mime = match ($ext) {
+            'png'   => 'image/png',
+            'webp'  => 'image/webp',
+            'jpg',
+            'jpeg'  => 'image/jpeg',
+            default => $fallbackMime,
+        };
+        return ['path' => $target, 'mime' => $mime, 'bytes' => null];
     }
 
     /**

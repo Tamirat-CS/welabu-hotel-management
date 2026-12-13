@@ -35,7 +35,7 @@ final class SchemaBootstrap
         if ($dbConfig !== null) {
             $cacheDir = (defined('STORAGE_PATH') ? STORAGE_PATH : dirname(__DIR__, 2) . '/storage') . '/cache';
             if (is_dir($cacheDir) || @mkdir($cacheDir, 0775, true)) {
-                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v6');
+                $sig      = md5(($dbConfig['host'] ?? '') . ':' . ($dbConfig['port'] ?? '') . '/' . ($dbConfig['name'] ?? '') . '|v7');
                 $flagFile = $cacheDir . '/schema_ready_' . $sig . '.flag';
             }
         }
@@ -59,6 +59,7 @@ final class SchemaBootstrap
             );
             $hotelNameVal = (string) $db->fetchValue("SELECT setting_value FROM settings WHERE setting_key = 'hotel.name' LIMIT 1", [], '');
             if ($hkHasPerm > 0 && $hotelNameVal === 'Welabu Motel') {
+                self::seedDefaultServiceImages($db);
                 if ($flagFile !== null) {
                     @file_put_contents($flagFile, date('c'));
                 }
@@ -157,6 +158,35 @@ final class SchemaBootstrap
             );
         } elseif (!$quiet) {
             echo "[ensure_installed] Database already initialized.\n";
+        }
+
+        self::seedDefaultServiceImages($db);
+    }
+
+    /**
+     * Populate bundled curated photos onto default services that do not yet
+     * have a custom photo uploaded by Admin (runs idempotently locally and on cloud).
+     */
+    public static function seedDefaultServiceImages(Database $db): void
+    {
+        $rootDir = dirname(__DIR__, 2);
+        $codes   = ['REST', 'ROOMSVC', 'LAUNDRY', 'AIRPORT', 'SPA', 'CONF', 'TIBS', 'FIRFIR', 'DORO', 'MEALBOX'];
+        foreach ($codes as $code) {
+            $rel = 'assets/images/services/' . strtolower($code) . '.jpg';
+            if (!is_file($rootDir . '/public/' . $rel)) {
+                continue;
+            }
+            try {
+                $db->execute(
+                    "UPDATE services
+                        SET image_path = ?, image_mime = 'image/jpeg'
+                      WHERE code = ?
+                        AND (image_path IS NULL OR image_path = '')",
+                    [$rel, $code]
+                );
+            } catch (Throwable) {
+                // Skip safely if schema is older
+            }
         }
     }
 
