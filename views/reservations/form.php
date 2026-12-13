@@ -76,11 +76,16 @@ ob_start();
         </nav>
     </div>
 
-    <?php if ($isEdit && !empty($reservation['id'])): ?>
-        <a href="<?= e(url('/reservations/' . $reservation['id'])) ?>" class="btn btn-outline-secondary btn-sm">
-            <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>
+    <div class="d-flex gap-2 flex-wrap">
+        <a href="<?= e(url('/reservations')) ?>" class="btn btn-outline-secondary btn-sm fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
         </a>
-    <?php endif; ?>
+        <?php if ($isEdit && !empty($reservation['id'])): ?>
+            <a href="<?= e(url('/reservations/' . $reservation['id'])) ?>" class="btn btn-outline-primary btn-sm fw-bold">
+                <i class="bi bi-eye me-1"></i><?= e(t('common.view')) ?>
+            </a>
+        <?php endif; ?>
+    </div>
 </div>
 
 <?php if (!empty($errors['_global'])): ?>

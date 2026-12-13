@@ -964,6 +964,10 @@ return [
     'auth.forgot_email_label'           => 'Email Address',
     'auth.forgot_send_otp'              => 'Send Reset Code',
     'auth.forgot_back_login'            => 'Back to Login',
+    'auth.otp.email_subject'            => 'የ:hotel የይለፍ ቃል ዳግም ማስጀመሪያ ኮድ',
+    'auth.otp.email_greeting'           => 'ሰላም :name፣',
+    'auth.otp.email_body'               => 'የአንድ ጊዜ የይለፍ ቃል ዳግም ማስጀመሪያ ኮድዎ :otp ነው። በ:minutes ደቂቃዎች ውስጥ ያልቃል።',
+    'auth.otp.email_ignore'             => 'ይህንን ካልጠየቁ እባክዎ ይህን ኢሜይል ችላ ይበሉት።',
     'auth.otp.title'                    => 'Enter Reset Code',
     'auth.otp.intro'                    => 'A 6-digit code was sent to :email. Enter it below.',
     'auth.otp.code_label'               => 'One-Time Code',
@@ -978,6 +982,7 @@ return [
     'auth.otp.success'                  => 'Password reset successfully. Please log in.',
     'auth.otp.mismatch'                 => 'The passwords do not match.',
     'auth.otp.too_short'                => 'New password must be at least 8 characters.',
+    'auth.otp.dev_otp'                  => '[DEV] የOTP ኮድ (በምርት አካባቢ አይታይም): :otp',
     'auth.otp.resend'                   => 'Request a new code',
 
     // ---------- OTP Delivery & Profile Notes ----------

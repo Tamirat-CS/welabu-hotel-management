@@ -2976,7 +2976,7 @@ JS;
         $pairs = [
             'mail.driver'             => $driver,
             'mail.from_address'       => trim((string) ($_POST['mail_from_address'] ?? 'noreply@welabuhotel.et')),
-            'mail.from_name'          => trim((string) ($_POST['mail_from_name'] ?? 'Welabu Hotel')),
+            'mail.from_name'          => trim((string) ($_POST['mail_from_name'] ?? 'Welabu Motel')),
             'mail.webhook_url'        => trim((string) ($_POST['mail_webhook_url'] ?? '')),
             'mail.smtp_host'          => trim((string) ($_POST['mail_smtp_host'] ?? '')),
             'mail.smtp_port'          => (string) max(1, (int) ($_POST['mail_smtp_port'] ?? 587)),
@@ -3036,7 +3036,7 @@ JS;
         }
 
         $mailer = new \App\Core\Mailer();
-        $hotel  = (string) setting('hotel.name', 'Welabu Hotel');
+        $hotel  = (string) setting('hotel.name', 'Welabu Motel');
         $res    = $mailer->send(
             $toEmail,
             'Test Recipient',

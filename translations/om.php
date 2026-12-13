@@ -967,6 +967,10 @@ return [
     'auth.forgot_email_label'           => 'Teessoo Imeelii',
     'auth.forgot_send_otp'              => 'Koodii Ergi',
     'auth.forgot_back_login'            => 'Gara Login Deebi\'i',
+    'auth.otp.email_subject'            => 'Koodii Jecha Icciitii Haaraa :hotel',
+    'auth.otp.email_greeting'           => 'Akkam :name,',
+    'auth.otp.email_body'               => 'Koodiin yeroo tokkoo kee :otp dha. Daqiiqaa :minutes keessatti ni kufa.',
+    'auth.otp.email_ignore'             => 'Yoo ati kana hin gaafanne ta\'e, imeelii kana dhiisi.',
     'auth.otp.title'                    => 'Koodii Galchi',
     'auth.otp.intro'                    => 'Koodii lakkoofsa 6 :email ergame. Asitti galchi.',
     'auth.otp.code_label'               => 'Koodii Yeroo Tokkoo',
@@ -981,6 +985,7 @@ return [
     'auth.otp.success'                  => 'Jecha icciitiin milka\'inaan jijjiirame. Maaloo seeni.',
     'auth.otp.mismatch'                 => 'Jechootni icciitii wal hin simani.',
     'auth.otp.too_short'                => 'Jecha icciitii haaraan xiqqaate qubee 8 qabaachuu qaba.',
+    'auth.otp.dev_otp'                  => '[DEV] Koodii OTP (oomisha keessatti hin mul\'atu): :otp',
     'auth.otp.resend'                   => 'Koodii haaraa gaafadhu',
 
     // ---------- OTP Delivery & Profile Notes ----------
