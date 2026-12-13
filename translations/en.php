@@ -1043,6 +1043,8 @@ return [
     'auth.role_required'                => 'Please select your role portal before entering your username and password.',
     'auth.customer_portal_badge'        => 'Customer Sign In',
     'auth.private_credentials'          => 'Private Account Access',
+    'auth.welcome_login'                => 'Welcome to :hotel',
+    'auth.enter_credentials_subtitle'   => 'Enter your username (or email) and password to access your account.',
     'profile.username_invalid'          => 'Username must be 3–50 characters (letters, numbers, _, ., -).',
     'profile.username_taken'            => 'That username is already used by another account.',
     'profile.full_name_invalid'         => 'Please enter your full name (max 120 characters).',

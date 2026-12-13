@@ -14,13 +14,9 @@ declare(strict_types=1);
 
 use App\Core\Translator;
 
-$appName    = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
-$portalSpec = is_array($portalSpec ?? null) ? $portalSpec : null;
+$appName     = (string) setting('hotel.name', config('app.name', 'Welabu Motel'));
 $loginAction = (string) ($loginAction ?? '/login');
-$portalTitle = $portalSpec !== null
-    ? ((string) $portalSpec['label'] . ' Portal — ' . t('auth.login_title'))
-    : t('auth.login_title');
-$pageTitle = $portalTitle;
+$pageTitle   = t('auth.welcome_login', ['hotel' => $appName]);
 
 $hadError  = has_flash('error') || has_flash('warning');
 
@@ -52,24 +48,18 @@ ob_start();
         <hr class="login-divider">
 
         <div class="d-flex justify-content-between align-items-center flex-wrap gap-2 mb-2">
-            <?php if ($portalSpec !== null): ?>
-                <span class="badge text-bg-<?= e((string) $portalSpec['badge']) ?> fs-6 px-3 py-2">
-                    <i class="bi <?= e((string) $portalSpec['icon']) ?> me-1"></i>
-                    <?= e((string) $portalSpec['label']) ?> Portal
-                </span>
-            <?php else: ?>
-                <span class="badge role-badge-customer px-3 py-2">
-                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('auth.customer_portal_badge')) ?>
-                </span>
-            <?php endif; ?>
+            <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle px-3 py-2 fw-bold">
+                <i class="bi bi-building-fill-check me-1"></i><?= e($appName) ?>
+            </span>
             <span class="badge text-bg-light border text-dark fw-semibold">
                 <i class="bi bi-lock-fill text-success me-1"></i><?= e(t('auth.private_credentials')) ?>
             </span>
         </div>
 
-        <h1 class="login-title" id="loginHeading">
-            <?= e($portalSpec !== null ? ($portalSpec['label'] . ' Sign In') : t('auth.login_title')) ?>
+        <h1 class="login-title mb-1" id="loginHeading">
+            <?= e(t('auth.welcome_login', ['hotel' => $appName])) ?>
         </h1>
+        <p class="text-muted small mb-3"><?= e(t('auth.enter_credentials_subtitle')) ?></p>
 
         <?php if (has_flash('error')): ?>
             <div class="alert alert-danger d-flex align-items-start" role="alert">
@@ -175,41 +165,29 @@ ob_start();
 
         </form>
 
-        <?php if ($portalSpec === null): ?>
-            <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
-                <div class="small fw-bold text-dark mb-1">
-                    <i class="bi bi-geo-alt-fill text-success me-1"></i>
-                    <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
-                </div>
-                <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
-                    <?= e(t('orders.login_promo')) ?>
-                </div>
-                <div class="d-flex gap-2 justify-content-center flex-wrap">
-                    <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
-                        <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
-                    </a>
-                    <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
-                        <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
-                    </a>
-                    <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
-                        <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
-                    </a>
-                    <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
-                        <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
-                    </a>
-                </div>
+        <div class="mt-3 p-3 rounded-3 border bg-light-subtle text-center">
+            <div class="small fw-bold text-dark mb-1">
+                <i class="bi bi-geo-alt-fill text-success me-1"></i>
+                <?= e((string) setting('hotel.name', 'Welabu Motel')) ?> &mdash; <?= e((string) setting('hotel.city', 'Tulu Bolo')) ?>
             </div>
-        <?php else: ?>
-            <div class="mt-3 p-2 rounded-3 border bg-light-subtle d-flex justify-content-between align-items-center flex-wrap gap-2">
-                <span class="small text-muted fw-semibold">
-                    <i class="bi bi-shield-check text-success me-1"></i>
-                    <?= e((string) $portalSpec['label']) ?> portal &middot; isolated credentials required
-                </span>
-                <a href="<?= e(url('/login')) ?>" class="btn btn-xs btn-outline-secondary fw-bold">
-                    <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+            <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
+                <?= e(t('orders.login_promo')) ?>
+            </div>
+            <div class="d-flex gap-2 justify-content-center flex-wrap">
+                <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
+                    <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                </a>
+                <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
+                    <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
+                </a>
+                <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
+                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
+                </a>
+                <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
+                    <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
                 </a>
             </div>
-        <?php endif; ?>
+        </div>
 
         <div class="login-footer">
 

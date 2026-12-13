@@ -35,8 +35,8 @@ ob_start();
 <div class="row g-4">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white">
-                <h2 class="h6 mb-0"><i class="bi bi-envelope-at text-success me-2"></i><?= e(t('customer.edit_profile')) ?></h2>
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-envelope-at text-warning me-2"></i><?= e(t('customer.edit_profile')) ?></h2>
             </div>
             <div class="card-body">
                 <form method="post" action="<?= e(url('/customer/profile')) ?>" novalidate>
@@ -90,8 +90,8 @@ ob_start();
 
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white">
-                <h2 class="h6 mb-0"><i class="bi bi-shield-lock text-warning me-2"></i><?= e(t('profile.password.title')) ?></h2>
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-shield-lock text-warning me-2"></i><?= e(t('profile.password.title')) ?></h2>
             </div>
             <div class="card-body">
                 <form method="post" action="<?= e(url('/customer/profile/password')) ?>" novalidate>

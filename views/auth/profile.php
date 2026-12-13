@@ -105,12 +105,13 @@ ob_start();
     <!-- ==================== Right column: preferences ==================== -->
     <div class="col-lg-8">
         <div class="card border-0 shadow-sm">
-            <div class="card-body">
-
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-sliders me-1"></i>
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-sliders text-warning me-2"></i>
                     <?= e(t('settings.title')) ?>
                 </h3>
+            </div>
+            <div class="card-body">
 
                 <?php if (has_flash('error')): ?>
                     <div class="alert alert-danger d-flex align-items-start mb-3" role="alert">
@@ -240,11 +241,13 @@ ob_start();
         </div>
 
         <div class="card border-0 shadow-sm mt-3">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-shield-lock me-1"></i>
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-shield-lock text-warning me-2"></i>
                     <?= e(t('profile.password.title')) ?>
                 </h3>
+            </div>
+            <div class="card-body">
 
                 <form method="post" action="<?= e(url('/profile/password')) ?>" novalidate>
                     <?= csrf_field() ?>

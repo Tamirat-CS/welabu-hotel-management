@@ -1047,6 +1047,8 @@ return [
     'auth.role_required'                => 'Maaloo maqaa fayyadamaa fi jecha iccitii galchuun dura gahee keessan filadhaa.',
     'auth.customer_portal_badge'        => 'Seensa Maamilaa',
     'auth.private_credentials'          => 'Seensa Herrega Dhuunfaa',
+    'auth.welcome_login'                => 'Baga gara :hotel nagaan dhuftan',
+    'auth.enter_credentials_subtitle'   => 'Herrega keessan seenuuf maqaa fayyadamaa (ykn imeelii) fi jecha icciitii keessan galchaa.',
     'profile.username_invalid'          => 'Maqaan fayyadamaa arfii/lakkoofsa 3–50 (_, ., -) ta\'uu qaba.',
     'profile.username_taken'            => 'Maqaan fayyadamaa kun herrega biraatiin qabameera.',
     'profile.full_name_invalid'         => 'Maaloo maqaa guutuu sirrii galchaa (hanga arfii 120).',

@@ -577,5 +577,74 @@ if ($savedSvcId > 0) {
     $db->execute('DELETE FROM services WHERE id = ?', [$savedSvcId]);
 }
 
+// 12. Unified login + Forgot Password OTP flow for Staff & Customer roles + i18n parity check
+echo "\n12. Forgot Password OTP (Staff + Customer) & Unified Login Translation Checks\n";
+check("Translation key 'auth.welcome_login' renders cleanly", str_contains(t('auth.welcome_login', ['hotel' => 'Welabu Motel']), 'Welabu Motel'));
+
+$mailLogPath  = LOG_PATH . '/mail.log';
+$logMailerQa  = new Mailer(['driver' => 'log']);
+$authSvcQa    = new \App\Services\AuthService(new UserRepository($db), null, null, $logMailerQa);
+$extractLastOtp = static function (string $logFile, int $offsetBefore): string {
+    if (!is_file($logFile)) {
+        return '';
+    }
+    $raw = (string) file_get_contents($logFile, false, null, max(0, $offsetBefore));
+    if (preg_match('/\b(\d{6})\b/', $raw, $m)) {
+        return $m[1];
+    }
+    return '';
+};
+
+$mgrRow = $db->fetchOne("SELECT id, email, password_hash FROM users WHERE username = 'manager' LIMIT 1");
+if ($mgrRow !== null && !empty($mgrRow['email'])) {
+    $mgrEmail   = (string) $mgrRow['email'];
+    $mgrOldHash = (string) $mgrRow['password_hash'];
+    $offBefore  = is_file($mailLogPath) ? (int) filesize($mailLogPath) : 0;
+    $reqStaff   = $authSvcQa->requestPasswordResetOtp($mgrEmail, '127.0.0.1');
+    $staffOtp   = (string) ($reqStaff['dev_otp'] ?? '');
+    if ($staffOtp === '') {
+        $staffOtp = $extractLastOtp($mailLogPath, $offBefore);
+    }
+    check('Staff (manager) OTP request dispatched (log/dev OTP)', $reqStaff['ok'] === true && ($reqStaff['dispatched'] ?? false) === true && preg_match('/^\d{6}$/', $staffOtp) === 1);
+    if ($staffOtp !== '') {
+        $verStaff = $authSvcQa->verifyPasswordResetOtp($mgrEmail, $staffOtp);
+        check('Staff (manager) OTP verify succeeds', $verStaff['ok'] === true && !empty($verStaff['otp_id']));
+        if ($verStaff['ok']) {
+            $compStaff = $authSvcQa->completePasswordResetOtp((int) $verStaff['otp_id'], (int) $verStaff['user_id'], 'QaReset#2026', 'QaReset#2026');
+            check('Staff (manager) OTP completes password reset', $compStaff['ok'] === true);
+            $newMgrHash = (string) $db->fetchValue('SELECT password_hash FROM users WHERE id = ?', [(int) $mgrRow['id']], '');
+            check('Staff (manager) new password hash verifies', password_verify('QaReset#2026', $newMgrHash));
+        }
+    }
+    $db->execute('UPDATE users SET password_hash = ? WHERE id = ?', [$mgrOldHash, (int) $mgrRow['id']]);
+    $db->execute('DELETE FROM password_reset_otps WHERE user_id = ?', [(int) $mgrRow['id']]);
+}
+
+$custQaRow = $custRepo->findByUsernameOrEmail('customer');
+if ($custQaRow !== null && !empty($custQaRow['email'])) {
+    $custEmail   = (string) $custQaRow['email'];
+    $custOldHash = (string) $custQaRow['password_hash'];
+    $custAuthQa  = new \App\Services\CustomerAuthService(null, null, $logMailerQa, $db);
+    $offBefore   = is_file($mailLogPath) ? (int) filesize($mailLogPath) : 0;
+    $reqCust     = $custAuthQa->requestPasswordResetOtp($custEmail, '127.0.0.1');
+    $custOtp     = (string) ($reqCust['dev_otp'] ?? '');
+    if ($custOtp === '') {
+        $custOtp = $extractLastOtp($mailLogPath, $offBefore);
+    }
+    check('Customer OTP request dispatched (log/dev OTP)', $reqCust['ok'] === true && ($reqCust['dispatched'] ?? false) === true && preg_match('/^\d{6}$/', $custOtp) === 1);
+    if ($custOtp !== '') {
+        $verCust = $custAuthQa->verifyOtp($custEmail, $custOtp);
+        check('Customer OTP verify succeeds', $verCust['ok'] === true && !empty($verCust['otp_id']));
+        if ($verCust['ok']) {
+            $compCust = $custAuthQa->completePasswordResetOtp((int) $verCust['otp_id'], (int) $verCust['customer_id'], 'CustReset#2026', 'CustReset#2026');
+            check('Customer OTP completes password reset', $compCust['ok'] === true);
+            $newCustHash = (string) $db->fetchValue('SELECT password_hash FROM customers WHERE id = ?', [(int) $custQaRow['id']], '');
+            check('Customer new password hash verifies', password_verify('CustReset#2026', $newCustHash));
+        }
+    }
+    $db->execute('UPDATE customers SET password_hash = ? WHERE id = ?', [$custOldHash, (int) $custQaRow['id']]);
+    $db->execute('DELETE FROM customer_password_reset_otps WHERE customer_id = ?', [(int) $custQaRow['id']]);
+}
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

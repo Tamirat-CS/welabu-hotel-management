@@ -303,74 +303,21 @@ JS;
     // 10a. Auth routes
     // ---------------------------------------------------------
 
-    $rolePortalMap = [
-        '/admin/login'        => ['role' => 'admin',        'label' => 'Admin',        'icon' => 'bi-shield-lock-fill',  'badge' => 'danger'],
-        '/manager/login'      => ['role' => 'manager',      'label' => 'Manager',      'icon' => 'bi-briefcase-fill',    'badge' => 'primary'],
-        '/accountant/login'   => ['role' => 'accountant',   'label' => 'Accountant',   'icon' => 'bi-calculator-fill',   'badge' => 'warning text-dark'],
-        '/receptionist/login' => ['role' => 'receptionist', 'label' => 'Receptionist', 'icon' => 'bi-person-badge-fill', 'badge' => 'info text-dark'],
-        '/reception/login'    => ['role' => 'receptionist', 'label' => 'Receptionist', 'icon' => 'bi-person-badge-fill', 'badge' => 'info text-dark'],
-        '/housekeeping/login' => ['role' => 'housekeeping', 'label' => 'Housekeeping', 'icon' => 'bi-brush-fill',        'badge' => 'success'],
+    // Redirect legacy role-specific login paths cleanly to the unified Welabu Motel sign-in page
+    $legacyRoleLoginPaths = [
+        '/admin/login',
+        '/manager/login',
+        '/accountant/login',
+        '/receptionist/login',
+        '/reception/login',
+        '/housekeeping/login',
     ];
-
-    // 5 Dedicated, Separate Staff Role Portal Login Screens (zero cross-role disclosure)
-    if (isset($rolePortalMap[$path])) {
-        $portalSpec  = $rolePortalMap[$path];
-        $loginAction = $path;
-
-        if ($method === 'GET') {
-            $dbWarning = null;
-            try {
-                \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
-                redirect_if_authenticated('/dashboard');
-            } catch (\Throwable) {
-                $dbWarning = 'Database not ready — ' . \App\Core\Database::connectionDiagnostic();
-            }
-            require BASE_PATH . '/views/auth/login.php';
-            exit;
-        }
-
-        if ($method === 'POST') {
-            $token = $_POST['_token'] ?? null;
-            if (!verify_csrf(is_string($token) ? $token : null)) {
-                error_page(419);
-            }
-
-            $username = (string) ($_POST['username'] ?? '');
-            $password = (string) ($_POST['password'] ?? '');
-            $result   = auth_service()->login($username, $password);
-
-            if ($result['ok']) {
-                $user       = $result['user'] ?? [];
-                $actualRole = strtolower((string) ($user['role_code'] ?? ''));
-                if ($actualRole !== $portalSpec['role']) {
-                    auth_service()->logout();
-                    store_old(['username' => $username]);
-                    flash('error', t('auth.invalid_credentials'));
-                    redirect($path);
-                }
-                \App\Services\CustomerAuthService::logout();
-                clear_old();
-                flash('success', t('auth.login_success', [
-                    'name' => (string) ($user['full_name'] ?? $username),
-                ]));
-                redirect('/dashboard');
-            }
-
-            store_old(['username' => $username]);
-            $reason  = (string) ($result['reason'] ?? 'invalid');
-            $message = match ($reason) {
-                'disabled' => t('auth.account_disabled'),
-                'locked'   => t('auth.account_locked'),
-                default    => t('auth.invalid_credentials'),
-            };
-            flash('error', $message);
-            redirect($path);
-        }
+    if (in_array($path, $legacyRoleLoginPaths, true)) {
+        redirect('/login');
     }
 
     if ($method === 'GET' && $path === '/login') {
         $dbWarning   = null;
-        $portalSpec  = null;
         $loginAction = '/login';
 
         try {
@@ -427,6 +374,25 @@ JS;
         $username = (string) ($_POST['username'] ?? '');
         $password = (string) ($_POST['password'] ?? '');
 
+        // Unified sign-in across ALL Welabu Motel role takers (Staff + Customers) without exposing any role list
+        $staffResult = auth_service()->login($username, $password);
+        if ($staffResult['ok']) {
+            \App\Services\CustomerAuthService::logout();
+            $staffUser = $staffResult['user'] ?? [];
+            clear_old();
+            flash('success', t('auth.login_success', [
+                'name' => (string) ($staffUser['full_name'] ?? $username),
+            ]));
+            redirect('/dashboard');
+        }
+
+        $staffReason = (string) ($staffResult['reason'] ?? 'invalid');
+        if ($staffReason === 'disabled' || $staffReason === 'locked') {
+            store_old(['username' => $username]);
+            flash('error', $staffReason === 'disabled' ? t('auth.account_disabled') : t('auth.account_locked'));
+            redirect('/login');
+        }
+
         $custAuth = new \App\Services\CustomerAuthService();
         $custRes  = $custAuth->attemptLogin($username, $password);
         if ($custRes['ok']) {
@@ -452,20 +418,10 @@ JS;
         if (!verify_csrf(is_string($token) ? $token : null)) {
             error_page(419);
         }
-        $staffUser = \App\Core\Auth::user();
-        $roleCode  = strtolower((string) ($staffUser['role_code'] ?? ''));
-        $logoutTo  = match ($roleCode) {
-            'admin'        => '/admin/login',
-            'manager'      => '/manager/login',
-            'accountant'   => '/accountant/login',
-            'receptionist' => '/receptionist/login',
-            'housekeeping' => '/housekeeping/login',
-            default        => '/login',
-        };
         \App\Services\CustomerAuthService::logout();
         auth_service()->logout();
         flash('success', t('auth.logout_success'));
-        redirect($logoutTo);
+        redirect('/login');
     }
 
     if ($method === 'GET' && $path === '/logout') {
@@ -3507,6 +3463,9 @@ JS;
 
     // GET /forgot-password — show email form
     if ($method === 'GET' && $path === '/forgot-password') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+            redirect('/customer/dashboard');
+        }
         redirect_if_authenticated('/dashboard');
         require BASE_PATH . '/views/auth/forgot_password.php';
         exit;
@@ -3514,6 +3473,9 @@ JS;
 
     // POST /forgot-password — request OTP (checks Staff users first, then Customer accounts)
     if ($method === 'POST' && $path === '/forgot-password') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+            redirect('/customer/dashboard');
+        }
         redirect_if_authenticated('/dashboard');
 
         $token = $_POST['_token'] ?? null;
@@ -3559,12 +3521,16 @@ JS;
         }
 
         if (($result['driver'] ?? 'log') === 'log') {
-            flash('error', 'Real email delivery is not configured yet (Email Driver is currently set to Local Log). Please ask Admin to configure Google Apps Script (Free Gmail), Brevo API, or Gmail SMTP in Settings -> Email OTP Delivery.');
-            redirect('/forgot-password');
+            if ($isDebug && !empty($result['dev_otp'])) {
+                flash('dev_otp', (string) $result['dev_otp']);
+            } else {
+                flash('error', 'Real email delivery is not configured yet (Email Driver is currently set to Local Log). Please ask Admin to configure Google Apps Script (Free Gmail), Brevo API, or Gmail SMTP in Settings -> Email OTP Delivery.');
+                redirect('/forgot-password');
+            }
+        } else {
+            // Neutral message (OTP is delivered strictly to the user's real email inbox, never shown on screen)
+            flash('info', t('auth.otp.sent'));
         }
-
-        // Neutral message (OTP is delivered strictly to the user's real email inbox, never shown on screen)
-        flash('info', t('auth.otp.sent'));
 
         $_SESSION['_otp_email'] = $email;
         clear_old();
@@ -3573,6 +3539,9 @@ JS;
 
     // GET /forgot-password/verify — show OTP + new-password form
     if ($method === 'GET' && $path === '/forgot-password/verify') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+            redirect('/customer/dashboard');
+        }
         redirect_if_authenticated('/dashboard');
         $email = (string) ($_SESSION['_otp_email'] ?? ($_GET['email'] ?? ''));
         require BASE_PATH . '/views/auth/forgot_password_verify.php';
@@ -3581,6 +3550,9 @@ JS;
 
     // POST /forgot-password/verify — validate OTP + set new password
     if ($method === 'POST' && $path === '/forgot-password/verify') {
+        if (\App\Services\CustomerAuthService::sessionCustomerId() !== null && !\App\Core\Auth::check()) {
+            redirect('/customer/dashboard');
+        }
         redirect_if_authenticated('/dashboard');
 
         $token = $_POST['_token'] ?? null;

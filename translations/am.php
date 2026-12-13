@@ -1044,6 +1044,8 @@ return [
     'auth.role_required'                => 'የተጠቃሚ ስምና የይለፍ ቃል ከማስገባትዎ በፊት እባክዎ ሚናዎን ይምረጡ።',
     'auth.customer_portal_badge'        => 'የደንበኛ መግቢያ',
     'auth.private_credentials'          => 'የግል መለያ መግቢያ',
+    'auth.welcome_login'                => 'ወደ :hotel እንኳን በደህና መጡ',
+    'auth.enter_credentials_subtitle'   => 'ወደ መለያዎ ለመግባት የተጠቃሚ ስምዎን (ወይም ኢሜይል) እና የይለፍ ቃልዎን ያስገቡ።',
     'profile.username_invalid'          => 'የተጠቃሚ ስም ከ3–50 ፊደላት/ቁጥሮች (_, ., -) መሆን አለበት።',
     'profile.username_taken'            => 'ይህ የተጠቃሚ ስም በሌላ መለያ ተይዟል።',
     'profile.full_name_invalid'         => 'እባክዎ ትክክለኛ ሙሉ ስም ያስገቡ (እስከ 120 ፊደላት)።',
