@@ -125,11 +125,11 @@ ob_start();
 
 <!-- My Orders Live Tracker -->
 <div class="card border-0 shadow-sm mb-4">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h2 class="h6 mb-0">
-            <i class="bi bi-list-check text-success me-2"></i><?= e(t('customer.my_orders_heading')) ?>
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center flex-wrap gap-2 py-2 px-3">
+        <h2 class="h6 text-white fw-bold mb-0">
+            <i class="bi bi-list-check text-warning me-2"></i><?= e(t('customer.my_orders_heading')) ?>
         </h2>
-        <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-success">
+        <a href="<?= e(url('/order')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
             <i class="bi bi-plus-circle me-1"></i><?= e(t('orders.new_order')) ?>
         </a>
     </div>
@@ -253,8 +253,8 @@ ob_start();
 
     <div class="col-lg-5">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-header bg-white">
-                <h2 class="h6 mb-0"><i class="bi bi-door-open-fill text-primary me-2"></i><?= e(t('customer.rooms_rates_title')) ?></h2>
+            <div class="card-header bg-dark text-white py-2 px-3">
+                <h2 class="h6 text-white fw-bold mb-0"><i class="bi bi-door-open-fill text-warning me-2"></i><?= e(t('customer.rooms_rates_title')) ?></h2>
             </div>
             <div class="card-body">
                 <ul class="list-unstyled mb-0">

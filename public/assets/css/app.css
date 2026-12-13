@@ -3599,3 +3599,117 @@ body.page-remote-order {
         grid-template-columns: repeat(2, minmax(0, 1fr));
     }
 }
+
+/* =========================================================================
+   Modern Animated Typography, Live Badges & High-Contrast Card Headers
+   ========================================================================= */
+@keyframes wbShimmerBorder {
+    0%   { background-position: 0% 50%; }
+    50%  { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+}
+
+@keyframes wbStatPop {
+    0%   { opacity: 0.35; transform: translateY(6px) scale(0.95); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+}
+
+@keyframes wbSlideIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to   { opacity: 1; transform: translateY(0); }
+}
+
+.wb-fade-slide {
+    animation: wbSlideIn 0.42s var(--ease) both;
+}
+
+.wb-text-animated {
+    font-weight: 800 !important;
+    background: linear-gradient(90deg, #064e3b 0%, #059669 40%, #b45309 75%, #064e3b 100%);
+    background-size: 220% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    animation: wbShimmerBorder 8s linear infinite;
+}
+
+.wb-clock-chip {
+    display: inline-flex;
+    align-items: center;
+    font-size: 0.72rem;
+    font-weight: 800;
+    color: #064e3b;
+    background: #ecfdf5;
+    border: 1px solid rgba(5, 150, 105, 0.35);
+    padding: 2px 8px;
+    border-radius: 999px;
+}
+
+.wb-logo-pulse {
+    animation: wbPulseSoft 3.5s ease-in-out infinite;
+}
+
+.kpi-value {
+    animation: wbStatPop 0.55s var(--ease) both;
+    letter-spacing: -0.025em;
+}
+
+/* Extended stagger for 5-8 column stat grids */
+.row > [class*="col"]:nth-child(5) .kpi-card,
+.row > [class*="col"]:nth-child(5) .stat-card { animation-delay: 195ms; }
+.row > [class*="col"]:nth-child(6) .kpi-card,
+.row > [class*="col"]:nth-child(6) .stat-card { animation-delay: 240ms; }
+.row > [class*="col"]:nth-child(7) .kpi-card,
+.row > [class*="col"]:nth-child(7) .stat-card { animation-delay: 285ms; }
+.row > [class*="col"]:nth-child(8) .kpi-card,
+.row > [class*="col"]:nth-child(8) .stat-card { animation-delay: 330ms; }
+
+/* Guarantee sharp white text inside all dark card headers */
+.card-header.bg-dark,
+.card-header.bg-dark h1,
+.card-header.bg-dark h2,
+.card-header.bg-dark h3,
+.card-header.bg-dark h4 {
+    color: #ffffff !important;
+    font-weight: 800 !important;
+    letter-spacing: 0.02em;
+}
+
+.card-header.bg-dark {
+    background: linear-gradient(90deg, #0c2319 0%, #143628 60%, #1c2c24 100%) !important;
+    border-bottom: 2px solid #d4a017 !important;
+}
+
+/* Order portal hero animated gradient text */
+.order-hero-card h1 {
+    font-weight: 800 !important;
+    animation: wbHeadingSlide 0.48s var(--ease) both;
+}
+
+.login-title {
+    font-weight: 800 !important;
+    background: linear-gradient(90deg, #052f18 0%, #0b6e3a 45%, #b45309 80%, #052f18 100%);
+    background-size: 200% auto;
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent !important;
+    animation: wbHeadingSlide 0.45s var(--ease) both, wbShimmerBorder 8s ease infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .wb-fade-slide,
+    .wb-text-animated,
+    .wb-logo-pulse,
+    .kpi-value,
+    .login-title,
+    .order-hero-card h1 {
+        animation: none !important;
+    }
+    .wb-text-animated,
+    .login-title {
+        background: none !important;
+        color: #064e3b !important;
+        -webkit-text-fill-color: #064e3b !important;
+    }
+}
+

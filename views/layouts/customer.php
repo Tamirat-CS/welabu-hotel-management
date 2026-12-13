@@ -109,6 +109,8 @@ $currentLang = Translator::current();
 <main class="container-xl py-4">
     <div id="reactAppLiveMount"
          data-portal="customer"
+         data-role="customer"
+         data-user="<?= e($custName) ?>"
          data-base="<?= e(rtrim(url('/'), '/')) ?>"
          data-orders-view="1"></div>
     <?php if (has_flash('success')): ?>

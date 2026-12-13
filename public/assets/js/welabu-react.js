@@ -12,49 +12,31 @@
     const e = window.React.createElement;
     const { useState, useEffect, useCallback } = window.React;
 
-    const ROLE_META = {
-        admin: {
-            title: 'Admin',
-            badgeBg: '#dc2626',
-            badgeFg: '#ffffff',
-            icon: 'bi-shield-lock-fill',
-            scope: 'Full motel operations, staff roles, settings & incoming remote orders',
-        },
-        manager: {
-            title: 'Manager',
-            badgeBg: '#1d4ed8',
-            badgeFg: '#ffffff',
-            icon: 'bi-briefcase-fill',
-            scope: 'Daily operations, rooms, reservations, reports & incoming orders',
-        },
-        accountant: {
-            title: 'Accountant',
-            badgeBg: '#b45309',
-            badgeFg: '#ffffff',
-            icon: 'bi-calculator-fill',
-            scope: 'CBE & Telebirr payment verification, invoices & financial reports',
-        },
-        receptionist: {
-            title: 'Receptionist',
-            badgeBg: '#0d9488',
-            badgeFg: '#ffffff',
-            icon: 'bi-person-badge-fill',
-            scope: 'Front desk check-in/out, guest bookings & live delivery orders',
-        },
-        housekeeping: {
-            title: 'Housekeeping',
-            badgeBg: '#15803d',
-            badgeFg: '#ffffff',
-            icon: 'bi-brush-fill',
-            scope: 'Room readiness board, maintenance tasks & incoming service orders',
-        },
-        customer: {
-            title: 'Customer',
-            badgeBg: '#0b6e3a',
-            badgeFg: '#ffffff',
-            icon: 'bi-bag-heart-fill',
-            scope: 'Order food & services online, upload receipts & track live delivery',
-        },
+    const ROLE_QUICK_ACTIONS = {
+        admin: [
+            { label: 'Staff & Handover', path: '/users', icon: 'bi-people-fill', cls: 'btn-outline-primary' },
+            { label: 'Services & Photos', path: '/services', icon: 'bi-images', cls: 'btn-outline-success' },
+        ],
+        manager: [
+            { label: 'Reports', path: '/reports', icon: 'bi-graph-up-arrow', cls: 'btn-outline-primary' },
+            { label: 'Rooms', path: '/rooms', icon: 'bi-door-closed-fill', cls: 'btn-outline-success' },
+        ],
+        accountant: [
+            { label: 'Invoices', path: '/invoices', icon: 'bi-receipt', cls: 'btn-outline-primary' },
+            { label: 'Payments', path: '/payments', icon: 'bi-cash-coin', cls: 'btn-outline-success' },
+        ],
+        receptionist: [
+            { label: 'New Booking', path: '/reservations/new', icon: 'bi-plus-circle-fill', cls: 'btn-outline-primary' },
+            { label: 'Reservations', path: '/reservations', icon: 'bi-calendar-check', cls: 'btn-outline-success' },
+        ],
+        housekeeping: [
+            { label: 'Cleaning Board', path: '/housekeeping', icon: 'bi-kanban-fill', cls: 'btn-outline-primary' },
+            { label: 'My Tasks', path: '/housekeeping/my', icon: 'bi-check2-square', cls: 'btn-outline-success' },
+        ],
+        customer: [
+            { label: 'Services & Photos', path: '/services/browse', icon: 'bi-images', cls: 'btn-outline-success' },
+            { label: 'Track Order', path: '/order/track', icon: 'bi-search', cls: 'btn-outline-primary' },
+        ],
     };
 
     function WmInlineSvg(size) {
@@ -81,118 +63,29 @@
         );
     }
 
-    function LoginRolePreview() {
-        const selectEl = document.getElementById('loginAccountSelect');
-        const userInput = document.getElementById('username');
-        const pwInput = document.getElementById('password');
-        const [selectedRole, setSelectedRole] = useState('');
-        const [selectedUsername, setSelectedUsername] = useState('');
-
-        const readSelection = useCallback(function () {
-            if (!selectEl) return;
-            const opt = selectEl.options[selectEl.selectedIndex];
-            const val = selectEl.value || '';
-            const role = opt ? (opt.getAttribute('data-role') || '') : '';
-            if (!val || val === '__register_customer__' || !role) {
-                setSelectedRole('');
-                setSelectedUsername('');
-                return;
-            }
-            setSelectedRole(role);
-            setSelectedUsername(role);
-        }, [selectEl]);
-
-        useEffect(function () {
-            readSelection();
-            if (!selectEl) return;
-            selectEl.addEventListener('change', readSelection);
-            return function () {
-                selectEl.removeEventListener('change', readSelection);
-            };
-        }, [selectEl, readSelection]);
-
-        const pickRole = function (roleKey) {
-            if (!selectEl) return;
-            for (let i = 0; i < selectEl.options.length; i++) {
-                const o = selectEl.options[i];
-                if (o.getAttribute('data-role') === roleKey && o.value && o.value !== '__register_customer__') {
-                    selectEl.value = o.value;
-                    selectEl.dispatchEvent(new Event('change', { bubbles: true }));
-                    if (userInput) userInput.focus();
-                    break;
-                }
-            }
-        };
-
-        const quickButtons = e(
-            'div',
-            { className: 'wb-role-btn-grid' },
-            Object.keys(ROLE_META).map(function (rk) {
-                const m = ROLE_META[rk];
-                const isActive = selectedRole === rk;
-                return e(
-                    'button',
-                    {
-                        key: rk,
-                        type: 'button',
-                        className: 'wb-role-quick-btn' + (isActive ? ' is-active' : ''),
-                        style: isActive ? { backgroundColor: m.badgeBg, color: m.badgeFg, borderColor: m.badgeBg } : null,
-                        onClick: function () { pickRole(rk); },
-                    },
-                    e('i', { className: 'bi ' + m.icon + ' me-1' }),
-                    m.title
-                );
-            })
-        );
-
-        if (!selectedRole || !ROLE_META[selectedRole]) {
-            return e(
-                'div',
-                { className: 'wb-react-role-wrap' },
-                quickButtons,
-                e(
-                    'div',
-                    { className: 'wb-react-role-hint mt-2' },
-                    e('i', { className: 'bi bi-person-check-fill text-success me-2' }),
-                    e('span', { className: 'fw-semibold' }, 'Choose a role from the dropdown or tap a role button above.')
-                )
-            );
+    function formatEatClock() {
+        try {
+            return new Date().toLocaleTimeString('en-US', {
+                timeZone: 'Africa/Addis_Ababa',
+                hour: '2-digit',
+                minute: '2-digit',
+                second: '2-digit',
+                hour12: true,
+            });
+        } catch (err) {
+            return new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
         }
-
-        const meta = ROLE_META[selectedRole];
-        return e(
-            'div',
-            { className: 'wb-react-role-wrap' },
-            quickButtons,
-            e(
-                'div',
-                { className: 'wb-react-role-card mt-2', role: 'status', 'aria-live': 'polite' },
-                e(
-                    'div',
-                    { className: 'wb-react-role-top' },
-                    e(
-                        'span',
-                        {
-                            className: 'wb-react-role-pill',
-                            style: { backgroundColor: meta.badgeBg, color: meta.badgeFg },
-                        },
-                        e('i', { className: 'bi ' + meta.icon + ' me-1' }),
-                        meta.title
-                    ),
-                    e('span', { className: 'wb-react-role-user fw-bold' }, e('i', { className: 'bi bi-lock-fill me-1' }), 'Protected Portal')
-                ),
-                e('div', { className: 'wb-react-role-desc fw-semibold' }, meta.scope)
-            )
-        );
     }
 
     function AppLiveCommandBar(props) {
         const portal = props.portal || 'staff';
+        const roleCode = (props.roleCode || (portal === 'customer' ? 'customer' : 'staff')).toLowerCase();
         const base = (props.baseUrl || '').replace(/\/+$/, '');
         const canViewOrders = props.canViewOrders === true;
         const [metrics, setMetrics] = useState(null);
         const [dbReady, setDbReady] = useState(true);
         const [refreshing, setRefreshing] = useState(false);
+        const [clockText, setClockText] = useState(formatEatClock);
 
         const fetchLive = useCallback(function () {
             if (typeof window.WelabuApp === 'undefined' || !window.WelabuApp.api) return;
@@ -216,6 +109,13 @@
         }, []);
 
         useEffect(function () {
+            const clockTimer = setInterval(function () {
+                if (!document.hidden) setClockText(formatEatClock());
+            }, 1000);
+            return function () { clearInterval(clockTimer); };
+        }, []);
+
+        useEffect(function () {
             if (!canViewOrders && portal !== 'customer') return;
             fetchLive();
             const timer = setInterval(function () {
@@ -224,22 +124,28 @@
             return function () { clearInterval(timer); };
         }, [canViewOrders, portal, fetchLive]);
 
+        const roleLinks = ROLE_QUICK_ACTIONS[roleCode] || [];
+
         return e(
             'div',
-            { className: 'wb-react-appbar shadow-sm mb-3' },
+            { className: 'wb-react-appbar shadow-sm mb-3 wb-fade-slide' },
             e(
                 'div',
                 { className: 'wb-react-appbar-left' },
-                e('span', { className: 'wb-react-appbar-logo', 'aria-hidden': 'true' }, WmInlineSvg(22)),
+                e('span', { className: 'wb-react-appbar-logo wb-logo-pulse', 'aria-hidden': 'true' }, WmInlineSvg(22)),
                 e(
                     'div',
                     null,
-                    e('div', { className: 'wb-react-appbar-title' }, 'Welabu Motel App'),
+                    e('div', { className: 'wb-react-appbar-title wb-text-animated' }, 'Welabu Motel App'),
                     e(
                         'div',
                         { className: 'wb-react-appbar-sub' },
                         e('span', { className: 'wb-dot ' + (dbReady ? 'is-online' : 'is-offline') }),
-                        dbReady ? 'Cloud Sync Live' : 'Offline Mode'
+                        e('span', null, dbReady ? 'Cloud Sync Live' : 'Offline Mode'),
+                        e('span', { className: 'wb-clock-chip ms-1' },
+                            e('i', { className: 'bi bi-clock-fill me-1' }),
+                            clockText
+                        )
                     )
                 )
             ),
@@ -253,6 +159,14 @@
             e(
                 'div',
                 { className: 'wb-react-appbar-actions' },
+                roleLinks.map(function (item) {
+                    return e(
+                        'a',
+                        { key: item.path, href: base + item.path, className: 'btn btn-sm fw-bold ' + item.cls },
+                        e('i', { className: 'bi ' + item.icon + ' me-1' }),
+                        item.label
+                    );
+                }),
                 portal === 'customer'
                     ? e(
                         'a',
@@ -260,20 +174,12 @@
                         e('i', { className: 'bi bi-bag-plus-fill me-1' }),
                         'Order Now'
                     )
-                    : [
-                        e(
-                            'a',
-                            { key: 'dash', href: base + '/dashboard', className: 'btn btn-sm btn-outline-success fw-bold' },
-                            e('i', { className: 'bi bi-speedometer2 me-1' }),
-                            'Dashboard'
-                        ),
-                        canViewOrders && e(
-                            'a',
-                            { key: 'ord', href: base + '/remote-orders', className: 'btn btn-sm btn-success fw-bold' },
-                            e('i', { className: 'bi bi-bag-heart-fill me-1' }),
-                            'Orders' + (metrics && metrics.pending > 0 ? ' (' + metrics.pending + ')' : '')
-                        ),
-                    ],
+                    : canViewOrders && e(
+                        'a',
+                        { href: base + '/remote-orders', className: 'btn btn-sm btn-success fw-bold' },
+                        e('i', { className: 'bi bi-bag-heart-fill me-1' }),
+                        'Orders' + (metrics && metrics.pending > 0 ? ' (' + metrics.pending + ')' : '')
+                    ),
                 e(
                     'button',
                     {
@@ -304,6 +210,8 @@
         if (appBarMount) {
             mountNode(appBarMount, e(AppLiveCommandBar, {
                 portal: appBarMount.getAttribute('data-portal') || 'staff',
+                roleCode: appBarMount.getAttribute('data-role') || '',
+                userName: appBarMount.getAttribute('data-user') || '',
                 baseUrl: appBarMount.getAttribute('data-base') || '',
                 canViewOrders: appBarMount.getAttribute('data-orders-view') === '1',
             }));

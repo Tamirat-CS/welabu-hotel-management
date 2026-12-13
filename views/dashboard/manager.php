@@ -126,36 +126,7 @@ $thankYous = $summary['customer_thank_yous'] ?? [];
 include __DIR__ . '/partials/customer_thank_yous_list.php';
 ?>
 
-<div class="row g-3 mb-4">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-bar-chart-line me-1"></i>
-                    <?= e(t('dashboard.revenue_7days')) ?>
-                </h3>
-                <div class="revenue-bars">
-                    <?php foreach ($revenue7 as $day => $amount):
-                        $pct = $amount > 0 ? ($amount / $maxRevenue) * 100 : 0;
-                        $pct = max(4, min(100, $pct));
-                        ?>
-                        <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">
-                            <div class="revenue-bar-value small text-muted">
-                                <?= $amount > 0 ? e(number_format($amount, 0)) : '' ?>
-                            </div>
-                            <div class="revenue-bar-track">
-                                <div class="revenue-bar-fill" style="height: <?= (float) $pct ?>%;"></div>
-                            </div>
-                            <div class="revenue-bar-label small text-muted">
-                                <?= e(date('D', strtotime($day))) ?>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<?php include __DIR__ . '/partials/revenue_chart.php'; ?>
 
 <div class="row g-3 mb-4">
     <div class="col-lg-6">

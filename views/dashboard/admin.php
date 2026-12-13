@@ -177,37 +177,8 @@ ob_start();
     </div>
 </div>
 
-<!-- 7-day revenue chart (CSS bars, no JS library) -->
-<div class="row g-3 mb-4">
-    <div class="col-12">
-        <div class="card border-0 shadow-sm">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-bar-chart-line me-1"></i>
-                    <?= e(t('dashboard.revenue_7days')) ?>
-                </h3>
-                <div class="revenue-bars">
-                    <?php foreach ($revenue7 as $day => $amount):
-                        $pct = $amount > 0 ? ($amount / $maxRevenue) * 100 : 0;
-                        $pct = max(4, min(100, $pct)); // min 4% so empty days still show
-                        ?>
-                        <div class="revenue-bar-wrap" title="<?= e($day) ?> — ETB <?= e(number_format($amount, 2)) ?>">
-                            <div class="revenue-bar-value small text-muted">
-                                <?= $amount > 0 ? e(number_format($amount, 0)) : '' ?>
-                            </div>
-                            <div class="revenue-bar-track">
-                                <div class="revenue-bar-fill" style="height: <?= (float) $pct ?>%;"></div>
-                            </div>
-                            <div class="revenue-bar-label small text-muted">
-                                <?= e(date('D', strtotime($day))) ?>
-                            </div>
-                        </div>
-                    <?php endforeach; ?>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
+<!-- 7-day revenue chart (shared CSS animated chart) -->
+<?php include __DIR__ . '/partials/revenue_chart.php'; ?>
 
 <!-- Incoming Customer Service Orders -->
 <?php
@@ -243,14 +214,19 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
     </div>
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-grid-1x2 me-1"></i>
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-grid-1x2-fill text-warning me-2"></i>
                     <?= e(t('nav.room_types')) ?>
                 </h3>
+                <a href="<?= e(url('/room-types')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
+                    <i class="bi bi-eye me-1"></i><?= e(t('dashboard.view_all')) ?>
+                </a>
+            </div>
+            <div class="card-body p-0">
                 <div class="table-responsive">
-                    <table class="table table-sm align-middle mb-0">
-                        <thead class="text-muted small">
+                    <table class="table table-hover table-sm align-middle mb-0">
+                        <thead class="table-light">
                             <tr>
                                 <th><?= e(t('room_types.name')) ?></th>
                                 <th class="text-end"><?= e(t('common.total')) ?></th>
@@ -279,11 +255,16 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
 <div class="row g-3">
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
-            <div class="card-body">
-                <h3 class="h6 text-uppercase text-muted mb-3">
-                    <i class="bi bi-star me-1"></i>
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-star-fill text-warning me-2"></i>
                     <?= e(t('services.title')) ?>
                 </h3>
+                <a href="<?= e(url('/services')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
+                    <i class="bi bi-images me-1"></i><?= e(t('dashboard.view_all')) ?>
+                </a>
+            </div>
+            <div class="card-body">
                 <?php if ($summary['top_services'] === []): ?>
                     <p class="text-muted small mb-0"><?= e(t('common.no_results')) ?></p>
                 <?php else: ?>
@@ -303,16 +284,16 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
     </div>
     <div class="col-lg-6">
         <div class="card border-0 shadow-sm h-100">
+            <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                    <i class="bi bi-tools text-warning me-2"></i>
+                    <?= e(t('maintenance.title')) ?>
+                </h3>
+                <a href="<?= e(url('/maintenance')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
+                    <?= e(t('dashboard.view_all')) ?>
+                </a>
+            </div>
             <div class="card-body">
-                <div class="d-flex justify-content-between align-items-center mb-3">
-                    <h3 class="h6 text-uppercase text-muted mb-0">
-                        <i class="bi bi-tools me-1"></i>
-                        <?= e(t('maintenance.title')) ?>
-                    </h3>
-                    <a href="<?= e(url('/maintenance')) ?>" class="btn btn-xs btn-outline-warning py-0 px-2 small">
-                        <?= e(t('dashboard.view_all')) ?>
-                    </a>
-                </div>
                 <?php if ($summary['maintenance'] === []): ?>
                     <p class="text-muted small mb-0"><?= e(t('dashboard.no_maintenance')) ?></p>
                 <?php else: ?>

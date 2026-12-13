@@ -14,14 +14,14 @@ $departures = $departures ?? [];
 $listTitle  = $listTitle ?? t('dashboard.today_departures');
 ?>
 <div class="card border-0 shadow-sm h-100">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+        <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+            <i class="bi bi-box-arrow-right text-warning me-2"></i>
+            <?= e($listTitle) ?>
+        </h3>
+        <span class="badge text-bg-danger rounded-pill"><?= count($departures) ?></span>
+    </div>
     <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h6 text-uppercase text-dark fw-bold mb-0">
-                <i class="bi bi-box-arrow-right text-danger me-1"></i>
-                <?= e($listTitle) ?>
-            </h3>
-            <span class="badge text-bg-danger rounded-pill"><?= count($departures) ?></span>
-        </div>
 
         <?php if ($departures === []): ?>
             <div class="text-center py-4">

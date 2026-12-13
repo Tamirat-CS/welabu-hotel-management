@@ -262,6 +262,8 @@ $pendingRemoteOrders = Auth::can('remote_orders.view')
             <div class="app-container-inner">
                 <div id="reactAppLiveMount"
                      data-portal="staff"
+                     data-role="<?= e($roleSlug) ?>"
+                     data-user="<?= e($userName) ?>"
                      data-base="<?= e(rtrim(url('/'), '/')) ?>"
                      data-orders-view="<?= Auth::can('remote_orders.view') ? '1' : '0' ?>"></div>
 

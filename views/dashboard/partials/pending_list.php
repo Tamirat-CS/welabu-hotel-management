@@ -12,14 +12,14 @@ declare(strict_types=1);
 $pending = $pending ?? [];
 ?>
 <div class="card border-0 shadow-sm h-100">
+    <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+        <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+            <i class="bi bi-hourglass-split text-warning me-2"></i>
+            <?= e(t('dashboard.pending_reservations')) ?>
+        </h3>
+        <span class="badge text-bg-warning text-dark rounded-pill fw-bold"><?= count($pending) ?></span>
+    </div>
     <div class="card-body">
-        <div class="d-flex justify-content-between align-items-center mb-3">
-            <h3 class="h6 text-uppercase text-dark fw-bold mb-0">
-                <i class="bi bi-hourglass-split text-warning me-1"></i>
-                <?= e(t('dashboard.pending_reservations')) ?>
-            </h3>
-            <span class="badge text-bg-warning rounded-pill"><?= count($pending) ?></span>
-        </div>
 
         <?php if ($pending === []): ?>
            <div class="text-center py-4">

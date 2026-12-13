@@ -222,11 +222,16 @@ ob_start();
     <div class="row g-3 mt-1 mb-4">
         <div class="col-12">
             <div class="card border-0 shadow-sm">
-                <div class="card-body">
-                    <h3 class="h6 text-uppercase text-muted mb-3">
-                        <i class="bi bi-tools me-1"></i>
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3">
+                    <h3 class="h6 text-uppercase text-white fw-bold mb-0">
+                        <i class="bi bi-tools text-warning me-2"></i>
                         <?= e(t('maintenance.title')) ?>
                     </h3>
+                    <a href="<?= e(url('/maintenance')) ?>" class="btn btn-xs btn-warning text-dark fw-bold">
+                        <?= e(t('dashboard.view_all')) ?>
+                    </a>
+                </div>
+                <div class="card-body">
                     <ul class="list-unstyled mb-0">
                         <?php foreach ($summary['maintenance'] as $m): ?>
                             <li class="py-2 border-bottom small">

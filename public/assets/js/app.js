@@ -128,4 +128,46 @@
         }, 25000);
     }
 
+    // Bold animated KPI & metric count-up engine across all dashboards
+    const reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (!reduceMotion && typeof window.requestAnimationFrame === 'function') {
+        document.querySelectorAll('.kpi-value, .wb-count-up').forEach(function (el) {
+            const raw = (el.textContent || '').trim();
+            if (!raw) return;
+            // Match optional prefix (e.g. 'ETB '), numeric body (digits + optional commas/decimal), optional suffix (e.g. '%')
+            const match = raw.match(/^([^\d\-]*?)(\d[\d,]*(?:\.\d+)?)([^\d]*)$/);
+            if (!match) return;
+            const prefix = match[1];
+            const numStr = match[2];
+            const suffix = match[3];
+            const decimals = numStr.indexOf('.') !== -1 ? numStr.split('.')[1].length : 0;
+            const target = parseFloat(numStr.replace(/,/g, ''));
+            if (!isFinite(target) || target <= 0) return;
+
+            const startTs = performance.now();
+            const duration = 680;
+            const hasComma = numStr.indexOf(',') !== -1;
+
+            function formatNum(val) {
+                const fixed = val.toFixed(decimals);
+                if (!hasComma) return fixed;
+                const parts = fixed.split('.');
+                parts[0] = parts[0].replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+                return parts.join('.');
+            }
+
+            function step(now) {
+                const progress = Math.min(1, (now - startTs) / duration);
+                const eased = 1 - Math.pow(1 - progress, 3);
+                el.textContent = prefix + formatNum(target * eased) + suffix;
+                if (progress < 1) {
+                    requestAnimationFrame(step);
+                } else {
+                    el.textContent = raw;
+                }
+            }
+            requestAnimationFrame(step);
+        });
+    }
+
 })();
