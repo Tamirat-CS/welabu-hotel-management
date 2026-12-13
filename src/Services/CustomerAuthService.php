@@ -28,17 +28,20 @@ final class CustomerAuthService
     private CustomerRepository $customers;
     private UserRepository $staffUsers;
     private Mailer $mailer;
+    private AuditService $audit;
 
     public function __construct(
         ?CustomerRepository $customers = null,
         ?UserRepository $staffUsers = null,
         ?Mailer $mailer = null,
-        ?Database $db = null
+        ?Database $db = null,
+        ?AuditService $audit = null
     ) {
         $db               = $db ?? Database::instance();
         $this->customers  = $customers ?? new CustomerRepository($db);
         $this->staffUsers = $staffUsers ?? new UserRepository($db);
         $this->mailer     = $mailer ?? new Mailer();
+        $this->audit      = $audit ?? new AuditService(null, $db);
     }
 
     public static function sessionCustomerId(): ?int
@@ -77,8 +80,15 @@ final class CustomerAuthService
 
     public static function logout(): void
     {
+        $cid = self::sessionCustomerId();
         if (session_status() === PHP_SESSION_ACTIVE) {
             unset($_SESSION[self::SESSION_KEY]);
+        }
+        if ($cid !== null) {
+            try {
+                (new AuditService())->log(0, 'auth', 'customer.logout', $cid, "Customer #{$cid} logged out");
+            } catch (\Throwable) {
+            }
         }
     }
 
@@ -143,6 +153,7 @@ final class CustomerAuthService
 
         $this->customers->recordLogin($id);
         self::loginById($id);
+        $this->audit->log(0, 'auth', 'customer.login', $id, "Customer '{$username}' registered & logged in");
 
         return ['ok' => true, 'errors' => [], 'customer_id' => $id];
     }
@@ -172,6 +183,13 @@ final class CustomerAuthService
 
         $this->customers->recordLogin((int) $customer['id']);
         self::loginById((int) $customer['id']);
+        $this->audit->log(
+            0,
+            'auth',
+            'customer.login',
+            (int) $customer['id'],
+            "Customer '{$customer['username']}' logged in"
+        );
 
         return ['ok' => true, 'reason' => 'ok', 'customer' => $customer];
     }

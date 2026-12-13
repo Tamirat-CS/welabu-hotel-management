@@ -760,5 +760,97 @@ foreach ($activeCatalogQa as $svcItem) {
 }
 check('All catalog services resolve valid photo files', $allImgsResolve);
 
+// 15. Admin ON/OFF Service Availability, Same-Day Exclusive Guard & Login/Logout Audit RBAC
+echo "\n15. Service Availability Toggle, Exclusive Today Guard & Login/Logout Audit RBAC\n";
+$laundryRow = $db->fetchOne("SELECT id, is_active FROM services WHERE code = 'LAUNDRY' LIMIT 1");
+if ($laundryRow !== null) {
+    $lId   = (int) $laundryRow['id'];
+    $origA = (int) $laundryRow['is_active'];
+    $tOff  = $orderSvc->toggleServiceActive($lId, $adminUidQa);
+    check('Admin toggleServiceActive turned LAUNDRY OFF (0)', ($tOff['ok'] ?? false) === true && ($tOff['is_active'] ?? -1) === 0);
+
+    $availMap = [];
+    foreach ($orderSvc->catalogWithAvailability(true) as $rowAv) {
+        $availMap[(int) $rowAv['id']] = $rowAv;
+    }
+    check('catalogWithAvailability shows LAUNDRY as unavailable when OFF', isset($availMap[$lId]) && $availMap[$lId]['is_available'] === false);
+
+    file_put_contents($tmpPng, $pngBytes);
+    file_put_contents($tmpNidPng, $pngBytes);
+    $rejOffOrder = $orderSvc->submitOrder([
+        'customer_name'  => 'Blocked OFF Customer',
+        'customer_phone' => '0930998877',
+        'customer_email' => 'blocked_off@example.com',
+        'service_mode'   => 'pickup',
+        'payment_method' => 'cbe',
+        'qty'            => [$lId => 1],
+    ], [
+        'payment_screenshot' => ['name' => 'pay.png', 'type' => 'image/png', 'tmp_name' => $tmpPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+        'national_id_file'   => ['name' => 'id.png', 'type' => 'image/png', 'tmp_name' => $tmpNidPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+    ], null);
+    check('submitOrder rejects OFF/unavailable service clearly',
+        $rejOffOrder['ok'] === false && str_contains(implode(' ', $rejOffOrder['errors']), 'not available')
+    );
+
+    // Restore LAUNDRY active state & remove toggle audit entry
+    if ($origA === 1) {
+        $orderSvc->toggleServiceActive($lId, $adminUidQa);
+    }
+    $db->execute("DELETE FROM audit_logs WHERE module = 'services' AND action = 'service.toggle' AND record_id = ?", [$lId]);
+}
+
+// Test Conference Room (`CONF`) same-day exclusive booking protection
+$confRow = $db->fetchOne("SELECT id FROM services WHERE code = 'CONF' LIMIT 1");
+if ($confRow !== null) {
+    $confId = (int) $confRow['id'];
+    file_put_contents($tmpPng, $pngBytes);
+    file_put_contents($tmpNidPng, $pngBytes);
+    $confFirst = $orderSvc->submitOrder([
+        'customer_name'  => 'Conference Booker 1',
+        'customer_phone' => '0930554433',
+        'customer_email' => 'conf1@example.com',
+        'service_mode'   => 'pickup',
+        'payment_method' => 'cbe',
+        'qty'            => [$confId => 1],
+    ], [
+        'payment_screenshot' => ['name' => 'pay.png', 'type' => 'image/png', 'tmp_name' => $tmpPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+        'national_id_file'   => ['name' => 'id.png', 'type' => 'image/png', 'tmp_name' => $tmpNidPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+    ], null);
+    check('First CONF booking today succeeds', $confFirst['ok'] === true);
+
+    $confSecond = $orderSvc->submitOrder([
+        'customer_name'  => 'Conference Booker 2',
+        'customer_phone' => '0930554499',
+        'customer_email' => 'conf2@example.com',
+        'service_mode'   => 'pickup',
+        'payment_method' => 'telebirr',
+        'qty'            => [$confId => 1],
+    ], [
+        'payment_screenshot' => ['name' => 'pay.png', 'type' => 'image/png', 'tmp_name' => $tmpPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+        'national_id_file'   => ['name' => 'id.png', 'type' => 'image/png', 'tmp_name' => $tmpNidPng, 'error' => UPLOAD_ERR_OK, 'size' => strlen($pngBytes)],
+    ], null);
+    check('Second CONF booking today rejected because already taken today',
+        $confSecond['ok'] === false && str_contains(implode(' ', $confSecond['errors']), 'Already booked today')
+    );
+    if (!empty($confFirst['order_id'])) {
+        $db->execute('DELETE FROM remote_orders WHERE id = ?', [(int) $confFirst['order_id']]);
+    }
+}
+
+// Verify AuditService hides auth login/logout records when includeAuth=false
+$auditSvcQa = new \App\Services\AuditService(null, $db);
+$auditSvcQa->log($adminUidQa, 'auth', 'login', $adminUidQa, 'QA Login Audit Isolation Check');
+$adminAuthRes = $auditSvcQa->list(['module' => 'auth'], 1, 20, true);
+$nonAdminRes  = $auditSvcQa->list(['module' => 'auth'], 1, 20, false);
+$nonAdminMods = $auditSvcQa->distinctModules(false);
+check('Admin/Manager audit query sees login/auth events while non-Admin/non-Manager cannot',
+    ($adminAuthRes['total'] ?? 0) > 0
+    && ($nonAdminRes['total'] ?? -1) === 0
+    && !in_array('auth', $nonAdminMods, true)
+);
+$db->execute("DELETE FROM audit_logs WHERE description = 'QA Login Audit Isolation Check'");
+@unlink($tmpPng);
+@unlink($tmpNidPng);
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

@@ -100,9 +100,10 @@ final class AuditService
      * @return array{items:array<int,array<string,mixed>>, total:int, page:int, per_page:int, pages:int}
      * @throws AuditException on invalid date format / range
      */
-    public function list(array $filters, int $page = 1, int $perPage = 50): array
+    public function list(array $filters, int $page = 1, int $perPage = 50, bool $includeAuth = true): array
     {
-        $clean = $this->normalizeFilters($filters);
+        $clean                 = $this->normalizeFilters($filters);
+        $clean['include_auth'] = $includeAuth;
 
         $page    = max(1, $page);
         $perPage = max(1, min(200, $perPage));
@@ -127,9 +128,9 @@ final class AuditService
      *
      * @return array<int,string>
      */
-    public function distinctModules(): array
+    public function distinctModules(bool $includeAuth = true): array
     {
-        return $this->repo->distinctModules();
+        return $this->repo->distinctModules($includeAuth);
     }
 
     // -----------------------------------------------------------------

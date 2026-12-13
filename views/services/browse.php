@@ -91,18 +91,20 @@ ob_start();
             <?php else: ?>
                 <div class="row g-3">
                     <?php foreach ($catalog as $svc):
-                        $hasImg = !empty($svc['image_path']);
-                        $svcUrl = $customer !== null
+                        $hasImg  = !empty($svc['image_path']);
+                        $isAvail = (bool) ($svc['is_available'] ?? ((int) ($svc['is_active'] ?? 1) === 1));
+                        $whyOff  = (string) ($svc['availability_reason'] ?? 'Unavailable Today');
+                        $svcUrl  = $customer !== null
                             ? url('/order?service=' . (int) $svc['id'])
                             : url('/register');
                     ?>
                         <div class="col-md-6 col-lg-4">
-                            <div class="card h-100 border shadow-sm overflow-hidden">
+                            <div class="card h-100 border shadow-sm overflow-hidden <?= $isAvail ? '' : 'opacity-75 border-danger-subtle' ?>">
                                 <?php if ($hasImg): ?>
                                     <img src="<?= e(url('/services/' . (int) $svc['id'] . '/image')) ?>"
                                          alt="<?= e((string) $svc['name']) ?>"
                                          class="card-img-top"
-                                         style="height:175px;object-fit:cover;">
+                                         style="height:175px;object-fit:cover;<?= $isAvail ? '' : 'filter:grayscale(65%);' ?>">
                                 <?php else: ?>
                                     <div class="d-flex flex-column align-items-center justify-content-center text-white"
                                          style="height:140px;background:linear-gradient(135deg,#074825 0%,#0b6e3a 60%,#ca8a04 100%);">
@@ -115,11 +117,28 @@ ob_start();
                                         <h3 class="h6 fw-bold text-dark mb-0"><?= e((string) $svc['name']) ?></h3>
                                         <span class="badge text-bg-success flex-shrink-0">ETB <?= e(number_format((float) $svc['price'], 2)) ?></span>
                                     </div>
+                                    <div class="mb-2">
+                                        <?php if ($isAvail): ?>
+                                            <span class="badge text-bg-success-subtle text-success-emphasis border border-success-subtle">
+                                                <i class="bi bi-check-circle-fill me-1"></i>Available Today (ON)
+                                            </span>
+                                        <?php else: ?>
+                                            <span class="badge text-bg-danger">
+                                                <i class="bi bi-slash-circle-fill me-1"></i><?= e($whyOff) ?>
+                                            </span>
+                                        <?php endif; ?>
+                                    </div>
                                     <p class="small text-muted mb-3"><?= e((string) ($svc['description'] ?? '')) ?></p>
-                                    <a href="<?= e($svcUrl) ?>" class="btn btn-sm btn-success fw-bold mt-auto">
-                                        <i class="bi <?= $customer !== null ? 'bi-cart-plus-fill' : 'bi-person-plus-fill' ?> me-1"></i>
-                                        <?= e($customer !== null ? t('orders.order_now_btn') : t('services.register_to_order_btn')) ?>
-                                    </a>
+                                    <?php if ($isAvail): ?>
+                                        <a href="<?= e($svcUrl) ?>" class="btn btn-sm btn-success fw-bold mt-auto">
+                                            <i class="bi <?= $customer !== null ? 'bi-cart-plus-fill' : 'bi-person-plus-fill' ?> me-1"></i>
+                                            <?= e($customer !== null ? t('orders.order_now_btn') : t('services.register_to_order_btn')) ?>
+                                        </a>
+                                    <?php else: ?>
+                                        <button type="button" class="btn btn-sm btn-secondary fw-bold mt-auto" disabled>
+                                            <i class="bi bi-lock-fill me-1"></i>Unavailable Today
+                                        </button>
+                                    <?php endif; ?>
                                 </div>
                             </div>
                         </div>

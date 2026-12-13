@@ -272,6 +272,7 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
                         <?php foreach ($summary['top_services'] as $s):
                             $svcId  = (int) ($s['id'] ?? 0);
                             $hasImg = !empty($s['image_path']) && $svcId > 0;
+                            $svcOn  = ((int) ($s['is_active'] ?? 1) === 1);
                         ?>
                             <li class="d-flex justify-content-between align-items-center py-2 border-bottom gap-2">
                                 <div class="d-flex align-items-center gap-2 min-width-0">
@@ -279,22 +280,34 @@ include __DIR__ . '/partials/customer_thank_yous_list.php';
                                         <img src="<?= e(url('/services/' . $svcId . '/image')) ?>"
                                              alt="<?= e((string) $s['name']) ?>"
                                              class="rounded shadow-sm flex-shrink-0"
-                                             style="width:46px;height:34px;object-fit:cover;">
+                                             style="width:46px;height:34px;object-fit:cover;<?= $svcOn ? '' : 'filter:grayscale(65%);opacity:.7;' ?>">
                                     <?php else: ?>
                                         <span class="badge text-bg-success-subtle text-success-emphasis flex-shrink-0">
                                             <i class="bi bi-stars"></i>
                                         </span>
                                     <?php endif; ?>
                                     <div class="min-width-0">
-                                        <div class="small fw-bold text-dark text-truncate"><?= e((string) $s['name']) ?></div>
+                                        <div class="small fw-bold text-dark text-truncate">
+                                            <?= e((string) $s['name']) ?>
+                                            <span class="badge text-bg-<?= $svcOn ? 'success' : 'danger' ?> ms-1" style="font-size:.65rem;">
+                                                <?= $svcOn ? 'ON' : 'OFF' ?>
+                                            </span>
+                                        </div>
                                         <div class="text-muted" style="font-size:.72rem;">
-                                            Rate: ETB <?= e(number_format((float) ($s['price'] ?? 0), 2)) ?>
+                                            Rate: ETB <?= e(number_format((float) ($s['price'] ?? 0), 2)) ?> &middot; Rev: ETB <?= e(number_format((float) $s['revenue'], 2)) ?>
                                         </div>
                                     </div>
                                 </div>
-                                <div class="small fw-bold text-success flex-shrink-0">
-                                    ETB <?= e(number_format((float) $s['revenue'], 2)) ?>
-                                </div>
+                                <?php if ($svcId > 0): ?>
+                                    <form method="post" action="<?= e(url('/services/' . $svcId . '/toggle')) ?>" class="flex-shrink-0">
+                                        <?= csrf_field() ?>
+                                        <input type="hidden" name="_return" value="dashboard">
+                                        <button type="submit" class="btn btn-xs btn-outline-<?= $svcOn ? 'danger' : 'success' ?> fw-bold"
+                                                title="<?= $svcOn ? 'Turn OFF (Unavailable)' : 'Turn ON (Available)' ?>">
+                                            <i class="bi bi-toggle-<?= $svcOn ? 'off' : 'on' ?> me-1"></i><?= $svcOn ? 'OFF' : 'ON' ?>
+                                        </button>
+                                    </form>
+                                <?php endif; ?>
                             </li>
                         <?php endforeach; ?>
                     </ul>

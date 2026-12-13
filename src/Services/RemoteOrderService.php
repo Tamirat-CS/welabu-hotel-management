@@ -84,6 +84,112 @@ final class RemoteOrderService
     }
 
     /**
+     * Return catalog services annotated with live availability (`is_available`,
+     * `availability_reason`), including both Admin ON/OFF state and same-day
+     * single-venue exclusivity (e.g., Conference Room already reserved today).
+     *
+     * @return array<int,array<string,mixed>>
+     */
+    public function catalogWithAvailability(bool $includeInactive = true): array
+    {
+        $rows       = $this->catalog($includeInactive);
+        $takenToday = $this->unavailableTodayMap();
+
+        foreach ($rows as &$row) {
+            $id     = (int) ($row['id'] ?? 0);
+            $active = ((int) ($row['is_active'] ?? 0) === 1);
+            if (!$active) {
+                $row['is_available']        = false;
+                $row['availability_reason'] = 'Turned OFF / Unavailable Today';
+            } elseif (isset($takenToday[$id])) {
+                $row['is_available']        = false;
+                $row['availability_reason'] = $takenToday[$id];
+            } else {
+                $row['is_available']        = true;
+                $row['availability_reason'] = '';
+            }
+        }
+        unset($row);
+
+        return $rows;
+    }
+
+    /**
+     * Admin instant ON / OFF availability toggle for any service.
+     *
+     * @return array{ok:bool,is_active:int,name:string,error:?string}
+     */
+    public function toggleServiceActive(int $serviceId, int $actorId = 0): array
+    {
+        $row = $this->db->fetchOne('SELECT id, code, name, is_active FROM services WHERE id = ? LIMIT 1', [$serviceId]);
+        if ($row === null) {
+            return ['ok' => false, 'is_active' => 0, 'name' => '', 'error' => 'Service not found.'];
+        }
+
+        $newActive = ((int) ($row['is_active'] ?? 0) === 1) ? 0 : 1;
+        $this->db->execute('UPDATE services SET is_active = ? WHERE id = ?', [$newActive, $serviceId]);
+
+        $stateLabel = $newActive === 1 ? 'ON (Available)' : 'OFF (Unavailable)';
+        if ($actorId > 0) {
+            $this->audit->log(
+                $actorId,
+                'services',
+                'service.toggle',
+                $serviceId,
+                "Toggled service '{$row['name']}' ({$row['code']}) to {$stateLabel}"
+            );
+        }
+
+        return [
+            'ok'        => true,
+            'is_active' => $newActive,
+            'name'      => (string) $row['name'],
+            'error'     => null,
+        ];
+    }
+
+    /**
+     * Detect exclusive single-capacity services (such as Conference Room `CONF`)
+     * already taken today by an active remote order or active hotel reservation.
+     *
+     * @return array<int,string> Map of service_id => reason
+     */
+    public function unavailableTodayMap(): array
+    {
+        $taken = [];
+        try {
+            $orderRows = $this->db->fetchAll(
+                "SELECT DISTINCT s.id
+                   FROM services s
+                   JOIN remote_order_items roi ON roi.service_id = s.id
+                   JOIN remote_orders ro       ON ro.id = roi.remote_order_id
+                  WHERE UPPER(s.code) = 'CONF'
+                    AND DATE(ro.created_at) = CURDATE()
+                    AND ro.status NOT IN ('rejected', 'cancelled')"
+            );
+            foreach ($orderRows as $r) {
+                $taken[(int) $r['id']] = 'Already booked today — unavailable for another guest';
+            }
+
+            $resRows = $this->db->fetchAll(
+                "SELECT DISTINCT s.id
+                   FROM services s
+                   JOIN reservation_services rs ON rs.service_id = s.id
+                   JOIN reservations r          ON r.id = rs.reservation_id
+                  WHERE UPPER(s.code) = 'CONF'
+                    AND rs.service_date = CURDATE()
+                    AND r.status NOT IN ('cancelled', 'no_show', 'checked_out')"
+            );
+            foreach ($resRows as $r) {
+                $taken[(int) $r['id']] = 'Already reserved for an in-house guest today';
+            }
+        } catch (\Throwable) {
+            // Optional fallback for minimal test schemas
+        }
+        return $taken;
+    }
+
+    /**
      * Admin creates or updates a service in the catalog, optionally uploading a service photo (JPG, PNG, WEBP).
      *
      * @param array<string,mixed>      $post
@@ -248,14 +354,14 @@ final class RemoteOrderService
             $errors[] = 'Please select CBE or Telebirr as your payment method.';
         }
 
-        // Validate items from DB catalog
+        // Validate items from DB catalog (checking both ON/OFF toggle and single-slot today bookings)
         $rawQtys = $post['qty'] ?? [];
         if (!is_array($rawQtys)) {
             $rawQtys = [];
         }
 
         $catalogById = [];
-        foreach ($this->catalog() as $svc) {
+        foreach ($this->catalogWithAvailability(true) as $svc) {
             $catalogById[(int) $svc['id']] = $svc;
         }
 
@@ -267,8 +373,13 @@ final class RemoteOrderService
             if ($qty <= 0 || !isset($catalogById[$svcId])) {
                 continue;
             }
+            $svc = $catalogById[$svcId];
+            if (empty($svc['is_available'])) {
+                $why = (string) ($svc['availability_reason'] ?? 'Unavailable today');
+                $errors[] = "Service '{$svc['name']}' is not available ({$why}) and cannot be ordered.";
+                continue;
+            }
             $qty       = min(100, $qty);
-            $svc       = $catalogById[$svcId];
             $unitPrice = (float) $svc['price'];
             $lineTotal = round($unitPrice * $qty, 2);
             $subtotal += $lineTotal;
@@ -281,8 +392,8 @@ final class RemoteOrderService
             ];
         }
 
-        if ($items === []) {
-            $errors[] = 'Please choose at least one item or service with quantity 1 or more.';
+        if ($items === [] && $errors === []) {
+            $errors[] = 'Please choose at least one available item or service with quantity 1 or more.';
         }
 
         // Evaluate delivery location along Tulu Bolo & Asgori-Waliso corridor

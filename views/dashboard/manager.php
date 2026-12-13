@@ -60,6 +60,9 @@ ob_start();
                         <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/rooms')) ?>">
                             <i class="bi bi-door-closed-fill me-1"></i><?= e(t('nav.rooms')) ?>
                         </a>
+                        <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/audit?module=auth')) ?>">
+                            <i class="bi bi-shield-check me-1"></i>Login &amp; Logout Audit
+                        </a>
                         <a class="btn btn-outline-light btn-sm fw-bold" href="<?= e(url('/profile')) ?>">
                             <i class="bi bi-person-gear me-1"></i><?= e(t('nav.profile')) ?>
                         </a>

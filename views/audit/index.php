@@ -73,6 +73,11 @@ ob_start();
         <span class="badge text-bg-secondary">
             <?= e(t('audit.total')) ?>: <?= (int) $total ?>
         </span>
+        <?php if (!empty($canViewAuthAudit)): ?>
+            <a href="<?= e(url('/audit?module=auth')) ?>" class="btn btn-sm <?= $selModule === 'auth' ? 'btn-warning text-dark' : 'btn-outline-warning text-dark' ?> fw-bold">
+                <i class="bi bi-shield-lock-fill me-1"></i>Login &amp; Logout Audit
+            </a>
+        <?php endif; ?>
         <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-primary fw-bold">
             <i class="bi bi-people me-1"></i><?= e(t('nav.users')) ?>
         </a>
@@ -81,6 +86,13 @@ ob_start();
         </a>
     </div>
 </div>
+
+<?php if (empty($canViewAuthAudit)): ?>
+    <div class="alert alert-info py-2 small d-flex align-items-center mb-3" role="note">
+        <i class="bi bi-shield-lock-fill me-2"></i>
+        <span>Showing operational logs only. Login &amp; logout security audit events are restricted to <strong>System Admin</strong> and <strong>Manager</strong>.</span>
+    </div>
+<?php endif; ?>
 
 <!-- Filters -->
 <div class="card border-0 shadow-sm mb-3">

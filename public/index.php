@@ -1551,13 +1551,23 @@ JS;
     if ($method === 'GET' && $path === '/audit') {
         require_permission('audit.view');
 
+        // Login & logout security audit records are restricted strictly to System Admin & Manager
+        $roleCode         = strtolower((string) (\App\Core\Auth::role() ?? ''));
+        $canViewAuthAudit = in_array($roleCode, ['admin', 'manager'], true);
+
+        $reqMod = trim((string) ($_GET['module'] ?? ''));
+        $reqAct = strtolower(trim((string) ($_GET['action'] ?? '')));
+        if (!$canViewAuthAudit && ($reqMod === 'auth' || in_array($reqAct, ['login', 'logout', 'customer.login', 'customer.logout', 'user.password_change'], true))) {
+            error_page(403);
+        }
+
         $svc = new \App\Services\AuditService();
 
         $page    = max(1, (int) ($_GET['page'] ?? 1));
         $perPage = 50;
 
         try {
-            $result = $svc->list($_GET, $page, $perPage);
+            $result = $svc->list($_GET, $page, $perPage, $canViewAuthAudit);
         } catch (\App\Exceptions\AuditException $e) {
             $key = match ($e->reason) {
                 'invalid_date'  => 'audit.err_invalid_date',
@@ -1570,7 +1580,7 @@ JS;
 
         $filters = [
             'user_id'   => (int) ($_GET['user_id'] ?? 0) ?: null,
-            'module'    => trim((string) ($_GET['module'] ?? '')),
+            'module'    => $reqMod,
             'action'    => trim((string) ($_GET['action'] ?? '')),
             'q'         => trim((string) ($_GET['q'] ?? '')),
             'date_from' => trim((string) ($_GET['date_from'] ?? '')),
@@ -1584,7 +1594,7 @@ JS;
               ORDER BY full_name ASC'
         );
 
-        $modules = $svc->distinctModules();
+        $modules = $svc->distinctModules($canViewAuthAudit);
 
         require BASE_PATH . '/views/audit/index.php';
         exit;
@@ -3246,7 +3256,7 @@ JS;
             (string) ($customer['phone'] ?? ''),
             (string) ($customer['email'] ?? '')
         );
-        $catalog   = $orderSvc->catalog();
+        $catalog   = $orderSvc->catalogWithAvailability(true);
         $roomTypes = $dashRepo->availableRoomTypesCatalog();
 
         require BASE_PATH . '/views/dashboard/customer.php';
@@ -3324,7 +3334,7 @@ JS;
             \App\Core\SchemaBootstrap::ensureReady(db(), is_array($config['db'] ?? null) ? $config['db'] : null);
             $loggedCustomer = (new \App\Services\CustomerAuthService())->currentCustomer();
             $orderSvc       = new \App\Services\RemoteOrderService();
-            $catalog        = $orderSvc->catalog();
+            $catalog        = $orderSvc->catalogWithAvailability(true);
             $accounts       = $orderSvc->paymentAccounts();
             $roomTypes      = (new \App\Repositories\DashboardRepository(db()))->availableRoomTypesCatalog();
         } catch (\Throwable) {
@@ -3363,7 +3373,7 @@ JS;
     if ($method === 'GET' && $path === '/services') {
         require_permission('settings.update');
         $orderSvc = new \App\Services\RemoteOrderService();
-        $services = $orderSvc->catalog(true);
+        $services = $orderSvc->catalogWithAvailability(true);
         require BASE_PATH . '/views/services/index.php';
         exit;
     }
@@ -3407,6 +3417,28 @@ JS;
         }
     }
 
+    // POST /services/{id}/toggle — Admin ON / OFF availability toggle
+    if ($method === 'POST') {
+        $params = match_route('/services/{id}/toggle', $path);
+        if ($params !== null) {
+            require_permission('settings.update');
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+            $orderSvc = new \App\Services\RemoteOrderService();
+            $res      = $orderSvc->toggleServiceActive((int) $params['id'], (int) (\App\Core\Auth::id() ?? 0));
+            if ($res['ok']) {
+                $statusTxt = $res['is_active'] === 1 ? 'ON (Available for customers)' : 'OFF (Unavailable today)';
+                flash('success', "Service '{$res['name']}' is now {$statusTxt}.");
+            } else {
+                flash('error', (string) ($res['error'] ?? 'Could not update service availability.'));
+            }
+            $ret = ($_POST['_return'] ?? '') === 'dashboard' ? '/dashboard' : '/services';
+            redirect($ret);
+        }
+    }
+
     // ---------------------------------------------------------
     // 10y. Public Remote Ordering & Staff Verification (Tulu Bolo / Asgori-Waliso)
     // ---------------------------------------------------------
@@ -3424,7 +3456,7 @@ JS;
             $loggedCustomer = $custAuth->currentCustomer();
             $orderSvc       = new \App\Services\RemoteOrderService();
             $locSvc         = new \App\Services\LocationService();
-            $catalog        = $orderSvc->catalog();
+            $catalog        = $orderSvc->catalogWithAvailability(true);
             $accounts       = $orderSvc->paymentAccounts();
             $hotelCoords    = $locSvc->hotelCoordinates();
         } catch (\Throwable) {

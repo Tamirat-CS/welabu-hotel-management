@@ -143,17 +143,19 @@ ob_start();
                     <div class="card-body">
                         <div class="row g-3">
                             <?php foreach ($catalog as $svc):
-                                $id    = (int) $svc['id'];
-                                $price = (float) $svc['price'];
-                                $qty   = (int) ($oldQty[$id] ?? 0);
+                                $id      = (int) $svc['id'];
+                                $price   = (float) $svc['price'];
+                                $isAvail = (bool) ($svc['is_available'] ?? ((int) ($svc['is_active'] ?? 1) === 1));
+                                $whyOff  = (string) ($svc['availability_reason'] ?? 'Unavailable Today');
+                                $qty     = $isAvail ? (int) ($oldQty[$id] ?? 0) : 0;
                             ?>
                                 <div class="col-md-6">
-                                    <div class="order-item-tile <?= $qty > 0 ? 'is-selected' : '' ?>" data-price="<?= e((string) $price) ?>">
+                                    <div class="order-item-tile <?= $qty > 0 ? 'is-selected' : '' ?> <?= $isAvail ? '' : 'opacity-75 bg-light border-danger-subtle' ?>" data-price="<?= e((string) $price) ?>">
                                         <?php if (!empty($svc['image_path'])): ?>
                                             <img src="<?= e(url('/services/' . $id . '/image')) ?>"
                                                  alt="<?= e((string) $svc['name']) ?>"
                                                  class="w-100 rounded mb-2"
-                                                 style="height:105px;object-fit:cover;">
+                                                 style="height:105px;object-fit:cover;<?= $isAvail ? '' : 'filter:grayscale(65%);' ?>">
                                         <?php endif; ?>
                                         <div class="d-flex justify-content-between align-items-start gap-2 mb-1">
                                             <div class="fw-semibold"><?= e((string) $svc['name']) ?></div>
@@ -161,19 +163,28 @@ ob_start();
                                                 ETB <?= e(number_format($price, 2)) ?>
                                             </span>
                                         </div>
+                                        <?php if (!$isAvail): ?>
+                                            <div class="mb-2">
+                                                <span class="badge text-bg-danger"><i class="bi bi-slash-circle-fill me-1"></i><?= e($whyOff) ?></span>
+                                            </div>
+                                        <?php endif; ?>
                                         <?php if (!empty($svc['description'])): ?>
                                             <div class="small text-muted mb-2"><?= e((string) $svc['description']) ?></div>
                                         <?php endif; ?>
                                         <div class="d-flex align-items-center justify-content-between mt-auto pt-1">
                                             <span class="small text-muted"><?= e(t('services.quantity')) ?></span>
-                                            <div class="input-group input-group-sm" style="width:110px;">
-                                                <button type="button" class="btn btn-outline-secondary qty-dec" aria-label="Decrease">&minus;</button>
-                                                <input type="number" name="qty[<?= $id ?>]" min="0" max="100"
-                                                       value="<?= $qty ?>"
-                                                       class="form-control text-center qty-input fw-semibold"
-                                                       aria-label="<?= e((string) $svc['name']) ?> quantity">
-                                                <button type="button" class="btn btn-outline-secondary qty-inc" aria-label="Increase">+</button>
-                                            </div>
+                                            <?php if ($isAvail): ?>
+                                                <div class="input-group input-group-sm" style="width:110px;">
+                                                    <button type="button" class="btn btn-outline-secondary qty-dec" aria-label="Decrease">&minus;</button>
+                                                    <input type="number" name="qty[<?= $id ?>]" min="0" max="100"
+                                                           value="<?= $qty ?>"
+                                                           class="form-control text-center qty-input fw-semibold"
+                                                           aria-label="<?= e((string) $svc['name']) ?> quantity">
+                                                    <button type="button" class="btn btn-outline-secondary qty-inc" aria-label="Increase">+</button>
+                                                </div>
+                                            <?php else: ?>
+                                                <span class="badge text-bg-secondary"><i class="bi bi-lock-fill me-1"></i>Unavailable</span>
+                                            <?php endif; ?>
                                         </div>
                                     </div>
                                 </div>

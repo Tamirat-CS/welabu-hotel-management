@@ -34,6 +34,48 @@ ob_start();
     </div>
 </div>
 
+<!-- Service Availability Strip -->
+<?php
+$svcTotal = count($services);
+$svcOn    = count(array_filter($services, static fn (array $r): bool => (int) ($r['is_active'] ?? 0) === 1));
+$svcOff   = $svcTotal - $svcOn;
+?>
+<div class="row g-3 mb-4">
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold">Total Services</div>
+                    <div class="h4 fw-bold mb-0"><?= $svcTotal ?></div>
+                </div>
+                <i class="bi bi-grid-fill fs-3 text-primary"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold">Available Today (ON)</div>
+                    <div class="h4 fw-bold mb-0 text-success"><?= $svcOn ?></div>
+                </div>
+                <i class="bi bi-toggle-on fs-2 text-success"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-4">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold">Unavailable / Taken (OFF)</div>
+                    <div class="h4 fw-bold mb-0 text-danger"><?= $svcOff ?></div>
+                </div>
+                <i class="bi bi-toggle-off fs-2 text-danger"></i>
+            </div>
+        </div>
+    </div>
+</div>
+
 <!-- Add New Service Form -->
 <div class="card border-0 shadow-sm mb-4">
     <div class="card-header bg-dark text-white py-2 px-3">
@@ -76,14 +118,35 @@ ob_start();
     <?php foreach ($services as $svc):
         $sid    = (int) $svc['id'];
         $hasImg = !empty($svc['image_path']);
+        $isOn   = ((int) ($svc['is_active'] ?? 1) === 1);
+        $availNow = (bool) ($svc['is_available'] ?? $isOn);
+        $availReason = (string) ($svc['availability_reason'] ?? '');
     ?>
         <div class="col-md-6 col-lg-4">
-            <div class="card border-0 shadow-sm h-100 overflow-hidden">
+            <div class="card border-0 shadow-sm h-100 overflow-hidden <?= $availNow ? '' : 'border border-danger-subtle' ?>">
+                <div class="card-header bg-dark text-white d-flex justify-content-between align-items-center py-2 px-3 gap-2">
+                    <span class="badge text-bg-light text-dark font-monospace fw-bold"><?= e((string) $svc['code']) ?></span>
+                    <div class="d-flex align-items-center gap-2">
+                        <?php if ($availNow): ?>
+                            <span class="badge text-bg-success fw-bold"><i class="bi bi-check-circle-fill me-1"></i>ON &middot; Available</span>
+                        <?php elseif (!$isOn): ?>
+                            <span class="badge text-bg-danger fw-bold"><i class="bi bi-slash-circle-fill me-1"></i>OFF &middot; Unavailable</span>
+                        <?php else: ?>
+                            <span class="badge text-bg-warning text-dark fw-bold"><i class="bi bi-calendar-x-fill me-1"></i>Taken Today</span>
+                        <?php endif; ?>
+                        <form method="post" action="<?= e(url('/services/' . $sid . '/toggle')) ?>" class="d-inline">
+                            <?= csrf_field() ?>
+                            <button type="submit" class="btn btn-xs <?= $isOn ? 'btn-outline-danger text-white border-danger' : 'btn-success text-white' ?> fw-bold">
+                                <i class="bi bi-toggle-<?= $isOn ? 'off' : 'on' ?> me-1"></i><?= $isOn ? 'Turn OFF' : 'Turn ON' ?>
+                            </button>
+                        </form>
+                    </div>
+                </div>
                 <?php if ($hasImg): ?>
                     <img src="<?= e(url('/services/' . $sid . '/image')) ?>"
                          alt="<?= e((string) $svc['name']) ?>"
                          class="card-img-top"
-                         style="height:160px;object-fit:cover;">
+                         style="height:160px;object-fit:cover;<?= $availNow ? '' : 'filter:grayscale(45%);opacity:.75;' ?>">
                 <?php else: ?>
                     <div class="d-flex flex-column align-items-center justify-content-center text-white"
                          style="height:120px;background:linear-gradient(135deg,#074825 0%,#0b6e3a 100%);">
@@ -91,14 +154,19 @@ ob_start();
                         <span class="small opacity-75">No photo uploaded yet</span>
                     </div>
                 <?php endif; ?>
+                <?php if (!$availNow && $availReason !== ''): ?>
+                    <div class="px-3 py-1 bg-danger-subtle text-danger-emphasis small fw-semibold border-bottom">
+                        <i class="bi bi-info-circle-fill me-1"></i><?= e($availReason) ?>
+                    </div>
+                <?php endif; ?>
                 <div class="card-body">
                     <form method="post" action="<?= e(url('/services/' . $sid . '/update')) ?>" enctype="multipart/form-data" class="d-grid gap-2">
                         <?= csrf_field() ?>
                         <div class="d-flex justify-content-between align-items-center">
-                            <span class="badge text-bg-dark font-monospace"><?= e((string) $svc['code']) ?></span>
+                            <span class="small text-muted fw-bold">#<?= $sid ?></span>
                             <div class="form-check form-switch mb-0">
-                                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="act_<?= $sid ?>" <?= (int) ($svc['is_active'] ?? 1) === 1 ? 'checked' : '' ?>>
-                                <label class="form-check-label small fw-bold" for="act_<?= $sid ?>">Active</label>
+                                <input class="form-check-input" type="checkbox" name="is_active" value="1" id="act_<?= $sid ?>" <?= $isOn ? 'checked' : '' ?>>
+                                <label class="form-check-label small fw-bold" for="act_<?= $sid ?>">Available (ON)</label>
                             </div>
                         </div>
                         <input type="hidden" name="code" value="<?= e((string) $svc['code']) ?>">

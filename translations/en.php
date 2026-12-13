@@ -1116,4 +1116,7 @@ return [
     'users.stat_inactive_left'          => 'Inactive / Left Work',
     'users.stat_customers'              => 'Registered Customers',
     'users.staff_directory_title'       => 'Staff Role Takers Directory',
+    'customer.track_overview_title'     => 'Live Order & Delivery Track Overview',
+    'customer.track_ready_heading'      => 'Live 5-Stage Tracking Included With Every Order',
+    'customer.track_ready_desc'         => 'As soon as you place an order, follow every stage right here — from payment verification and preparation to delivery at your door.',
 ];

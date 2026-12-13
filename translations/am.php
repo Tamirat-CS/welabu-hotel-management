@@ -1117,4 +1117,7 @@ return [
     'users.stat_inactive_left'          => 'የቦዘኑ / ስራ የለቀቁ',
     'users.stat_customers'              => 'የተመዘገቡ ደንበኞች',
     'users.staff_directory_title'       => 'የሰራተኞች እና ሚና ባለቤቶች ዝርዝር',
+    'customer.track_overview_title'     => 'የትዕዛዝ እና የማድረሻ ቀጥታ መከታተያ',
+    'customer.track_ready_heading'      => 'ለእያንዳንዱ ትዕዛዝ ባለ 5-ደረጃ ቀጥታ ክትትል',
+    'customer.track_ready_desc'         => 'ትዕዛዝ እንዳስገቡ ከክፍያ ማረጋገጫ እስከ ዝግጅት እና ማድረሻ ድረስ እያንዳንዱን ደረጃ እዚህ ይከታተሉ።',
 ];

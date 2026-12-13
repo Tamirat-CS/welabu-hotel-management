@@ -520,7 +520,7 @@ final class DashboardRepository
     public function topServices(int $limit = 10): array
     {
         return $this->db->fetchAll(
-            "SELECT s.id, s.code, s.name, s.price, s.image_path,
+            "SELECT s.id, s.code, s.name, s.price, s.image_path, s.is_active,
                     COUNT(rs.id)                AS times_used,
                     COALESCE(SUM(rs.amount), 0) AS revenue
                FROM services s
@@ -528,9 +528,8 @@ final class DashboardRepository
                       ON rs.service_id = s.id
                      AND YEAR(rs.service_date)  = YEAR(CURDATE())
                      AND MONTH(rs.service_date) = MONTH(CURDATE())
-              WHERE s.is_active = 1
-              GROUP BY s.id, s.code, s.name, s.price, s.image_path
-              ORDER BY revenue DESC, s.id ASC
+              GROUP BY s.id, s.code, s.name, s.price, s.image_path, s.is_active
+              ORDER BY s.is_active DESC, revenue DESC, s.id ASC
               LIMIT " . (int) $limit
         );
     }

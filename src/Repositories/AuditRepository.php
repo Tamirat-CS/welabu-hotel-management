@@ -135,11 +135,12 @@ final class AuditRepository extends Repository
      *
      * @return array<int,string>
      */
-    public function distinctModules(): array
+    public function distinctModules(bool $includeAuth = true): array
     {
-        $rows = $this->db->fetchAll(
-            'SELECT DISTINCT module FROM audit_logs ORDER BY module ASC'
-        );
+        $sql = $includeAuth
+            ? 'SELECT DISTINCT module FROM audit_logs ORDER BY module ASC'
+            : "SELECT DISTINCT module FROM audit_logs WHERE module <> 'auth' ORDER BY module ASC";
+        $rows = $this->db->fetchAll($sql);
         return array_map(static fn (array $r): string => (string) $r['module'], $rows);
     }
 
@@ -185,6 +186,11 @@ final class AuditRepository extends Repository
         if (!empty($filters['date_to']) && is_string($filters['date_to'])) {
             $where[]  = 'DATE(a.created_at) <= ?';
             $params[] = (string) $filters['date_to'];
+        }
+
+        if (array_key_exists('include_auth', $filters) && $filters['include_auth'] === false) {
+            $where[] = "a.module <> 'auth'";
+            $where[] = "a.action NOT IN ('login', 'logout', 'customer.login', 'customer.logout', 'user.password_change')";
         }
 
         $whereSql = $where !== [] ? (' WHERE ' . implode(' AND ', $where)) : '';

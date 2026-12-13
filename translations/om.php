@@ -1120,4 +1120,7 @@ return [
     'users.stat_inactive_left'          => 'Kan Cufaman / Gadi Lakkisan',
     'users.stat_customers'              => 'Maamiltoota Galmaa\'an',
     'users.staff_directory_title'       => 'Tarree Hojjettootaa fi Abbootii Gahee',
+    'customer.track_overview_title'     => 'Hordoffii Ajajaa fi Geejjibaa Kallattii',
+    'customer.track_ready_heading'      => 'Ajaja Hunda Waliin Hordoffii Sadarkaa 5 Kallattii',
+    'customer.track_ready_desc'         => 'Akkuma ajaza keessan galchitaniin mirkaneessa kaffaltii irraa eegalee hanga geejjibaatti asitti hordofaa.',
 ];
