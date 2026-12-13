@@ -48,11 +48,65 @@ ob_start();
         <a href="<?= e(url('/dashboard')) ?>" class="btn btn-outline-secondary fw-bold">
             <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
         </a>
+        <?php if (!empty($canViewAudit)): ?>
+            <a href="<?= e(url('/audit')) ?>" class="btn btn-outline-dark fw-bold">
+                <i class="bi bi-journal-text me-1"></i><?= e(t('nav.audit')) ?>
+            </a>
+        <?php endif; ?>
         <?php if ($canCreate): ?>
             <a href="<?= e(url('/users/new')) ?>" class="btn btn-success fw-bold">
                 <i class="bi bi-person-plus me-1"></i><?= e(t('users.add')) ?>
             </a>
         <?php endif; ?>
+    </div>
+</div>
+
+<!-- Role Takers Summary Cards -->
+<?php $ss = $staffStats ?? ['total' => count($users), 'active' => 0, 'inactive' => 0, 'customers' => count($customers ?? [])]; ?>
+<div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold"><?= e(t('users.stat_staff_total')) ?></div>
+                    <div class="h4 fw-bold mb-0"><?= (int) $ss['total'] ?></div>
+                </div>
+                <i class="bi bi-people-fill fs-3 text-primary"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold"><?= e(t('users.status_active')) ?></div>
+                    <div class="h4 fw-bold mb-0 text-success"><?= (int) $ss['active'] ?></div>
+                </div>
+                <i class="bi bi-person-check-fill fs-3 text-success"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold"><?= e(t('users.stat_inactive_left')) ?></div>
+                    <div class="h4 fw-bold mb-0 text-warning"><?= (int) $ss['inactive'] ?></div>
+                </div>
+                <i class="bi bi-person-dash-fill fs-3 text-warning"></i>
+            </div>
+        </div>
+    </div>
+    <div class="col-6 col-md-3">
+        <div class="card border-0 shadow-sm h-100">
+            <div class="card-body py-3 d-flex justify-content-between align-items-center">
+                <div>
+                    <div class="small text-muted fw-semibold"><?= e(t('users.stat_customers')) ?></div>
+                    <div class="h4 fw-bold mb-0 text-info"><?= (int) $ss['customers'] ?></div>
+                </div>
+                <i class="bi bi-person-hearts fs-3 text-info"></i>
+            </div>
+        </div>
     </div>
 </div>
 
@@ -103,6 +157,12 @@ ob_start();
 
 <!-- List -->
 <div class="card border-0 shadow-sm">
+    <div class="card-header bg-dark text-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="h6 text-white fw-bold mb-0">
+            <i class="bi bi-person-badge-fill text-warning me-2"></i><?= e(t('users.staff_directory_title')) ?>
+        </h2>
+        <span class="badge text-bg-light text-dark fw-semibold"><?= count($users) ?> role holder(s)</span>
+    </div>
     <div class="card-body p-0">
         <?php if ($users === []): ?>
             <div class="text-center py-5">
@@ -121,21 +181,23 @@ ob_start();
                             <th style="width: 140px;"><?= e(t('users.role')) ?></th>
                             <th class="text-center" style="width: 105px;"><?= e(t('users.col_status')) ?></th>
                             <th class="text-end" style="width: 150px;"><?= e(t('users.col_last_login')) ?></th>
-                            <?php if ($canUpdate || $canDelete): ?>
-                                <th class="text-end" style="width: 180px;"><?= e(t('common.actions')) ?></th>
-                            <?php endif; ?>
+                            <th class="text-end" style="width: 220px;"><?= e(t('common.actions')) ?></th>
                         </tr>
                     </thead>
                     <tbody>
                         <?php foreach ($users as $u):
                             $isSelf   = ((int) $u['id'] === $currentUserId);
                             $isActive = ((int) $u['is_active'] === 1);
+                            $isLocked = !empty($u['locked_until']) && strtotime((string) $u['locked_until']) > time();
                         ?>
                             <tr>
                                 <td>
-                                    <span class="fw-semibold"><?= e((string) $u['username']) ?></span>
+                                    <span class="fw-semibold font-monospace">@<?= e((string) $u['username']) ?></span>
                                     <?php if ($isSelf): ?>
                                         <span class="badge text-bg-info ms-1"><?= e(t('nav.profile')) ?></span>
+                                    <?php endif; ?>
+                                    <?php if ($isLocked): ?>
+                                        <span class="badge text-bg-danger ms-1">Locked</span>
                                     <?php endif; ?>
                                 </td>
                                 <td><?= e((string) $u['full_name']) ?></td>
@@ -174,12 +236,20 @@ ob_start();
                                 <td class="text-end small text-muted">
                                     <?= !empty($u['last_login_at']) ? e(ago((string) $u['last_login_at'])) : '—' ?>
                                 </td>
-                                <?php if ($canUpdate || $canDelete): ?>
-                                    <td class="text-end">
+                                <td class="text-end">
+                                    <div class="d-inline-flex gap-1 justify-content-end flex-wrap">
+                                        <a href="<?= e(url('/users/' . $u['id'] . '/overview')) ?>"
+                                           class="btn btn-sm btn-outline-info text-dark" title="<?= e(t('users.overview_title')) ?>">
+                                            <i class="bi bi-eye"></i>
+                                        </a>
                                         <?php if ($canUpdate): ?>
                                             <a href="<?= e(url('/users/' . $u['id'] . '/edit')) ?>"
-                                               class="btn btn-sm btn-outline-secondary" title="<?= e(t('common.edit')) ?>">
+                                               class="btn btn-sm btn-outline-primary" title="<?= e(t('common.edit')) ?>">
                                                 <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <a href="<?= e(url('/users/' . $u['id'] . '/handover')) ?>"
+                                               class="btn btn-sm btn-outline-warning text-dark" title="<?= e(t('users.handover_btn')) ?>">
+                                                <i class="bi bi-arrow-left-right"></i>
                                             </a>
                                         <?php endif; ?>
 
@@ -188,7 +258,7 @@ ob_start();
                                                 <?= csrf_field() ?>
                                                 <button type="submit"
                                                         class="btn btn-sm btn-outline-<?= $isActive ? 'warning' : 'success' ?>"
-                                                        title="<?= e($isActive ? t('users.status_inactive') : t('users.status_active')) ?>">
+                                                        title="<?= e($isActive ? t('users.mark_left_btn') : t('users.reactivate_btn')) ?>">
                                                     <i class="bi bi-<?= $isActive ? 'pause' : 'play' ?>"></i>
                                                 </button>
                                             </form>
@@ -203,8 +273,8 @@ ob_start();
                                                 </button>
                                             </form>
                                         <?php endif; ?>
-                                    </td>
-                                <?php endif; ?>
+                                    </div>
+                                </td>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>
@@ -217,9 +287,9 @@ ob_start();
 <!-- Joined Customer Portal Accounts (visible to Admin) -->
 <?php $customersList = $customers ?? []; ?>
 <div class="card border-0 shadow-sm mt-4">
-    <div class="card-header bg-white d-flex justify-content-between align-items-center flex-wrap gap-2">
-        <h2 class="h6 mb-0">
-            <i class="bi bi-person-hearts text-success me-2"></i>Registered Customer Accounts
+    <div class="card-header bg-dark text-white py-2 px-3 d-flex justify-content-between align-items-center flex-wrap gap-2">
+        <h2 class="h6 text-white fw-bold mb-0">
+            <i class="bi bi-person-hearts text-warning me-2"></i>Registered Customer Accounts
         </h2>
         <span class="badge text-bg-success"><?= count($customersList) ?> customer(s)</span>
     </div>
@@ -238,14 +308,20 @@ ob_start();
                             <th><?= e(t('users.email')) ?></th>
                             <th><?= e(t('users.phone')) ?></th>
                             <th><?= e(t('users.role')) ?></th>
+                            <th class="text-center"><?= e(t('users.col_status')) ?></th>
                             <th class="text-center">Orders</th>
                             <th class="text-end"><?= e(t('users.col_last_login')) ?></th>
+                            <?php if ($canUpdate): ?>
+                                <th class="text-end"><?= e(t('common.actions')) ?></th>
+                            <?php endif; ?>
                         </tr>
                     </thead>
                     <tbody>
-                        <?php foreach ($customersList as $cu): ?>
+                        <?php foreach ($customersList as $cu):
+                            $custActive = ((int) ($cu['is_active'] ?? 1) === 1);
+                        ?>
                             <tr>
-                                <td class="fw-semibold">@<?= e((string) $cu['username']) ?></td>
+                                <td class="fw-semibold font-monospace">@<?= e((string) $cu['username']) ?></td>
                                 <td><?= e((string) $cu['full_name']) ?></td>
                                 <td>
                                     <a href="mailto:<?= e((string) $cu['email']) ?>" class="small text-decoration-none">
@@ -259,11 +335,36 @@ ob_start();
                                 </td>
                                 <td><span class="badge text-bg-success">Customer</span></td>
                                 <td class="text-center">
+                                    <?php if ($custActive): ?>
+                                        <span class="badge text-bg-success"><?= e(t('users.status_active')) ?></span>
+                                    <?php else: ?>
+                                        <span class="badge text-bg-secondary"><?= e(t('users.status_inactive')) ?></span>
+                                    <?php endif; ?>
+                                </td>
+                                <td class="text-center">
                                     <span class="badge text-bg-info"><?= (int) ($cu['order_count'] ?? 0) ?></span>
                                 </td>
                                 <td class="text-end small text-muted">
                                     <?= !empty($cu['last_login_at']) ? e(ago((string) $cu['last_login_at'])) : '—' ?>
                                 </td>
+                                <?php if ($canUpdate): ?>
+                                    <td class="text-end">
+                                        <div class="d-inline-flex gap-1">
+                                            <a href="<?= e(url('/users/customers/' . $cu['id'] . '/edit')) ?>"
+                                               class="btn btn-sm btn-outline-primary" title="<?= e(t('common.edit')) ?>">
+                                                <i class="bi bi-pencil"></i>
+                                            </a>
+                                            <form method="post" action="<?= e(url('/users/customers/' . $cu['id'] . '/toggle')) ?>" class="d-inline">
+                                                <?= csrf_field() ?>
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-outline-<?= $custActive ? 'warning' : 'success' ?>"
+                                                        title="<?= e($custActive ? t('users.status_inactive') : t('users.status_active')) ?>">
+                                                    <i class="bi bi-<?= $custActive ? 'pause' : 'play' ?>"></i>
+                                                </button>
+                                            </form>
+                                        </div>
+                                    </td>
+                                <?php endif; ?>
                             </tr>
                         <?php endforeach; ?>
                     </tbody>

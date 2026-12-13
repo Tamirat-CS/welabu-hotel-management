@@ -63,9 +63,19 @@ ob_start();
             </ol>
         </nav>
     </div>
-    <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
-        <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
-    </a>
+    <div class="d-flex gap-2 flex-wrap">
+        <?php if ($isEdit && !empty($user['id'])): ?>
+            <a href="<?= e(url('/users/' . $user['id'] . '/overview')) ?>" class="btn btn-sm btn-outline-info text-dark fw-bold">
+                <i class="bi bi-eye me-1"></i><?= e(t('users.overview_title')) ?>
+            </a>
+            <a href="<?= e(url('/users/' . $user['id'] . '/handover')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
+                <i class="bi bi-arrow-left-right me-1"></i><?= e(t('users.handover_btn')) ?>
+            </a>
+        <?php endif; ?>
+        <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+        </a>
+    </div>
 </div>
 
 <?php if (!empty($errors['_global'])): ?>
@@ -81,9 +91,9 @@ ob_start();
 
             <!-- Identity -->
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white">
-                    <h2 class="h6 mb-0">
-                        <i class="bi bi-person me-2"></i><?= e(t('users.section_identity')) ?>
+                <div class="card-header bg-dark text-white py-2 px-3">
+                    <h2 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-person text-warning me-2"></i><?= e(t('users.section_identity')) ?>
                     </h2>
                 </div>
                 <div class="card-body">
@@ -149,9 +159,9 @@ ob_start();
 
             <!-- Access & Role -->
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white">
-                    <h2 class="h6 mb-0">
-                        <i class="bi bi-shield-lock me-2"></i><?= e(t('users.section_access')) ?>
+                <div class="card-header bg-dark text-white py-2 px-3">
+                    <h2 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-shield-lock text-warning me-2"></i><?= e(t('users.section_access')) ?>
                     </h2>
                 </div>
                 <div class="card-body">
@@ -217,9 +227,9 @@ ob_start();
 
             <!-- Security -->
             <div class="card border-0 shadow-sm mb-3">
-                <div class="card-header bg-white">
-                    <h2 class="h6 mb-0">
-                        <i class="bi bi-key me-2"></i><?= e(t('users.section_security')) ?>
+                <div class="card-header bg-dark text-white py-2 px-3">
+                    <h2 class="h6 text-white fw-bold mb-0">
+                        <i class="bi bi-key text-warning me-2"></i><?= e(t('users.section_security')) ?>
                     </h2>
                 </div>
                 <div class="card-body">

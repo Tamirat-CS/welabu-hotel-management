@@ -2470,12 +2470,21 @@ JS;
         ];
 
         $users         = $svc->list($filters);
+        $allStaffUsers = $svc->list([]);
         $roles         = $svc->allRoles();
         $customers     = (new \App\Repositories\CustomerRepository(db()))->listAllWithStats($filters['q']);
+
+        $staffStats = [
+            'total'     => count($allStaffUsers),
+            'active'    => count(array_filter($allStaffUsers, static fn (array $r): bool => (int) ($r['is_active'] ?? 0) === 1)),
+            'inactive'  => count(array_filter($allStaffUsers, static fn (array $r): bool => (int) ($r['is_active'] ?? 0) !== 1)),
+            'customers' => count((new \App\Repositories\CustomerRepository(db()))->listAllWithStats('')),
+        ];
 
         $canCreate     = \App\Core\Auth::can('users.create');
         $canUpdate     = \App\Core\Auth::can('users.update');
         $canDelete     = \App\Core\Auth::can('users.delete');
+        $canViewAudit  = \App\Core\Auth::can('audit.view');
         $currentUserId = (int) (\App\Core\Auth::id() ?? 0);
 
         require BASE_PATH . '/views/users/index.php';
@@ -2606,6 +2615,163 @@ JS;
             try {
                 $result = $svc->toggleActive($id, $actorId);
                 flash('success', $result['is_active'] === 1 ? t('users.enabled') : t('users.disabled'));
+            } catch (\App\Exceptions\UserException $e) {
+                flash('error', t('users.err_' . $e->reason));
+            }
+            redirect('/users');
+        }
+    }
+
+    // Staff Overview / Activity Inspector ("see necessary things")
+    if ($method === 'GET') {
+        $params = match_route('/users/{id}/overview', $path);
+        if ($params !== null) {
+            require_permission('users.view');
+
+            $id       = (int) $params['id'];
+            $svc      = new \App\Services\UserService();
+            $overview = $svc->overview($id);
+            if ($overview === null) {
+                flash('error', t('users.err_not_found'));
+                redirect('/users');
+            }
+
+            $canUpdate     = \App\Core\Auth::can('users.update');
+            $currentUserId = (int) (\App\Core\Auth::id() ?? 0);
+            require BASE_PATH . '/views/users/overview.php';
+            exit;
+        }
+    }
+
+    // Staff Leave / Handover Replacement Workflow
+    if ($method === 'GET') {
+        $params = match_route('/users/{id}/handover', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $id   = (int) $params['id'];
+            $svc  = new \App\Services\UserService();
+            $user = $svc->find($id);
+            if ($user === null) {
+                flash('error', t('users.err_not_found'));
+                redirect('/users');
+            }
+
+            $errors = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            if (isset($errors['_reason'])) {
+                $errors = ['_global' => t('users.err_' . $errors['_reason'])];
+            } else {
+                $errors = [];
+            }
+
+            require BASE_PATH . '/views/users/handover.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/{id}/handover', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $svc->handover($id, $_POST, $actorId);
+                clear_old();
+                unset($_SESSION['_form_errors']);
+                flash('success', t('users.handover_success'));
+                redirect('/users/' . $id . '/overview');
+            } catch (\App\Exceptions\UserException $e) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = ['_reason' => $e->reason];
+                flash('error', t('users.err_' . $e->reason));
+                redirect('/users/' . $id . '/handover');
+            }
+        }
+    }
+
+    // Customer Role Taker Edit & Toggle (System Admin)
+    if ($method === 'GET') {
+        $params = match_route('/users/customers/{id}/edit', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $id       = (int) $params['id'];
+            $svc      = new \App\Services\UserService();
+            $customer = $svc->findCustomer($id);
+            if ($customer === null) {
+                flash('error', t('users.err_not_found'));
+                redirect('/users');
+            }
+
+            $errors = $_SESSION['_form_errors'] ?? [];
+            unset($_SESSION['_form_errors']);
+            if (isset($errors['_reason'])) {
+                $errors = ['_global' => t('users.err_' . $errors['_reason'])];
+            } else {
+                $errors = [];
+            }
+
+            require BASE_PATH . '/views/users/customer_form.php';
+            exit;
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/customers/{id}', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $svc->updateCustomerAccount($id, $_POST, $actorId);
+                clear_old();
+                unset($_SESSION['_form_errors']);
+                flash('success', t('users.customer_updated'));
+                redirect('/users');
+            } catch (\App\Exceptions\UserException $e) {
+                store_old($_POST);
+                $_SESSION['_form_errors'] = ['_reason' => $e->reason];
+                flash('error', t('users.err_' . $e->reason));
+                redirect('/users/customers/' . $id . '/edit');
+            }
+        }
+    }
+
+    if ($method === 'POST') {
+        $params = match_route('/users/customers/{id}/toggle', $path);
+        if ($params !== null) {
+            require_permission('users.update');
+
+            $token = $_POST['_token'] ?? null;
+            if (!verify_csrf(is_string($token) ? $token : null)) {
+                error_page(419);
+            }
+
+            $id      = (int) $params['id'];
+            $actorId = (int) (\App\Core\Auth::id() ?? 0);
+            $svc     = new \App\Services\UserService();
+
+            try {
+                $res = $svc->toggleCustomerActive($id, $actorId);
+                flash('success', $res['is_active'] === 1 ? t('users.enabled') : t('users.disabled'));
             } catch (\App\Exceptions\UserException $e) {
                 flash('error', t('users.err_' . $e->reason));
             }

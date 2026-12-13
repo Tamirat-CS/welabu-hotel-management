@@ -69,10 +69,16 @@ ob_start();
             <?= e(t('audit.subtitle')) ?>
         </div>
     </div>
-    <div class="text-end">
+    <div class="d-flex align-items-center gap-2 flex-wrap">
         <span class="badge text-bg-secondary">
             <?= e(t('audit.total')) ?>: <?= (int) $total ?>
         </span>
+        <a href="<?= e(url('/users')) ?>" class="btn btn-sm btn-outline-primary fw-bold">
+            <i class="bi bi-people me-1"></i><?= e(t('nav.users')) ?>
+        </a>
+        <a href="<?= e(url('/dashboard')) ?>" class="btn btn-sm btn-outline-secondary fw-bold">
+            <i class="bi bi-arrow-left me-1"></i><?= e(t('common.back')) ?>
+        </a>
     </div>
 </div>
 

@@ -646,5 +646,104 @@ if ($custQaRow !== null && !empty($custQaRow['email'])) {
     $db->execute('DELETE FROM customer_password_reset_otps WHERE customer_id = ?', [(int) $custQaRow['id']]);
 }
 
+// 13. System Admin Role Handover, Overview Inspector & Customer Account Management
+echo "\n13. System Admin Staff Handover, Overview Inspector & Customer Edit\n";
+$userSvcQa  = new \App\Services\UserService(null, null, $db);
+$adminUidQa = (int) $db->fetchValue("SELECT id FROM users WHERE username = 'admin' LIMIT 1", [], 1);
+$recRoleId  = (int) $db->fetchValue("SELECT id FROM roles WHERE code = 'receptionist' LIMIT 1", [], 4);
+$tmpStaffU  = 'qa_departing_' . substr(bin2hex(random_bytes(3)), 0, 5);
+$tmpNewU    = 'qa_incoming_' . substr(bin2hex(random_bytes(3)), 0, 5);
+
+$createdTmp = $userSvcQa->create([
+    'username'       => $tmpStaffU,
+    'full_name'      => 'Departing Staff QA',
+    'email'          => $tmpStaffU . '@example.com',
+    'phone'          => '0930112233',
+    'password'       => 'OldSecret#2026',
+    'role_id'        => $recRoleId,
+    'preferred_lang' => 'en',
+    'is_active'      => 1,
+], $adminUidQa);
+$tmpId = (int) ($createdTmp['id'] ?? 0);
+check('Temporary staff role taker created', $tmpId > 0);
+
+// Simulate lockout on departing staff account, then run handover replacement
+$db->execute("UPDATE users SET failed_attempts = 5, locked_until = DATE_ADD(NOW(), INTERVAL 15 MINUTE) WHERE id = ?", [$tmpId]);
+$hoRes = $userSvcQa->handover($tmpId, [
+    'full_name'  => 'Incoming Replacement QA',
+    'username'   => $tmpNewU,
+    'email'      => $tmpNewU . '@example.com',
+    'phone'      => '0930445566',
+    'password'   => 'NewSecret#2026',
+    'reason'     => 'Previous worker resigned',
+    'reactivate' => '1',
+], $adminUidQa);
+check('Admin handover replacement succeeded', ($hoRes['ok'] ?? false) === true);
+
+$afterHo = $userSvcQa->find($tmpId);
+check('Handover updated full_name and username cleanly',
+    $afterHo !== null
+    && $afterHo['full_name'] === 'Incoming Replacement QA'
+    && $afterHo['username'] === $tmpNewU
+    && (int) $afterHo['failed_attempts'] === 0
+    && $afterHo['locked_until'] === null
+);
+
+$ovQa = $userSvcQa->overview($tmpId);
+check('Overview returns permissions, stats, and handover audit history',
+    $ovQa !== null
+    && !empty($ovQa['permissions'])
+    && isset($ovQa['stats']['reservations_created'])
+    && !empty($ovQa['account_changes'])
+    && str_contains((string) ($ovQa['account_changes'][0]['description'] ?? ''), '-> Incoming Replacement QA')
+);
+
+// Verify cross-account collision check blocks giving a staff user customer's username
+$crossDupCaught = false;
+try {
+    $userSvcQa->update($tmpId, [
+        'username'       => 'customer',
+        'full_name'      => 'Collision Test',
+        'email'          => $tmpNewU . '@example.com',
+        'phone'          => '0930445566',
+        'role_id'        => $recRoleId,
+        'preferred_lang' => 'en',
+        'is_active'      => 1,
+    ], $adminUidQa);
+} catch (\App\Exceptions\UserException $e) {
+    $crossDupCaught = ($e->reason === 'duplicate_username');
+}
+check('Cross-account duplicate username blocked between staff & customers', $crossDupCaught);
+
+// Test Admin editing a customer account name & username, then restore cleanly
+if ($custQaRow !== null) {
+    $origCustName = (string) $custQaRow['full_name'];
+    $origCustUser = (string) $custQaRow['username'];
+    $origCustMail = (string) $custQaRow['email'];
+    $origCustTel  = (string) $custQaRow['phone'];
+    $cidQa        = (int) $custQaRow['id'];
+    $cuEditRes    = $userSvcQa->updateCustomerAccount($cidQa, [
+        'username'       => $origCustUser . '_edited',
+        'full_name'      => 'Edited Customer Name QA',
+        'email'          => $origCustMail,
+        'phone'          => $origCustTel,
+        'preferred_lang' => 'en',
+        'is_active'      => '1',
+    ], $adminUidQa);
+    $reloadedCust = $userSvcQa->findCustomer($cidQa);
+    check('Admin updateCustomerAccount updated customer name & username',
+        ($cuEditRes['ok'] ?? false) === true
+        && ($reloadedCust['username'] ?? '') === ($origCustUser . '_edited')
+        && ($reloadedCust['full_name'] ?? '') === 'Edited Customer Name QA'
+    );
+    // Restore original customer fields + clean audit log
+    $db->execute('UPDATE customers SET username = ?, full_name = ? WHERE id = ?', [$origCustUser, $origCustName, $cidQa]);
+    $db->execute("DELETE FROM audit_logs WHERE module = 'users' AND action = 'user.customer_update' AND record_id = ?", [$cidQa]);
+}
+
+// Clean up temporary QA staff user & audit trail
+$db->execute("DELETE FROM audit_logs WHERE module = 'users' AND record_id = ?", [$tmpId]);
+$db->execute('DELETE FROM users WHERE id = ?', [$tmpId]);
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);

@@ -117,6 +117,7 @@ final class UserRepository extends Repository
     {
         $sql    = 'SELECT u.id, u.username, u.email, u.full_name, u.phone,
                           u.preferred_lang, u.is_active, u.last_login_at,
+                          u.failed_attempts, u.locked_until,
                           u.created_at, u.updated_at,
                           r.id   AS role_id,
                           r.code AS role_code,
@@ -349,5 +350,24 @@ final class UserRepository extends Repository
         );
 
         return $row !== null;
+    }
+
+    /**
+     * Invalidate any unused password reset OTPs for a staff user (e.g. during
+     * staff handover, username/email change, or password reset by admin).
+     */
+    public function invalidatePasswordResetOtps(int $userId): void
+    {
+        try {
+            $this->db->execute(
+                'UPDATE password_reset_otps
+                    SET used_at = ?
+                  WHERE user_id = ?
+                    AND used_at IS NULL',
+                [date('Y-m-d H:i:s'), $userId]
+            );
+        } catch (\Throwable) {
+            // Optional table in minimal test DBs
+        }
     }
 }
