@@ -83,9 +83,17 @@
         const base = (props.baseUrl || '').replace(/\/+$/, '');
         const canViewOrders = props.canViewOrders === true;
         const [metrics, setMetrics] = useState(null);
-        const [dbReady, setDbReady] = useState(true);
+        const [isOnline, setIsOnline] = useState(typeof navigator !== 'undefined' ? navigator.onLine !== false : true);
+        const [cachedPages, setCachedPages] = useState(0);
         const [refreshing, setRefreshing] = useState(false);
+        const [savingOffline, setSavingOffline] = useState(false);
         const [clockText, setClockText] = useState(formatEatClock);
+
+        const refreshCacheCount = useCallback(function () {
+            if (window.WelabuApp && window.WelabuApp.getCachedPageCount) {
+                window.WelabuApp.getCachedPageCount().then(setCachedPages);
+            }
+        }, []);
 
         const fetchLive = useCallback(function () {
             if (typeof window.WelabuApp === 'undefined' || !window.WelabuApp.api) return;
@@ -93,7 +101,7 @@
             window.WelabuApp.api('/api/orders')
                 .then(function (data) {
                     if (data && data.ok) {
-                        setDbReady(true);
+                        setIsOnline(!data._cachedOffline && navigator.onLine !== false);
                         if (data.metrics) {
                             setMetrics(data.metrics);
                         } else if (Array.isArray(data.orders)) {
@@ -104,22 +112,41 @@
                         }
                     }
                 })
-                .catch(function () { /* non-fatal offline fallback */ })
-                .finally(function () { setRefreshing(false); });
-        }, []);
+                .catch(function () { setIsOnline(navigator.onLine !== false); })
+                .finally(function () { setRefreshing(false); refreshCacheCount(); });
+        }, [refreshCacheCount]);
+
+        const handleSaveOffline = useCallback(function () {
+            if (!window.WelabuApp || !window.WelabuApp.warmOfflinePages) return;
+            setSavingOffline(true);
+            window.WelabuApp.warmOfflinePages()
+                .then(function () { refreshCacheCount(); })
+                .finally(function () { setSavingOffline(false); });
+        }, [refreshCacheCount]);
 
         useEffect(function () {
+            const onUpd = function () { refreshCacheCount(); };
+            const onNet = function () { setIsOnline(navigator.onLine !== false); };
+            window.addEventListener('online', onNet);
+            window.addEventListener('offline', onNet);
+            window.addEventListener('welabu-cache-updated', onUpd);
+            refreshCacheCount();
             const clockTimer = setInterval(function () {
                 if (!document.hidden) setClockText(formatEatClock());
             }, 1000);
-            return function () { clearInterval(clockTimer); };
-        }, []);
+            return function () {
+                window.removeEventListener('online', onNet);
+                window.removeEventListener('offline', onNet);
+                window.removeEventListener('welabu-cache-updated', onUpd);
+                clearInterval(clockTimer);
+            };
+        }, [refreshCacheCount]);
 
         useEffect(function () {
             if (!canViewOrders && portal !== 'customer') return;
             fetchLive();
             const timer = setInterval(function () {
-                if (!document.hidden) fetchLive();
+                if (!document.hidden && navigator.onLine !== false) fetchLive();
             }, 25000);
             return function () { clearInterval(timer); };
         }, [canViewOrders, portal, fetchLive]);
@@ -139,10 +166,16 @@
                     e('div', { className: 'wb-react-appbar-title wb-text-animated' }, 'Welabu Motel App'),
                     e(
                         'div',
-                        { className: 'wb-react-appbar-sub' },
-                        e('span', { className: 'wb-dot ' + (dbReady ? 'is-online' : 'is-offline') }),
-                        e('span', null, dbReady ? 'Cloud Sync Live' : 'Offline Mode'),
-                        e('span', { className: 'wb-clock-chip ms-1' },
+                        { className: 'wb-react-appbar-sub flex-wrap' },
+                        e('span', { className: 'wb-dot ' + (isOnline ? 'is-online' : 'is-offline') }),
+                        e('span', { className: isOnline ? 'text-success-emphasis' : 'text-danger' },
+                            isOnline ? 'Cloud Sync Live' : 'Offline · Cached App Mode'
+                        ),
+                        cachedPages > 0 && e('span', { className: 'wb-offline-chip' },
+                            e('i', { className: 'bi bi-hdd-check-fill me-1' }),
+                            cachedPages + ' Pages Ready Offline'
+                        ),
+                        e('span', { className: 'wb-clock-chip' },
                             e('i', { className: 'bi bi-clock-fill me-1' }),
                             clockText
                         )
@@ -180,6 +213,18 @@
                         e('i', { className: 'bi bi-bag-heart-fill me-1' }),
                         'Orders' + (metrics && metrics.pending > 0 ? ' (' + metrics.pending + ')' : '')
                     ),
+                e(
+                    'button',
+                    {
+                        type: 'button',
+                        className: 'btn btn-sm btn-outline-dark fw-bold',
+                        onClick: handleSaveOffline,
+                        disabled: savingOffline || !isOnline,
+                        title: 'Cache pages & dashboards for full offline viewing',
+                    },
+                    e('i', { className: 'bi ' + (savingOffline ? 'bi-hourglass-split' : 'bi-cloud-arrow-down-fill') + ' me-1' }),
+                    savingOffline ? 'Saving...' : 'Save Offline'
+                ),
                 e(
                     'button',
                     {

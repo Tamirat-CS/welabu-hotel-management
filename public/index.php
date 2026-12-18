@@ -173,6 +173,15 @@ try {
         $offlineUrl = url('/offline');
         $precache   = [
             $offlineUrl,
+            url('/login'),
+            url('/services/browse'),
+            url('/order/track'),
+            url('/register'),
+            asset('vendor/bootstrap/css/bootstrap.min.css'),
+            asset('vendor/bootstrap/js/bootstrap.bundle.min.js'),
+            asset('vendor/bootstrap-icons/bootstrap-icons.min.css'),
+            asset('vendor/bootstrap-icons/fonts/bootstrap-icons.woff2'),
+            asset('vendor/bootstrap-icons/fonts/bootstrap-icons.woff'),
             asset('css/app.css'),
             asset('js/vendor/react.production.min.js'),
             asset('js/vendor/react-dom.production.min.js'),
@@ -182,43 +191,152 @@ try {
             asset('images/icon-512.png'),
             asset('images/app-icon.svg'),
         ];
+        foreach (['rest', 'roomsvc', 'laundry', 'airport', 'spa', 'conf', 'tibs', 'firfir', 'doro', 'mealbox'] as $imgSlug) {
+            $precache[] = asset('images/services/' . $imgSlug . '.jpg');
+        }
+        for ($sid = 1; $sid <= 10; $sid++) {
+            $precache[] = url('/services/' . $sid . '/image');
+        }
+
         header('Content-Type: application/javascript; charset=utf-8');
         header('Service-Worker-Allowed: ' . $scopePath);
         header('Cache-Control: no-cache');
-        echo "const CACHE_NAME = 'welabu-motel-v3';\n";
+        echo "const SHELL_CACHE = 'welabu-shell-v5';\n";
+        echo "const PAGE_CACHE  = 'welabu-pages-v5';\n";
+        echo "const API_CACHE   = 'welabu-api-v5';\n";
         echo 'const PRECACHE_URLS = ' . json_encode($precache, JSON_UNESCAPED_SLASHES) . ";\n";
         echo 'const OFFLINE_URL = ' . json_encode($offlineUrl, JSON_UNESCAPED_SLASHES) . ";\n";
         echo <<<'JS'
+const STATIC_PREFIXES = ['/assets/', '/vendor/'];
+const ALL_CACHES = [SHELL_CACHE, PAGE_CACHE, API_CACHE];
+
 self.addEventListener('install', (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => cache.addAll(PRECACHE_URLS)).then(() => self.skipWaiting())
+    caches.open(SHELL_CACHE).then((cache) =>
+      Promise.allSettled(
+        PRECACHE_URLS.map((u) =>
+          fetch(u, { credentials: 'same-origin' })
+            .then((r) => (r && r.ok ? cache.put(u, r) : null))
+            .catch(() => null)
+        )
+      )
+    ).then(() => self.skipWaiting())
   );
 });
+
 self.addEventListener('activate', (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => Promise.all(keys.filter((k) => k !== CACHE_NAME).map((k) => caches.delete(k)))).then(() => self.clients.claim())
+    caches.keys()
+      .then((keys) => Promise.all(keys.filter((k) => ALL_CACHES.indexOf(k) === -1).map((k) => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
+
+self.addEventListener('message', (event) => {
+  const data = event.data || {};
+  if (data.type === 'CLEAR_PRIVATE_CACHES') {
+    event.waitUntil(Promise.all([caches.delete(PAGE_CACHE), caches.delete(API_CACHE)]));
+  } else if (data.type === 'WARM_PAGES' && Array.isArray(data.urls)) {
+    event.waitUntil(
+      caches.open(PAGE_CACHE).then(async (cache) => {
+        for (const u of data.urls.slice(0, 14)) {
+          try {
+            const res = await fetch(u, { credentials: 'same-origin' });
+            if (res && res.ok && (res.headers.get('content-type') || '').includes('text/html')) {
+              await cache.put(u, res);
+            }
+          } catch (e) { /* skip offline hiccups */ }
+        }
+      })
+    );
+  }
+});
+
+function isStaticResource(pathname) {
+  return STATIC_PREFIXES.some((p) => pathname.includes(p)) || /\/services\/\d+\/image$/.test(pathname);
+}
+
+function fetchWithTimeout(req, ms) {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new Error('timeout')), ms);
+    fetch(req).then((res) => { clearTimeout(timer); resolve(res); }, (err) => { clearTimeout(timer); reject(err); });
+  });
+}
+
 self.addEventListener('fetch', (event) => {
   const req = event.request;
   if (req.method !== 'GET') return;
   const url = new URL(req.url);
   if (url.origin !== self.location.origin) return;
-  if (req.mode === 'navigate') {
+
+  // 1. Static CSS/JS/Fonts/Images + Service Photos: Cache-First (zero mobile data waste)
+  if (isStaticResource(url.pathname)) {
     event.respondWith(
-      fetch(req).catch(() => caches.match(OFFLINE_URL))
+      caches.match(req, { ignoreSearch: true }).then((cached) => {
+        if (cached) return cached;
+        return fetch(req).then((res) => {
+          if (res && res.ok) {
+            const copy = res.clone();
+            caches.open(SHELL_CACHE).then((c) => c.put(req, copy));
+          }
+          return res;
+        }).catch(() => cached || Response.error());
+      })
     );
     return;
   }
-  if (url.pathname.includes('/assets/')) {
+
+  // 2. JSON REST APIs: Network-First with Offline Cached Snapshot Fallback
+  if (url.pathname.includes('/api/')) {
     event.respondWith(
-      caches.match(req).then((cached) => cached || fetch(req).then((res) => {
-        if (res.ok) {
+      fetchWithTimeout(req, 5000).then((res) => {
+        if (res && res.ok) {
           const copy = res.clone();
-          caches.open(CACHE_NAME).then((c) => c.put(req, copy));
+          caches.open(API_CACHE).then((c) => c.put(req, copy));
         }
         return res;
-      }))
+      }).catch(() =>
+        caches.match(req).then((cached) => {
+          if (cached) {
+            const h = new Headers(cached.headers);
+            h.set('X-Welabu-Offline', '1');
+            return new Response(cached.body, { status: cached.status, statusText: cached.statusText, headers: h });
+          }
+          return new Response(JSON.stringify({ ok: false, offline: true, error: 'Offline — no cached snapshot yet.' }), {
+            status: 503,
+            headers: { 'Content-Type': 'application/json', 'X-Welabu-Offline': '1' }
+          });
+        })
+      )
+    );
+    return;
+  }
+
+  // 3. Pages & Dashboards: Open Cached Pages / Dashboards seamlessly offline or on stalled mobile data
+  if (req.mode === 'navigate' || (req.headers.get('accept') || '').includes('text/html')) {
+    const cleanPathUrl = url.origin + url.pathname;
+    event.respondWith(
+      caches.open(PAGE_CACHE).then((pageCache) =>
+        pageCache.match(req).then((exactCached) =>
+          (exactCached ? Promise.resolve(exactCached) : pageCache.match(cleanPathUrl)).then((cachedPage) =>
+            caches.open(SHELL_CACHE).then((shellCache) =>
+              shellCache.match(req).then((shellMatch) => {
+                const fallback = cachedPage || shellMatch;
+                const timeoutMs = fallback ? 4200 : 12000;
+                return fetchWithTimeout(req, timeoutMs)
+                  .then((res) => {
+                    if (res && res.ok && !url.pathname.endsWith('/logout') && (res.headers.get('content-type') || '').includes('text/html')) {
+                      const copy = res.clone();
+                      pageCache.put(req, copy);
+                    }
+                    return res;
+                  })
+                  .catch(() => fallback || caches.match(OFFLINE_URL));
+              })
+            )
+          )
+        )
+      )
     );
   }
 });

@@ -173,18 +173,18 @@ ob_start();
             <div class="text-muted fw-medium mb-2" style="font-size:.78rem;">
                 <?= e(t('orders.login_promo')) ?>
             </div>
-            <div class="d-flex gap-2 justify-content-center flex-wrap">
+            <div class="wb-login-actions-grid">
                 <a href="<?= e(url('/services/browse')) ?>" class="btn btn-sm btn-outline-success fw-bold">
-                    <i class="bi bi-images me-1"></i><?= e(t('services.browse_btn')) ?>
+                    <i class="bi bi-images"></i><span><?= e(t('services.browse_btn')) ?></span>
                 </a>
                 <a href="<?= e(url('/register')) ?>" class="btn btn-sm btn-success fw-bold">
-                    <i class="bi bi-person-plus-fill me-1"></i><?= e(t('customer.register_btn_short')) ?>
+                    <i class="bi bi-person-plus-fill"></i><span><?= e(t('customer.register_btn_short')) ?></span>
                 </a>
                 <a href="<?= e(url('/order')) ?>" class="btn btn-sm btn-primary fw-bold">
-                    <i class="bi bi-bag-heart-fill me-1"></i><?= e(t('orders.order_now_btn')) ?>
+                    <i class="bi bi-bag-heart-fill"></i><span><?= e(t('orders.order_now_btn')) ?></span>
                 </a>
                 <a href="<?= e(url('/order/track')) ?>" class="btn btn-sm btn-warning text-dark fw-bold">
-                    <i class="bi bi-search me-1"></i><?= e(t('orders.track_order')) ?>
+                    <i class="bi bi-search"></i><span><?= e(t('orders.track_order')) ?></span>
                 </a>
             </div>
         </div>

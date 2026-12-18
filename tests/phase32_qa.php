@@ -852,5 +852,25 @@ $db->execute("DELETE FROM audit_logs WHERE description = 'QA Login Audit Isolati
 @unlink($tmpPng);
 @unlink($tmpNidPng);
 
+// 16. Offline-first vendored Bootstrap/Icons & zero blocking CDN dependencies
+echo "\n16. Offline-First Vendored Assets & Layout Check\n";
+check('Vendored Bootstrap CSS & JS exist locally',
+    is_file(BASE_PATH . '/public/assets/vendor/bootstrap/css/bootstrap.min.css')
+    && is_file(BASE_PATH . '/public/assets/vendor/bootstrap/js/bootstrap.bundle.min.js')
+);
+check('Vendored Bootstrap Icons CSS & WOFF2 font exist locally',
+    is_file(BASE_PATH . '/public/assets/vendor/bootstrap-icons/bootstrap-icons.min.css')
+    && is_file(BASE_PATH . '/public/assets/vendor/bootstrap-icons/fonts/bootstrap-icons.woff2')
+);
+$noExternalCdns = true;
+foreach (['/views/layouts/app.php', '/views/layouts/customer.php', '/views/layouts/minimal.php'] as $layoutRel) {
+    $src = (string) file_get_contents(BASE_PATH . $layoutRel);
+    if (str_contains($src, 'cdn.jsdelivr.net') || str_contains($src, 'fonts.googleapis.com')) {
+        $noExternalCdns = false;
+        break;
+    }
+}
+check('All layouts load zero external blocking CDNs', $noExternalCdns);
+
 echo "\n=== Results: {$pass} passed, {$fail} failed ===\n";
 exit($fail > 0 ? 1 : 0);
